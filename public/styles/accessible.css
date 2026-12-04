@@ -29,7 +29,7 @@
 
 .skip-link:focus {
   top: 16px;
-  outline: 3px solid #00e5ff;
+  outline: 2px solid var(--dx-accent, #FF1212);
   outline-offset: 2px;
 }
 
@@ -39,7 +39,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid #ffffff !important;
+  outline: 2px solid var(--dx-accent, #FF1212) !important;
   outline-offset: 3px !important;
 }
 
@@ -104,9 +104,7 @@ a[data-highlight-type],
   position: fixed;
   inset: 0;
   z-index: 15000;
-  background: rgba(0, 0, 0, 0.78);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(11, 11, 11, 0.88);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -119,16 +117,15 @@ a[data-highlight-type],
 
 .stm-modal {
   width: 100%;
-  max-width: 520px;
+  max-width: 560px;
   max-height: 85vh;
   overflow-y: auto;
-  background: #121316;
-  color: #f5f6f8;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 20px;
+  background: var(--dx-bg, #0B0B0B);
+  color: var(--dx-text, #FFFFFF);
+  border: 1px solid var(--dx-border-strong, rgba(255, 255, 255, 0.22));
+  border-radius: 0;
   padding: 28px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75);
-  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-family: var(--dx-font-sans, "Geist", sans-serif);
 }
 
 .stm-modal-header {
@@ -136,41 +133,48 @@ a[data-highlight-type],
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 16px;
+  padding-bottom: 16px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--dx-border, rgba(255, 255, 255, 0.08));
 }
 
 .stm-modal-title {
   margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  color: #ffffff;
-  line-height: 1.3;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: var(--dx-text, #FFFFFF);
+  line-height: 1.2;
 }
 
 .stm-modal-close {
   flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
-  font-size: 20px;
+  width: 34px;
+  height: 34px;
+  border-radius: 0;
+  border: 1px solid var(--dx-border, rgba(255, 255, 255, 0.08));
+  background: var(--dx-surface, #1A1A1A);
+  color: var(--dx-text, #FFFFFF);
+  font-family: var(--dx-font-mono, monospace);
+  font-size: 18px;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .stm-modal-close:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--dx-accent, #FF1212);
+  border-color: var(--dx-accent, #FF1212);
 }
 
 .stm-modal-body {
   font-size: 14px;
-  line-height: 1.6;
-  color: #d2d5da;
+  line-height: 1.65;
+  color: var(--dx-text-body, rgba(255, 255, 255, 0.78));
 }
 
 .stm-modal-body p {
@@ -178,16 +182,16 @@ a[data-highlight-type],
 }
 
 .stm-card {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  padding: 14px 16px;
+  background: var(--dx-surface, #1A1A1A);
+  border: 1px solid var(--dx-border, rgba(255, 255, 255, 0.08));
+  border-radius: 0;
+  padding: 16px;
   margin-bottom: 12px;
 }
 
 .stm-card-title {
-  font-weight: 700;
-  color: #ffffff;
+  font-weight: 600;
+  color: var(--dx-text, #FFFFFF);
   margin-bottom: 4px;
 }
 
@@ -197,21 +201,30 @@ a[data-highlight-type],
 
 .stm-field label {
   display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: #e5e7eb;
+  font-family: var(--dx-font-mono, monospace);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dx-text-muted, rgba(255, 255, 255, 0.55));
   margin-bottom: 6px;
 }
 
 .stm-input {
   width: 100%;
   box-sizing: border-box;
-  background: #090a0c;
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 10px;
+  background: var(--dx-surface, #1A1A1A);
+  color: var(--dx-text, #FFFFFF);
+  border: 1px solid var(--dx-border-strong, rgba(255, 255, 255, 0.22));
+  border-radius: 0;
   padding: 11px 14px;
+  font-family: var(--dx-font-sans, sans-serif);
   font-size: 14px;
+  transition: border-color 150ms ease;
+}
+
+.stm-input:focus {
+  border-color: var(--dx-accent, #FF1212);
+  outline: none !important;
 }
 
 .stm-btn-row {
@@ -222,33 +235,51 @@ a[data-highlight-type],
 }
 
 .stm-btn-primary {
-  background: #ffffff;
-  color: #000000;
-  border: 1px solid #ffffff;
+  background: var(--dx-text, #FFFFFF);
+  color: var(--dx-bg, #0B0B0B);
+  border: 1px solid var(--dx-text, #FFFFFF);
   border-radius: 9999px;
   padding: 10px 20px;
-  font-size: 14px;
-  font-weight: 700;
+  font-family: var(--dx-font-mono, monospace);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 400;
   cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
-.stm-btn-primary:hover {
-  background: #e5e7eb;
+.stm-btn-primary:hover:not(:disabled) {
+  background: var(--dx-accent, #FF1212);
+  color: var(--dx-text, #FFFFFF);
+  border-color: var(--dx-accent, #FF1212);
+}
+
+.stm-btn-primary:disabled {
+  background: var(--dx-surface, #1A1A1A);
+  color: var(--dx-text-muted, rgba(255, 255, 255, 0.55));
+  border-color: var(--dx-border, rgba(255, 255, 255, 0.08));
+  cursor: not-allowed;
 }
 
 .stm-btn-secondary {
   background: transparent;
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.34);
-  border-radius: 9999px;
-  padding: 10px 20px;
-  font-size: 14px;
-  font-weight: 600;
+  color: var(--dx-text, #FFFFFF);
+  border: 1px solid var(--dx-border-strong, rgba(255, 255, 255, 0.22));
+  border-radius: 0;
+  padding: 10px 18px;
+  font-family: var(--dx-font-mono, monospace);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 400;
   cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
 
 .stm-btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--dx-accent, #FF1212);
+  color: var(--dx-accent, #FF1212);
 }
 
 .stm-toggle-row {
@@ -703,19 +734,18 @@ a[data-highlight-type],
 
 .dx-account-popover {
   position: fixed;
-  top: 64px;
-  right: 20px;
+  top: 68px;
+  right: 24px;
   z-index: 12000;
   width: min(360px, calc(100vw - 24px));
   max-height: calc(100vh - 88px);
   overflow-y: auto;
-  background: #121316;
-  color: #f5f6f8;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 18px;
+  background: var(--dx-bg, #0B0B0B);
+  color: var(--dx-text, #FFFFFF);
+  border: 1px solid var(--dx-border-strong, rgba(255, 255, 255, 0.22));
+  border-radius: 0;
   padding: 20px;
-  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.78);
-  font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  font-family: var(--dx-font-sans, "Geist", sans-serif);
 }
 
 .dx-account-popover[hidden] {

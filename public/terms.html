@@ -5,63 +5,82 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Legal &amp; Policies — DŨNG D.X</title>
   <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/assets/css/pretendardvariable-dynamic-subset.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fragment+Mono:ital@0;1&family=Geist:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" />
+  <link rel="stylesheet" href="/styles/tokens.css" />
   <link rel="stylesheet" href="/styles/accessible.css" />
   <style>
-    body {
-      margin: 0;
-      background: #000000;
-      color: #f5f5f5;
-      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-      line-height: 1.65;
-    }
     .terms-shell {
-      max-width: 760px;
+      max-width: 960px;
       margin: 0 auto;
-      padding: 48px 24px 80px;
+      padding: 64px 24px 96px;
     }
     .terms-back {
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      color: #ffffff;
+      color: var(--dx-text);
       text-decoration: none;
-      border: 1px solid rgba(255, 255, 255, 0.28);
-      border-radius: 9999px;
-      padding: 8px 18px;
-      font-size: 14px;
-      font-weight: 600;
-      margin-bottom: 32px;
+      border: 1px solid var(--dx-border-strong);
+      border-radius: 0;
+      padding: 10px 18px;
+      font-family: var(--dx-font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 40px;
+      transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
     }
     .terms-back:hover {
-      background: rgba(255, 255, 255, 0.12);
+      background: var(--dx-accent);
+      border-color: var(--dx-accent);
+      color: var(--dx-text);
+    }
+    .terms-index {
+      display: block;
+      margin-bottom: 12px;
     }
     h1 {
-      font-size: clamp(24px, 4vw, 34px);
-      margin: 0 0 8px;
-      color: #ffffff;
+      font-family: var(--dx-font-sans);
+      font-size: clamp(2rem, 5vw, 3.75rem);
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      text-transform: uppercase;
+      line-height: 0.98;
+      margin: 0 0 12px;
+      color: var(--dx-text);
     }
     .terms-meta {
-      color: #b5b8bd;
-      font-size: 14px;
+      color: var(--dx-text-muted);
+      font-family: var(--dx-font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding-bottom: 24px;
       margin-bottom: 32px;
+      border-bottom: 1px solid var(--dx-border);
     }
     .terms-section {
-      background: #111214;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 14px;
-      padding: 20px 24px;
+      background: var(--dx-surface);
+      border: 1px solid var(--dx-border);
+      border-radius: 0;
+      padding: 24px;
       margin-bottom: 16px;
     }
     .terms-section h2 {
-      margin: 0 0 8px;
-      font-size: 18px;
-      color: #ffffff;
+      margin: 0 0 10px;
+      font-family: var(--dx-font-mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--dx-text);
     }
     .terms-section p {
       margin: 0;
-      color: #d7d9dd;
+      color: var(--dx-text-body);
       font-size: 15px;
+      line-height: 1.65;
     }
   </style>
 </head>
@@ -69,6 +88,7 @@
   <a href="#terms-main" class="skip-link">Skip to main content</a>
   <main id="terms-main" class="terms-shell">
     <a href="/" class="terms-back">&larr; Back to DŨNG D.X</a>
+    <span class="dx-index terms-index">(LEGAL) — POLICY ARCHIVE</span>
     <h1 id="terms-title">Loading policy…</h1>
     <p id="terms-updated" class="terms-meta"></p>
     <div id="terms-body" aria-live="polite"></div>
