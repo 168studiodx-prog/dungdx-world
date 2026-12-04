@@ -1899,9 +1899,50 @@
     }
   }
 
+  function setupLanyardStage() {
+    var slot = document.getElementById("dx-lanyard-slot");
+    if (!slot || !window.matchMedia) return;
+    var mqDesktop = window.matchMedia("(min-width: 1024px)");
+    var mqReduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var unmount = null;
+    var active = false;
+
+    function syncLanyard() {
+      var shouldMount = mqDesktop.matches && !mqReduce.matches;
+      if (shouldMount && !active) {
+        active = true;
+        import("/scripts/lanyard.js")
+          .then(function (mod) {
+            if (!active || !mqDesktop.matches || mqReduce.matches) return;
+            return mod.mountLanyard(slot);
+          })
+          .then(function (fn) {
+            if (typeof fn === "function") {
+              if (!active) fn();
+              else unmount = fn;
+            }
+          })
+          .catch(function () {
+            active = false;
+          });
+      } else if (!shouldMount && active) {
+        active = false;
+        if (typeof unmount === "function") {
+          unmount();
+          unmount = null;
+        }
+      }
+    }
+
+    syncLanyard();
+    mqDesktop.addEventListener("change", syncLanyard);
+    mqReduce.addEventListener("change", syncLanyard);
+  }
+
   function wireInteractions() {
     setupModalListeners();
     setupMotionControl();
+    setupLanyardStage();
 
     document.querySelectorAll("button").forEach(function (btn) {
       var txt = (btn.textContent || "").trim();
