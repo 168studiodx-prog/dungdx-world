@@ -144,11 +144,30 @@
       <h1 class="sr-only">Dũng D.x's World</h1>
 
       <div id="dx-home-view" class="dx-home-views">
-        <!-- HERO SECTION (WebGL Crimson/Black Shader + Right-Aligned Artist Portrait) -->
+        <!-- HERO SECTION (Full-Bleed Centered Video/Key-Visual + Bottom Editorial Dock) -->
         <section class="dx-hero" data-testid="common-section-contents-el-brand-cover">
           <div class="dx-hero-bg">
+            <div class="dx-hero-media-stage" data-parallax-speed="-0.02">
+              <img
+                id="dx-hero-poster"
+                class="dx-hero-poster"
+                src="/assets/images/hero-dx.jpg"
+                alt="Dũng D.x center hero visual"
+              />
+              <video
+                id="dx-hero-video"
+                class="dx-hero-video"
+                autoplay
+                muted
+                loop
+                playsinline
+                preload="auto"
+                poster="/assets/images/hero-dx.jpg"
+                hidden
+              ></video>
+            </div>
             <canvas id="dx-hero-shader" class="dx-hero-shader" aria-hidden="true"></canvas>
-            <div class="dx-hero-aura" aria-hidden="true"></div>
+            <div class="dx-hero-scrim" aria-hidden="true"></div>
           </div>
 
           <div class="dx-container dx-hero-container">
@@ -157,8 +176,10 @@
               <span class="dx-index">(00) — 168 STUDIO</span>
             </div>
 
-            <div class="dx-hero-grid">
-              <div class="dx-hero-headline-col" data-parallax-speed="0.03">
+            <div class="dx-hero-center-spacer" aria-hidden="true"></div>
+
+            <div class="dx-hero-bottom-dock">
+              <div class="dx-hero-headline-col" data-parallax-speed="0.025">
                 <div class="dx-hero-display" aria-label="Dũng D.x Studio World">
                   <div class="dx-mask-line"><span>Dũng D.x</span></div>
                   <div class="dx-mask-line"><span>STUDIO <em class="dx-serif-accent">world</em></span></div>
@@ -172,36 +193,20 @@
                 </div>
               </div>
 
-              <div class="dx-hero-portrait-col" data-parallax-speed="-0.04">
-                <figure class="dx-hero-portrait-frame">
-                  <img
-                    class="dx-hero-portrait-img"
-                    src="/assets/images/portrait-dx.jpg"
-                    alt="Chân dung nghệ sĩ Dũng D.x quay mặt sang trái"
-                  />
-                  <div class="dx-hero-portrait-vignette" aria-hidden="true"></div>
-                  <figcaption class="dx-hero-portrait-caption">
-                    <span class="dx-mono-muted">PORTRAIT // 2026</span>
-                    <span class="dx-index dx-keep-case">Dũng D.x</span>
-                  </figcaption>
-                </figure>
-              </div>
-            </div>
-
-            <div class="dx-hero-bottom">
-              <a href="#content" class="dx-scroll-hint dx-mono">
-                <span class="dx-scroll-arrow" aria-hidden="true">↓</span>
-                <span>SCROLL TO EXPLORE</span>
-              </a>
-
-              <div class="dx-hero-socials" aria-label="Official social channels">
-                <a class="dx-social-link" href="https://www.youtube.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="youtube">YOUTUBE</a>
-                <a class="dx-social-link" href="https://www.tiktok.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="tiktok">TIKTOK</a>
-                <a class="dx-social-link" href="https://www.facebook.com/DxnqxOfficial" target="_blank" rel="noopener noreferrer" data-social="facebook">FACEBOOK</a>
-                <a class="dx-social-link" href="https://www.instagram.com/dxzglozooo/" target="_blank" rel="noopener noreferrer" data-social="instagram">INSTAGRAM</a>
-                <a class="dx-social-link" href="https://www.threads.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="threads">THREADS</a>
-                <a class="dx-social-link" href="https://open.spotify.com/artist/6kY1oakVubd3QDOkoDKqXP" target="_blank" rel="noopener noreferrer" data-social="spotify">SPOTIFY</a>
-                <a class="dx-social-link" href="https://music.apple.com/vn/artist/d%C5%A9ng-d-x/1762019593" target="_blank" rel="noopener noreferrer" data-social="applemusic">APPLE MUSIC</a>
+              <div class="dx-hero-right-dock">
+                <div class="dx-hero-socials" aria-label="Official social channels">
+                  <a class="dx-social-link" href="https://www.youtube.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="youtube">YOUTUBE</a>
+                  <a class="dx-social-link" href="https://www.tiktok.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="tiktok">TIKTOK</a>
+                  <a class="dx-social-link" href="https://www.facebook.com/DxnqxOfficial" target="_blank" rel="noopener noreferrer" data-social="facebook">FACEBOOK</a>
+                  <a class="dx-social-link" href="https://www.instagram.com/dxzglozooo/" target="_blank" rel="noopener noreferrer" data-social="instagram">INSTAGRAM</a>
+                  <a class="dx-social-link" href="https://www.threads.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="threads">THREADS</a>
+                  <a class="dx-social-link" href="https://open.spotify.com/artist/6kY1oakVubd3QDOkoDKqXP" target="_blank" rel="noopener noreferrer" data-social="spotify">SPOTIFY</a>
+                  <a class="dx-social-link" href="https://music.apple.com/vn/artist/d%C5%A9ng-d-x/1762019593" target="_blank" rel="noopener noreferrer" data-social="applemusic">APPLE MUSIC</a>
+                </div>
+                <a href="#content" class="dx-scroll-hint dx-mono">
+                  <span class="dx-scroll-arrow" aria-hidden="true">↓</span>
+                  <span>SCROLL TO EXPLORE</span>
+                </a>
               </div>
             </div>
           </div>

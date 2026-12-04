@@ -1892,6 +1892,30 @@
       bioEl.textContent = loc(data.artist.bio);
     }
 
+    var posterEl = document.getElementById("dx-hero-poster");
+    if (posterEl && data.artist && data.artist.heroPosterUrl) {
+      posterEl.src = data.artist.heroPosterUrl;
+    }
+
+    var videoEl = document.getElementById("dx-hero-video");
+    var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (videoEl && data.artist && data.artist.heroVideoUrl && !reducedMotion) {
+      if (data.artist.heroPosterUrl) videoEl.poster = data.artist.heroPosterUrl;
+      if (videoEl.getAttribute("src") !== data.artist.heroVideoUrl) {
+        videoEl.src = data.artist.heroVideoUrl;
+        videoEl.hidden = false;
+        videoEl.addEventListener(
+          "canplay",
+          function () {
+            videoEl.classList.add("is-ready");
+            var p = videoEl.play();
+            if (p && typeof p.catch === "function") p.catch(function () {});
+          },
+          { once: true }
+        );
+      }
+    }
+
     if (data.artist && Array.isArray(data.artist.socials)) {
       var map = {};
       data.artist.socials.forEach(function (s) {

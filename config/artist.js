@@ -41,6 +41,8 @@ export const ARTIST_CONFIG = {
       spotifyEmbedUrl: null,
       appleMusicEmbedUrl: null,
     },
+    heroVideoUrl: null, // Example: "/assets/videos/hero-dx.mp4" (centered subject hero loop)
+    heroPosterUrl: "/assets/images/hero-dx.jpg",
     socials: [
       { id: "youtube", label: "Dũng D.x on YouTube", url: "https://www.youtube.com/@dxzglozooo" },
       { id: "tiktok", label: "Dũng D.x on TikTok", url: "https://www.tiktok.com/@dxzglozooo" },
