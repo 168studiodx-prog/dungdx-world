@@ -388,25 +388,31 @@ a[data-highlight-type],
 
 .dx-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 340px);
-  align-items: end;
-  gap: 36px;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: stretch;
+  gap: 32px;
   margin-block: auto;
 }
 
 @media (max-width: 1023px) {
   .dx-hero-grid {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: 24px;
   }
+}
+
+.dx-hero-headline-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .dx-hero-display {
   font-family: var(--dx-font-sans, "Geist", sans-serif);
-  font-size: clamp(3.5rem, 12vw, 11rem);
+  font-size: clamp(2.85rem, 8.5vw, 7.75rem);
   font-weight: 600;
   letter-spacing: -0.04em;
-  line-height: 0.88;
+  line-height: 0.96;
   text-transform: uppercase;
   color: var(--dx-text, #FFFFFF);
   margin: 0 0 24px;
@@ -415,10 +421,13 @@ a[data-highlight-type],
 .dx-mask-line {
   overflow: hidden;
   display: block;
+  padding-top: 0.14em;
+  margin-top: -0.14em;
 }
 
 .dx-mask-line > span {
   display: inline-block;
+  white-space: nowrap;
   animation: dx-line-reveal 0.9s var(--dx-ease, cubic-bezier(0.16, 1, 0.3, 1)) both;
 }
 
@@ -453,7 +462,7 @@ a[data-highlight-type],
 /* Lanyard Slot + Static Mobile / Pre-3D Card */
 .dx-lanyard-slot {
   position: relative;
-  min-height: 460px;
+  min-height: 500px;
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -462,7 +471,7 @@ a[data-highlight-type],
 .dx-lanyard-3d-host {
   position: relative;
   width: 100%;
-  height: 480px;
+  height: 540px;
   pointer-events: none;
 }
 

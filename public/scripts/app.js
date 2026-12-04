@@ -1878,7 +1878,9 @@
         subView.classList.toggle("is-fullbleed", normalized === "/shop");
         triggerPageTransition(subView);
       }
-      renderSubpage(normalized);
+      Promise.resolve(renderSubpage(normalized)).then(function () {
+        setupScrollReveals(subView);
+      });
       window.scrollTo({ top: 0, behavior: "auto" });
     }
   }
@@ -2066,10 +2068,45 @@
     mqReduce.addEventListener("change", syncLanyard);
   }
 
+  function setupScrollReveals(root) {
+    var scope = root || document;
+    var targets = Array.prototype.slice.call(scope.querySelectorAll("[data-reveal]"));
+    if (targets.length === 0) return;
+
+    var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced || typeof window.IntersectionObserver !== "function") {
+      targets.forEach(function (el) {
+        el.classList.add("is-revealed");
+      });
+      return;
+    }
+
+    var obs = new window.IntersectionObserver(
+      function (entries) {
+        var batchIdx = 0;
+        entries.forEach(function (entry) {
+          if (!entry.isIntersecting) return;
+          var el = entry.target;
+          el.style.transitionDelay = Math.min(batchIdx * 80, 480) + "ms";
+          el.classList.add("is-revealed");
+          batchIdx++;
+          obs.unobserve(el);
+        });
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -24px 0px" }
+    );
+
+    targets.forEach(function (el) {
+      if (el.classList.contains("is-revealed")) return;
+      obs.observe(el);
+    });
+  }
+
   function wireInteractions() {
     setupModalListeners();
     setupMotionControl();
     setupLanyardStage();
+    setupScrollReveals(document);
 
     document.querySelectorAll("button").forEach(function (btn) {
       var txt = (btn.textContent || "").trim();

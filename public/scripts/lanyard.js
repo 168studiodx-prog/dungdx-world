@@ -7,7 +7,7 @@
 const CARD_W = 228;
 const CARD_H = 312;
 const SEGMENTS = 5;
-const SEG_LEN = 38;
+const SEG_LEN = 42;
 
 function createPhysicsState(anchorX, anchorY) {
   const nodes = [];
