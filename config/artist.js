@@ -5,9 +5,9 @@
 export const ARTIST_CONFIG = {
   artist: {
     name: "Dũng D.x",
-    displayName: "DŨNG D.X",
-    siteTitle: "DŨNG D.X — Official World",
-    tagline: "DŨNG D.X'S WORLD",
+    displayName: "Dũng D.x",
+    siteTitle: "Dũng D.x — Official World",
+    tagline: "Dũng D.x's World",
     description:
       "Dũng D.x's official platform for music, news, events, exclusive content, and merchandise. All in one place.",
     company: "168 Studio",
@@ -56,10 +56,10 @@ export const ARTIST_CONFIG = {
       id: "cnt-hero-visual",
       category: "gallery",
       date: "2026-12-04",
-      image: "/assets/images/hero-dx.jpg",
+      image: "/assets/images/portrait-dx.jpg",
       title: {
-        en: "Chiaroscuro Studio Portrait — Official Key Visual",
-        vi: "Chân dung Studio Chiaroscuro — Hình ảnh chủ đạo",
+        en: "Noir Rim Portrait — Official Key Visual",
+        vi: "Chân dung Noir Ánh Đỏ — Hình ảnh chủ đạo",
       },
       summary: {
         en: "Official monochrome editorial key visual introducing the aesthetic direction of Dũng D.x's World.",
@@ -88,7 +88,7 @@ export const ARTIST_CONFIG = {
       id: "cnt-single-preview",
       category: "music",
       date: "2026-12-04",
-      image: "/assets/images/hero-dx.jpg",
+      image: "/assets/images/portrait-dx.jpg",
       title: {
         en: "Upcoming Debut Single — Streaming Announcement",
         vi: "Đĩa đơn sắp phát hành — Thông báo phát trực tuyến",
@@ -140,8 +140,8 @@ export const ARTIST_CONFIG = {
         venue: "To Be Announced",
         date: "2026 · TBA",
         title: {
-          en: "DŨNG D.X — Debut Showcase",
-          vi: "DŨNG D.X — Showcase Ra Mắt",
+          en: "Dũng D.x — Debut Showcase",
+          vi: "Dũng D.x — Showcase Ra Mắt",
         },
         status: { en: "Waitlist Open", vi: "Đang mở đăng ký chờ" },
       },
@@ -151,8 +151,8 @@ export const ARTIST_CONFIG = {
         venue: "To Be Announced",
         date: "2026 · TBA",
         title: {
-          en: "DŨNG D.X — Live Session",
-          vi: "DŨNG D.X — Đêm Nhạc Trực Tiếp",
+          en: "Dũng D.x — Live Session",
+          vi: "Dũng D.x — Đêm Nhạc Trực Tiếp",
         },
         status: { en: "Coming Soon", vi: "Sắp mở bán" },
       },
@@ -198,8 +198,8 @@ export const ARTIST_CONFIG = {
       },
     ],
   },
-  legal: {
-    copyright: "© 2026 168 STUDIO · DŨNG D.X. ALL RIGHTS RESERVED.",
+    legal: {
+    copyright: "© 2026 168 STUDIO · Dũng D.x. ALL RIGHTS RESERVED.",
     contactEmail: "contact@dungdx.world",
     location: "Ho Chi Minh City, Viet Nam",
     updatedAt: "2026-12-04",

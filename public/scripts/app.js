@@ -46,7 +46,7 @@
       tourTitle: "TOUR & LIVE SHOWS",
       shopTitle: "OFFICIAL SHOP",
       contentTitle: "CONTENT & RELEASES",
-      aboutTitle: "ABOUT DŨNG D.X",
+      aboutTitle: "ABOUT Dũng D.x",
       myTitle: "MY ACCOUNT",
       notifications: "Notifications",
       markRead: "Mark all as read",
@@ -54,7 +54,7 @@
       cookieTitle: "Cookie Settings",
       allowAll: "Allow all cookies",
       savePrefs: "Save preferences",
-      exploreTitle: "EXPLORE DŨNG D.X'S WORLD",
+      exploreTitle: "EXPLORE Dũng D.x's WORLD",
     },
     vi: {
       home: "TRANG CHỦ",
@@ -88,7 +88,7 @@
       cookieTitle: "Cài đặt Cookie",
       allowAll: "Chấp nhận tất cả",
       savePrefs: "Lưu tùy chọn",
-      exploreTitle: "KHÁM PHÁ THẾ GIỚI DŨNG D.X",
+      exploreTitle: "KHÁM PHÁ THẾ GIỚI Dũng D.x",
     },
   };
 
@@ -762,8 +762,8 @@
         var intro = document.createElement("p");
         intro.textContent =
           state.lang === "vi"
-            ? "Quản lý tùy chọn quyền riêng tư cho DŨNG D.X'S WORLD. Cookie thiết yếu luôn hoạt động để trang chạy ổn định."
-            : "Manage your privacy preferences for DŨNG D.X'S WORLD. Strictly necessary cookies remain active so the site works reliably.";
+            ? "Quản lý tùy chọn quyền riêng tư cho Dũng D.x's World. Cookie thiết yếu luôn hoạt động để trang chạy ổn định."
+            : "Manage your privacy preferences for Dũng D.x's World. Strictly necessary cookies remain active so the site works reliably.";
         container.appendChild(intro);
 
         function makeToggle(id, title, desc, checked, disabled) {
@@ -1928,15 +1928,15 @@
           '<div class="dx-release-stage-meta"><span class="dx-index">' +
           loc(rel.status) +
           '</span><span class="dx-mono">' +
-          (rel.subtitle || "DŨNG D.X") +
+          (rel.subtitle || '<span class="dx-keep-case">Dũng D.x</span>') +
           "</span></div>";
       } else {
         stage.innerHTML =
-          '<img src="/assets/images/hero-dx.jpg" alt="Dũng D.x Featured Release" />' +
+          '<img src="/assets/images/portrait-dx.jpg" alt="Dũng D.x Featured Release" />' +
           '<div class="dx-release-stage-meta"><span class="dx-index">' +
           (loc(rel.status) || "COMING SOON") +
           '</span><span class="dx-mono">' +
-          (rel.subtitle || "DŨNG D.X — OFFICIAL MUSIC & VISUALS") +
+          (rel.subtitle || '<span class="dx-keep-case">Dũng D.x</span> — OFFICIAL MUSIC & VISUALS') +
           "</span></div>";
       }
     }
@@ -1979,7 +1979,7 @@
             ")</span>";
           var h = document.createElement("h3");
           h.className = "dx-release-title";
-          h.textContent = "DŨNG D.X — " + slot.platform;
+          h.textContent = "Dũng D.x — " + slot.platform;
           var d = document.createElement("p");
           d.className = "dx-release-desc";
           d.textContent = slot.desc;
@@ -2215,7 +2215,7 @@
     if (logoWrapper) {
       logoWrapper.setAttribute("role", "button");
       logoWrapper.setAttribute("tabindex", "0");
-      logoWrapper.setAttribute("aria-label", "DŨNG D.X Home");
+      logoWrapper.setAttribute("aria-label", "Dũng D.x Home");
       logoWrapper.addEventListener("click", function () {
         navigate("/");
       });
