@@ -1901,19 +1901,25 @@
     var reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (videoEl && data.artist && data.artist.heroVideoUrl && !reducedMotion) {
       if (data.artist.heroPosterUrl) videoEl.poster = data.artist.heroPosterUrl;
+      videoEl.muted = true;
+      videoEl.playsInline = true;
+      var activateVideo = function () {
+        videoEl.classList.add("is-ready");
+        var p = videoEl.play();
+        if (p && typeof p.catch === "function") p.catch(function () {});
+      };
       if (videoEl.getAttribute("src") !== data.artist.heroVideoUrl) {
         videoEl.src = data.artist.heroVideoUrl;
-        videoEl.hidden = false;
-        videoEl.addEventListener(
-          "canplay",
-          function () {
-            videoEl.classList.add("is-ready");
-            var p = videoEl.play();
-            if (p && typeof p.catch === "function") p.catch(function () {});
-          },
-          { once: true }
-        );
+        videoEl.addEventListener("canplay", activateVideo, { once: true });
+        videoEl.addEventListener("playing", function () {
+          videoEl.classList.add("is-ready");
+        }, { once: true });
+        videoEl.load();
+        if (videoEl.readyState >= 2) activateVideo();
       }
+    } else if (videoEl) {
+      videoEl.pause();
+      videoEl.classList.remove("is-ready");
     }
 
     if (data.artist && Array.isArray(data.artist.socials)) {
