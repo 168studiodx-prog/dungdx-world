@@ -1656,7 +1656,7 @@
   }
 
   function updateNavActiveState(route) {
-    var map = { "/": "HOME", "/contents": "CONTENT", "/tour": "TOUR", "/shop": "SHOP" };
+    var map = { "/": "HOME", "/contents": "CONTENT", "/about": "ABOUT", "/tour": "TOUR", "/shop": "SHOP" };
     var activeLabel = map[route] || "";
     document.querySelectorAll("nav a[data-highlight-type='MAIN']").forEach(function (link) {
       var lblEl = link.querySelector("label") || link.querySelector("svg[aria-label]");
@@ -1671,8 +1671,58 @@
     });
   }
 
+  function syncHeaderScrollState() {
+    var header = document.getElementById("dx-header");
+    if (!header) return;
+    if (window.scrollY > 24 || state.route !== "/") {
+      header.classList.add("is-scrolled");
+    } else {
+      header.classList.remove("is-scrolled");
+    }
+  }
+
+  function openMobileMenu() {
+    var overlay = document.getElementById("dx-mobile-menu");
+    var btn = document.getElementById("dx-mobile-menu-btn");
+    if (!overlay) return;
+    overlay.hidden = false;
+    overlay.classList.add("is-open");
+    if (btn) btn.setAttribute("aria-expanded", "true");
+    document.body.style.overflowY = "hidden";
+    var links = overlay.querySelectorAll(".dx-mobile-nav-link");
+    links.forEach(function (el, idx) {
+      el.style.opacity = "0";
+      el.style.transform = "translate3d(0, 18px, 0)";
+      window.setTimeout(function () {
+        el.style.opacity = "1";
+        el.style.transform = "translate3d(0, 0, 0)";
+      }, 40 + idx * 80);
+    });
+    var closeBtn = document.getElementById("dx-mobile-close-btn");
+    if (closeBtn) closeBtn.focus();
+  }
+
+  function closeMobileMenu() {
+    var overlay = document.getElementById("dx-mobile-menu");
+    var btn = document.getElementById("dx-mobile-menu-btn");
+    if (!overlay || overlay.hidden) return;
+    overlay.hidden = true;
+    overlay.classList.remove("is-open");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+    unlockBodyScroll();
+  }
+
+  function triggerPageTransition(el) {
+    if (!el) return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.classList.remove("dx-page-enter");
+    void el.offsetWidth;
+    el.classList.add("dx-page-enter");
+  }
+
   function navigate(route, push) {
     closePopovers();
+    closeMobileMenu();
     var normalized = ["/", "/contents", "/tour", "/shop", "/about", "/my"].indexOf(route) !== -1 ? route : "/";
     state.route = normalized;
     if (push !== false && window.location.pathname !== normalized) {
@@ -1682,9 +1732,13 @@
     var homeView = document.getElementById("dx-home-view");
     var subView = document.getElementById("dx-subpage-view");
     updateNavActiveState(normalized);
+    syncHeaderScrollState();
 
     if (normalized === "/") {
-      if (homeView) homeView.hidden = false;
+      if (homeView) {
+        homeView.hidden = false;
+        triggerPageTransition(homeView);
+      }
       if (subView) {
         subView.hidden = true;
         subView.classList.remove("is-fullbleed");
@@ -1695,6 +1749,7 @@
       if (subView) {
         subView.hidden = false;
         subView.classList.toggle("is-fullbleed", normalized === "/shop");
+        triggerPageTransition(subView);
       }
       renderSubpage(normalized);
       window.scrollTo({ top: 0, behavior: "auto" });
@@ -1794,8 +1849,6 @@
     document.documentElement.lang = state.lang;
     updateHeaderAuthUI();
     updateCartBadge();
-    var h2 = document.querySelector("#content h2");
-    if (h2) h2.textContent = t("latestRelease");
     if (state.route !== "/") renderSubpage(state.route);
     else hydrateHomeSections();
   }
@@ -1876,6 +1929,12 @@
           e.preventDefault();
           navigate("/contents");
         });
+      } else if (label === "ABOUT") {
+        link.setAttribute("href", "/about");
+        link.addEventListener("click", function (e) {
+          e.preventDefault();
+          navigate("/about");
+        });
       } else if (label === "TOUR") {
         link.setAttribute("href", "/tour");
         link.addEventListener("click", function (e) {
@@ -1933,8 +1992,8 @@
       });
     });
 
-    var footer = document.querySelector("footer");
-    if (footer && !document.getElementById("stm-footer-cookie-btn")) {
+    var footerBottom = document.querySelector(".dx-footer-bottom") || document.querySelector("footer");
+    if (footerBottom && !document.getElementById("stm-footer-cookie-btn")) {
       var manageBtn = document.createElement("button");
       manageBtn.id = "stm-footer-cookie-btn";
       manageBtn.type = "button";
@@ -1943,8 +2002,45 @@
       manageBtn.addEventListener("click", function () {
         openCookieSettingsModal(manageBtn);
       });
-      footer.appendChild(manageBtn);
+      footerBottom.appendChild(manageBtn);
     }
+
+    var shopCta = document.getElementById("dx-header-shop-cta");
+    if (shopCta) {
+      shopCta.addEventListener("click", function (e) {
+        e.preventDefault();
+        navigate("/shop");
+      });
+    }
+
+    var mobileMenuBtn = document.getElementById("dx-mobile-menu-btn");
+    var mobileCloseBtn = document.getElementById("dx-mobile-close-btn");
+    var mobileShopBtn = document.getElementById("dx-mobile-shop-btn");
+    if (mobileMenuBtn) mobileMenuBtn.addEventListener("click", openMobileMenu);
+    if (mobileCloseBtn) mobileCloseBtn.addEventListener("click", closeMobileMenu);
+    if (mobileShopBtn) {
+      mobileShopBtn.addEventListener("click", function () {
+        navigate("/shop");
+      });
+    }
+
+    var releaseViewAll = document.getElementById("dx-release-viewall");
+    if (releaseViewAll) {
+      releaseViewAll.addEventListener("click", function (e) {
+        e.preventDefault();
+        navigate("/contents");
+      });
+    }
+
+    document.querySelectorAll("footer a[data-footer-route]").forEach(function (a) {
+      a.addEventListener("click", function (e) {
+        e.preventDefault();
+        navigate(a.getAttribute("data-footer-route"));
+      });
+    });
+
+    window.addEventListener("scroll", syncHeaderScrollState, { passive: true });
+    syncHeaderScrollState();
 
     window.addEventListener("popstate", function () {
       navigate(window.location.pathname, false);
