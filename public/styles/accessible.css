@@ -335,65 +335,24 @@ a[data-highlight-type],
   z-index: 0;
   pointer-events: none;
   overflow: hidden;
+  background: var(--dx-bg, #0B0B0B);
 }
 
-.stm-hero-media {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: min(74vw, 1140px);
-  height: 100%;
-  display: block;
-  object-fit: cover;
-  object-position: 42% 24%;
-  opacity: 0.94;
-  filter: contrast(1.04) brightness(0.92);
-}
-
-@media (max-width: 1023px) {
-  .stm-hero-media {
-    width: 100%;
-    object-position: 52% 18%;
-    opacity: 0.56;
-  }
-}
-
-.dx-hero-scrim {
+.dx-hero-shader {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-      90deg,
-      #0B0B0B 0%,
-      #0B0B0B 26%,
-      rgba(11, 11, 11, 0.84) 40%,
-      rgba(11, 11, 11, 0.22) 58%,
-      rgba(11, 11, 11, 0.08) 78%,
-      rgba(11, 11, 11, 0.42) 100%
-    ),
-    linear-gradient(
-      180deg,
-      rgba(11, 11, 11, 0.52) 0%,
-      rgba(11, 11, 11, 0) 26%,
-      rgba(11, 11, 11, 0) 68%,
-      #0B0B0B 100%
-    );
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
 }
 
-@keyframes dx-kenburns {
-  0% {
-    transform: scale(1) translate3d(0, 0, 0);
-  }
-  50% {
-    transform: scale(1.035) translate3d(-0.6%, -0.4%, 0);
-  }
-  100% {
-    transform: scale(1) translate3d(0, 0, 0);
-  }
-}
-
-.stm-hero-kenburns {
-  animation: dx-kenburns 22s ease-in-out infinite;
-  will-change: transform;
+.dx-hero-aura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 74% 38%, rgba(255, 18, 18, 0.16) 0%, rgba(255, 18, 18, 0.04) 36%, rgba(11, 11, 11, 0) 68%),
+    linear-gradient(180deg, rgba(11, 11, 11, 0.35) 0%, rgba(11, 11, 11, 0) 30%, rgba(11, 11, 11, 0.9) 100%);
 }
 
 .dx-hero-container {
@@ -418,16 +377,16 @@ a[data-highlight-type],
 
 .dx-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  align-items: stretch;
-  gap: 32px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 430px);
+  align-items: center;
+  gap: 48px;
   margin-block: auto;
 }
 
 @media (max-width: 1023px) {
   .dx-hero-grid {
     grid-template-columns: 1fr;
-    gap: 24px;
+    gap: 28px;
   }
 }
 
@@ -435,6 +394,7 @@ a[data-highlight-type],
   display: flex;
   flex-direction: column;
   justify-content: center;
+  will-change: transform;
 }
 
 .dx-hero-display {
@@ -489,96 +449,71 @@ a[data-highlight-type],
   gap: 12px;
 }
 
-/* Lanyard Slot + Static Mobile / Pre-3D Card */
-.dx-lanyard-slot {
-  position: relative;
-  min-height: 540px;
+/* Right-Aligned Real Artist Portrait (Kinetic Parallax, No Lanyard/Badge Overlay) */
+.dx-hero-portrait-col {
   display: flex;
-  align-items: stretch;
-  justify-content: center;
-}
-
-.dx-lanyard-3d-host {
-  position: relative;
-  width: 100%;
-  height: 600px;
-  margin-top: -56px;
-  pointer-events: none;
-}
-
-.dx-lanyard-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  pointer-events: none;
-}
-
-.dx-lanyard-hit {
-  position: absolute;
-  pointer-events: auto;
-  touch-action: none;
-  cursor: grab;
-  user-select: none;
-}
-
-.dx-lanyard-hit.is-grabbing {
-  cursor: grabbing;
-}
-
-.dx-lanyard-static-card {
-  position: relative;
-  width: 240px;
-  display: flex;
-  flex-direction: column;
+  justify-content: flex-end;
   align-items: center;
-  transform: rotate(-3deg);
+  will-change: transform;
 }
 
-.dx-lanyard-strap-static {
-  width: 20px;
-  height: 76px;
-  background: var(--dx-accent, #FF1212);
-}
-
-.dx-lanyard-clip-static {
-  width: 34px;
-  height: 14px;
-  background: #2b2b2b;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-}
-
-.dx-lanyard-card-frame {
+.dx-hero-portrait-frame {
+  position: relative;
+  margin: 0;
   width: 100%;
+  max-width: 430px;
   background: var(--dx-surface, #1A1A1A);
-  border: 1px solid var(--dx-border-strong, rgba(255, 255, 255, 0.22));
-  padding: 10px;
+  border: 1px solid var(--dx-border, rgba(255, 255, 255, 0.08));
+  overflow: hidden;
+  transition: border-color 400ms var(--dx-ease, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
-.dx-lanyard-card-frame img {
+.dx-hero-portrait-frame:hover {
+  border-color: var(--dx-accent, #FF1212);
+}
+
+.dx-hero-portrait-img {
   width: 100%;
   aspect-ratio: 3 / 4;
   object-fit: cover;
-  object-position: center 20%;
+  object-position: center 16%;
   display: block;
+  transition: transform 600ms var(--dx-ease, cubic-bezier(0.16, 1, 0.3, 1));
 }
 
-.dx-lanyard-card-meta {
+.dx-hero-portrait-frame:hover .dx-hero-portrait-img {
+  transform: scale(1.03);
+}
+
+.dx-hero-portrait-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(11, 11, 11, 0.42) 0%, rgba(11, 11, 11, 0) 28%),
+    linear-gradient(180deg, rgba(11, 11, 11, 0) 62%, rgba(11, 11, 11, 0.88) 100%);
+}
+
+.dx-hero-portrait-caption {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 10px;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--dx-bg, #0B0B0B);
+  border-top: 1px solid var(--dx-border, rgba(255, 255, 255, 0.08));
 }
 
 @media (max-width: 1023px) {
-  .dx-lanyard-slot {
-    min-height: 0;
+  .dx-hero-portrait-col {
     justify-content: flex-start;
   }
-  .dx-lanyard-static-card {
-    width: 190px;
+  .dx-hero-portrait-frame {
+    max-width: 100%;
   }
-  .dx-lanyard-strap-static {
-    height: 36px;
+  .dx-hero-portrait-img {
+    aspect-ratio: 4 / 5;
   }
 }
 

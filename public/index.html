@@ -9,7 +9,7 @@
   <meta name="thumbnail" content="/assets/images/favicon.svg" />
   <meta property="og:title" content="Dũng D.x's World" />
   <meta property="og:description" content="Dũng D.x's official platform for music, news, events, exclusive content, and merchandise. All in one place." />
-  <meta property="og:image" content="/assets/images/hero-dx.jpg" />
+  <meta property="og:image" content="/assets/images/portrait-dx.jpg" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Dũng D.x's World" />
   <link rel="canonical" href="/" />
@@ -144,11 +144,11 @@
       <h1 class="sr-only">Dũng D.x's World</h1>
 
       <div id="dx-home-view" class="dx-home-views">
-        <!-- HERO SECTION (upgraded in Phase 3 & 4) -->
+        <!-- HERO SECTION (WebGL Crimson/Black Shader + Right-Aligned Artist Portrait) -->
         <section class="dx-hero" data-testid="common-section-contents-el-brand-cover">
           <div class="dx-hero-bg">
-            <img class="stm-hero-media stm-hero-kenburns" src="/assets/images/hero-dx.jpg" alt="Dũng D.x portrait facing left in noir red studio lighting" />
-            <div class="dx-hero-scrim" aria-hidden="true"></div>
+            <canvas id="dx-hero-shader" class="dx-hero-shader" aria-hidden="true"></canvas>
+            <div class="dx-hero-aura" aria-hidden="true"></div>
           </div>
 
           <div class="dx-container dx-hero-container">
@@ -158,8 +158,8 @@
             </div>
 
             <div class="dx-hero-grid">
-              <div class="dx-hero-headline-col">
-                <div class="dx-hero-display" aria-label="Dũng D.x Official World">
+              <div class="dx-hero-headline-col" data-parallax-speed="0.03">
+                <div class="dx-hero-display" aria-label="Dũng D.x Studio World">
                   <div class="dx-mask-line"><span>Dũng D.x</span></div>
                   <div class="dx-mask-line"><span>STUDIO <em class="dx-serif-accent">world</em></span></div>
                 </div>
@@ -172,18 +172,19 @@
                 </div>
               </div>
 
-              <div id="dx-lanyard-slot" class="dx-lanyard-slot" aria-label="Interactive artist pass lanyard">
-                <div class="dx-lanyard-static-card">
-                  <div class="dx-lanyard-strap-static" aria-hidden="true"></div>
-                  <div class="dx-lanyard-clip-static" aria-hidden="true"></div>
-                  <div class="dx-lanyard-card-frame">
-                    <img src="/assets/images/portrait-dx.jpg" alt="Dũng D.x Official Artist Pass" />
-                    <div class="dx-lanyard-card-meta">
-                      <span class="dx-mono"><span class="dx-keep-case">Dũng D.x</span> · PASS 01</span>
-                      <span class="dx-index">VIP</span>
-                    </div>
-                  </div>
-                </div>
+              <div class="dx-hero-portrait-col" data-parallax-speed="-0.04">
+                <figure class="dx-hero-portrait-frame">
+                  <img
+                    class="dx-hero-portrait-img"
+                    src="/assets/images/portrait-dx.jpg"
+                    alt="Chân dung nghệ sĩ Dũng D.x quay mặt sang trái"
+                  />
+                  <div class="dx-hero-portrait-vignette" aria-hidden="true"></div>
+                  <figcaption class="dx-hero-portrait-caption">
+                    <span class="dx-mono-muted">PORTRAIT // 2026</span>
+                    <span class="dx-index dx-keep-case">Dũng D.x</span>
+                  </figcaption>
+                </figure>
               </div>
             </div>
 

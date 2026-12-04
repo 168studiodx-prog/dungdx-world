@@ -2020,52 +2020,96 @@
     else hydrateHomeSections();
   }
 
-  function setupMotionControl() {
-    var heroVisual = document.querySelector(".stm-hero-kenburns");
-    if (!heroVisual) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      heroVisual.classList.add("is-paused");
-    }
-  }
-
-  function setupLanyardStage() {
-    var slot = document.getElementById("dx-lanyard-slot");
-    if (!slot || !window.matchMedia) return;
-    var mqDesktop = window.matchMedia("(min-width: 1024px)");
-    var mqReduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    var unmount = null;
+  function setupHeroAtmosphere() {
+    var shaderCanvas = document.getElementById("dx-hero-shader");
+    var mqReduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+    var unmountShader = null;
     var active = false;
 
-    function syncLanyard() {
-      var shouldMount = mqDesktop.matches && !mqReduce.matches;
-      if (shouldMount && !active) {
+    function syncShader() {
+      var reduced = mqReduce && mqReduce.matches;
+      if (!reduced && !active && shaderCanvas) {
         active = true;
-        import("/scripts/lanyard.js")
+        import("/scripts/hero-shader.js")
           .then(function (mod) {
-            if (!active || !mqDesktop.matches || mqReduce.matches) return;
-            return mod.mountLanyard(slot);
+            if (!active || (mqReduce && mqReduce.matches)) return;
+            return mod.mountHeroShader(shaderCanvas);
           })
           .then(function (fn) {
             if (typeof fn === "function") {
               if (!active) fn();
-              else unmount = fn;
+              else unmountShader = fn;
             }
           })
           .catch(function () {
             active = false;
           });
-      } else if (!shouldMount && active) {
+      } else if (reduced && active) {
         active = false;
-        if (typeof unmount === "function") {
-          unmount();
-          unmount = null;
+        if (typeof unmountShader === "function") {
+          unmountShader();
+          unmountShader = null;
         }
       }
     }
 
-    syncLanyard();
-    mqDesktop.addEventListener("change", syncLanyard);
-    mqReduce.addEventListener("change", syncLanyard);
+    syncShader();
+    if (mqReduce) mqReduce.addEventListener("change", syncShader);
+
+    // Subtle editorial kinetic parallax on hero portrait & display text
+    var hero = document.querySelector(".dx-hero");
+    var parallaxEls = Array.prototype.slice.call(document.querySelectorAll("[data-parallax-speed]"));
+    if (!hero || parallaxEls.length === 0) return;
+
+    var targetMx = 0;
+    var targetMy = 0;
+    var curMx = 0;
+    var curMy = 0;
+    var rafId = 0;
+
+    function tickParallax() {
+      if (mqReduce && mqReduce.matches) {
+        parallaxEls.forEach(function (el) {
+          el.style.transform = "";
+        });
+        rafId = 0;
+        return;
+      }
+      curMx += (targetMx - curMx) * 0.08;
+      curMy += (targetMy - curMy) * 0.08;
+      var sy = Math.min(window.scrollY || 0, 500);
+      parallaxEls.forEach(function (el) {
+        var speed = Number(el.getAttribute("data-parallax-speed")) || 0;
+        var tx = curMx * speed * 260;
+        var ty = curMy * speed * 220 + sy * speed * 0.85;
+        el.style.transform = "translate3d(" + tx.toFixed(2) + "px, " + ty.toFixed(2) + "px, 0)";
+      });
+      rafId = window.requestAnimationFrame(tickParallax);
+    }
+
+    hero.addEventListener("pointermove", function (e) {
+      if (mqReduce && mqReduce.matches) return;
+      var rect = hero.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      targetMx = (e.clientX - rect.left) / rect.width - 0.5;
+      targetMy = (e.clientY - rect.top) / rect.height - 0.5;
+    });
+
+    hero.addEventListener("pointerleave", function () {
+      targetMx = 0;
+      targetMy = 0;
+    });
+
+    if (!(mqReduce && mqReduce.matches)) {
+      rafId = window.requestAnimationFrame(tickParallax);
+    }
+    if (mqReduce) {
+      mqReduce.addEventListener("change", function () {
+        if (!mqReduce.matches && !rafId) {
+          rafId = window.requestAnimationFrame(tickParallax);
+        }
+      });
+    }
   }
 
   function setupScrollReveals(root) {
@@ -2104,8 +2148,7 @@
 
   function wireInteractions() {
     setupModalListeners();
-    setupMotionControl();
-    setupLanyardStage();
+    setupHeroAtmosphere();
     setupScrollReveals(document);
 
     document.querySelectorAll("button").forEach(function (btn) {
