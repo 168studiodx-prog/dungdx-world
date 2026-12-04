@@ -1758,6 +1758,11 @@
 
   async function hydrateHomeSections() {
     var data = await loadSiteData();
+    var bioEl = document.getElementById("dx-hero-bio");
+    if (bioEl && data.artist && data.artist.bio) {
+      bioEl.textContent = loc(data.artist.bio);
+    }
+
     if (data.artist && Array.isArray(data.artist.socials)) {
       var map = {};
       data.artist.socials.forEach(function (s) {
@@ -1781,6 +1786,32 @@
     }
 
     var rel = data.artist && data.artist.featuredRelease;
+    var stage = document.getElementById("dx-release-stage");
+    if (rel && stage) {
+      var primaryEmbed = rel.youtubeEmbedUrl || rel.spotifyEmbedUrl || rel.appleMusicEmbedUrl;
+      if (primaryEmbed) {
+        stage.innerHTML =
+          '<iframe title="' +
+          (rel.title || "Featured Release") +
+          '" src="' +
+          primaryEmbed +
+          '" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" style="width:100%;min-height:360px;border:0;"></iframe>' +
+          '<div class="dx-release-stage-meta"><span class="dx-index">' +
+          loc(rel.status) +
+          '</span><span class="dx-mono">' +
+          (rel.subtitle || "DŨNG D.X") +
+          "</span></div>";
+      } else {
+        stage.innerHTML =
+          '<img src="/assets/images/hero-dx.jpg" alt="Dũng D.x Featured Release" />' +
+          '<div class="dx-release-stage-meta"><span class="dx-index">' +
+          (loc(rel.status) || "COMING SOON") +
+          '</span><span class="dx-mono">' +
+          (rel.subtitle || "DŨNG D.X — OFFICIAL MUSIC & VISUALS") +
+          "</span></div>";
+      }
+    }
+
     var grid = document.getElementById("dx-release-grid");
     if (rel && grid) {
       var socialMap = {};
@@ -1788,9 +1819,9 @@
         socialMap[s.id] = s.url;
       });
       var slots = [
-        { id: "youtube", platform: "YouTube", url: rel.youtubeEmbedUrl, profileUrl: socialMap.youtube, desc: "MV chính thức, Official Audio & Studio Sessions" },
-        { id: "spotify", platform: "Spotify", url: rel.spotifyEmbedUrl, profileUrl: socialMap.spotify, desc: "Nghe các đĩa đơn & sản phẩm của Dũng D.x" },
-        { id: "applemusic", platform: "Apple Music", url: rel.appleMusicEmbedUrl, profileUrl: socialMap.applemusic, desc: "Thưởng thức âm nhạc chất lượng cao" },
+        { idx: "01", id: "youtube", platform: "YouTube", url: rel.youtubeEmbedUrl, profileUrl: socialMap.youtube, desc: "MV chính thức, Official Audio & Studio Sessions" },
+        { idx: "02", id: "spotify", platform: "Spotify", url: rel.spotifyEmbedUrl, profileUrl: socialMap.spotify, desc: "Nghe các đĩa đơn & sản phẩm của Dũng D.x" },
+        { idx: "03", id: "applemusic", platform: "Apple Music", url: rel.appleMusicEmbedUrl, profileUrl: socialMap.applemusic, desc: "Thưởng thức âm nhạc chất lượng cao" },
       ];
       grid.innerHTML = "";
       slots.forEach(function (slot) {
@@ -1799,24 +1830,31 @@
         if (slot.url) {
           card.classList.add("dx-release-embed");
           card.innerHTML =
-            '<div class="dx-release-platform">' +
+            '<div class="dx-release-card-top"><span class="dx-release-platform">' +
             slot.platform +
-            '</div><iframe title="Dũng D.x on ' +
+            '</span><span class="dx-release-idx">(' +
+            slot.idx +
+            ')</span></div><iframe title="Dũng D.x on ' +
             slot.platform +
             '" src="' +
             slot.url +
             '" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>';
         } else {
-          var p = document.createElement("div");
-          p.className = "dx-release-platform";
-          p.textContent = slot.platform;
+          var top = document.createElement("div");
+          top.className = "dx-release-card-top";
+          top.innerHTML =
+            '<span class="dx-release-platform">' +
+            slot.platform +
+            '</span><span class="dx-release-idx">(' +
+            slot.idx +
+            ")</span>";
           var h = document.createElement("h3");
           h.className = "dx-release-title";
-          h.textContent = "DŨNG D.X";
+          h.textContent = "DŨNG D.X — " + slot.platform;
           var d = document.createElement("p");
           d.className = "dx-release-desc";
           d.textContent = slot.desc;
-          card.appendChild(p);
+          card.appendChild(top);
           card.appendChild(h);
           card.appendChild(d);
           if (slot.profileUrl) {
@@ -1824,15 +1862,15 @@
             a.href = slot.profileUrl;
             a.target = "_blank";
             a.rel = "noopener noreferrer";
-            a.className = "stm-btn-secondary";
-            a.style.display = "inline-block";
-            a.style.textDecoration = "none";
-            a.textContent = "Nghe trên " + slot.platform;
+            a.className = "dx-outline-btn";
+            a.style.alignSelf = "flex-start";
+            a.textContent = "Nghe trên " + slot.platform + " ↗";
             card.appendChild(a);
           } else {
             var btn = document.createElement("button");
             btn.type = "button";
-            btn.className = "stm-btn-secondary";
+            btn.className = "dx-outline-btn";
+            btn.style.alignSelf = "flex-start";
             btn.textContent = t("notifyMe");
             btn.addEventListener("click", function () {
               openSocialsModal("Dũng D.x — " + slot.platform, btn);
