@@ -1168,23 +1168,73 @@
     openModal(
       loc(item.title),
       function (container) {
-        var img = document.createElement("img");
-        img.src = item.image;
-        img.alt = loc(item.title);
-        img.style.width = "100%";
-        img.style.borderRadius = "12px";
-        img.style.marginBottom = "14px";
-        container.appendChild(img);
+        var meta = document.createElement("div");
+        meta.style.display = "flex";
+        meta.style.flexWrap = "wrap";
+        meta.style.alignItems = "center";
+        meta.style.justifyContent = "space-between";
+        meta.style.gap = "8px";
+        meta.style.marginBottom = "16px";
+        meta.innerHTML =
+          '<span class="dx-index">#' +
+          item.category.toUpperCase() +
+          '</span><span class="dx-mono-muted">' +
+          item.duration +
+          " · " +
+          item.date +
+          "</span>";
+        container.appendChild(meta);
+
+        if (item.embedUrl) {
+          var iframe = document.createElement("iframe");
+          iframe.src = item.embedUrl;
+          iframe.title = loc(item.title);
+          iframe.style.width = "100%";
+          iframe.style.minHeight = "260px";
+          iframe.style.border = "1px solid rgba(255,255,255,0.08)";
+          iframe.style.marginBottom = "16px";
+          container.appendChild(iframe);
+        } else {
+          var img = document.createElement("img");
+          img.src = item.image;
+          img.alt = loc(item.title);
+          img.style.width = "100%";
+          img.style.border = "1px solid rgba(255,255,255,0.08)";
+          img.style.marginBottom = "16px";
+          container.appendChild(img);
+        }
 
         var p = document.createElement("p");
         p.textContent = loc(item.summary);
         container.appendChild(p);
 
-        var meta = document.createElement("p");
-        meta.style.color = "#9ca3af";
-        meta.style.fontSize = "12px";
-        meta.textContent = item.category.toUpperCase() + " · " + item.duration + " · " + item.date;
-        container.appendChild(meta);
+        var reactRow = document.createElement("div");
+        reactRow.className = "dx-card-actions";
+        reactRow.style.marginTop = "16px";
+
+        var likeChip = document.createElement("button");
+        likeChip.type = "button";
+        likeChip.className = "dx-reaction-chip";
+        likeChip.textContent = "♥ LIKE";
+        likeChip.addEventListener("click", function () {
+          likeChip.classList.toggle("is-active");
+        });
+
+        var isSaved = state.savedIds.indexOf(item.id) !== -1;
+        var saveChip = document.createElement("button");
+        saveChip.type = "button";
+        saveChip.className = "dx-reaction-chip" + (isSaved ? " is-active" : "");
+        saveChip.textContent = isSaved ? "★ " + t("savedItem") : "☆ " + t("saveItem");
+        saveChip.addEventListener("click", function () {
+          toggleSavedContent(item.id);
+          var nowSaved = state.savedIds.indexOf(item.id) !== -1;
+          saveChip.classList.toggle("is-active", nowSaved);
+          saveChip.textContent = nowSaved ? "★ " + t("savedItem") : "☆ " + t("saveItem");
+        });
+
+        reactRow.appendChild(likeChip);
+        reactRow.appendChild(saveChip);
+        container.appendChild(reactRow);
       },
       triggerEl
     );
@@ -1200,8 +1250,8 @@
       var hdr = document.createElement("div");
       hdr.className = "dx-page-header";
       hdr.innerHTML =
-        '<div><h2 class="dx-page-title">' +
-        t("contentTitle") +
+        '<div><div class="dx-section-kicker"><span class="dx-index">(02)</span><span class="dx-mono-muted">— CONTENT ARCHIVE</span></div><h2 class="dx-page-title">' +
+        'CONTENT <em class="dx-serif-accent">hub</em>' +
         '</h2><p class="dx-page-subtitle">' +
         (state.lang === "vi"
           ? "Âm nhạc, MV, hậu trường và bộ ảnh chính thức từ Dũng D.x."
@@ -1230,17 +1280,21 @@
         .filter(function (c) {
           return state.contentFilter === "all" || c.category === state.contentFilter;
         })
-        .forEach(function (item) {
+        .forEach(function (item, idx) {
           var card = document.createElement("article");
           card.className = "dx-media-card";
+          card.setAttribute("data-reveal", "");
           var isSaved = state.savedIds.indexOf(item.id) !== -1;
+          var num = String(idx + 1).padStart(2, "0");
 
           card.innerHTML =
-            '<img class="dx-card-thumb" src="' +
+            '<div class="dx-thumb-wrap"><img class="dx-card-thumb" src="' +
             item.image +
             '" alt="' +
             loc(item.title) +
-            '"><div class="dx-card-body"><div class="dx-card-meta"><span class="dx-tag">' +
+            '"></div><div class="dx-card-body"><div class="dx-card-meta"><span class="dx-card-idx">(' +
+            num +
+            ") · " +
             t(item.category) +
             "</span><span>" +
             item.date +
@@ -1263,7 +1317,7 @@
 
           var saveBtn = document.createElement("button");
           saveBtn.type = "button";
-          saveBtn.className = "stm-btn-secondary";
+          saveBtn.className = "dx-reaction-chip" + (isSaved ? " is-active" : "");
           saveBtn.setAttribute("aria-pressed", isSaved ? "true" : "false");
           saveBtn.textContent = isSaved ? "★ " + t("savedItem") : "☆ " + t("saveItem");
           saveBtn.addEventListener("click", function () {
@@ -1284,8 +1338,8 @@
       var thdr = document.createElement("div");
       thdr.className = "dx-page-header";
       thdr.innerHTML =
-        '<div><h2 class="dx-page-title">' +
-        loc(data.tour.headline) +
+        '<div><div class="dx-section-kicker"><span class="dx-index">(04)</span><span class="dx-mono-muted">— LIVE SCHEDULE</span></div><h2 class="dx-page-title">' +
+        'TOUR <em class="dx-serif-accent">dates</em>' +
         '</h2><p class="dx-page-subtitle">' +
         loc(data.tour.description) +
         "</p></div>";
@@ -1293,11 +1347,15 @@
 
       var tgrid = document.createElement("div");
       tgrid.className = "dx-grid-2";
-      data.tour.events.forEach(function (ev) {
+      data.tour.events.forEach(function (ev, idx) {
         var card = document.createElement("article");
         card.className = "dx-tour-card";
+        card.setAttribute("data-reveal", "");
+        var num = String(idx + 1).padStart(2, "0");
         card.innerHTML =
-          '<div class="dx-card-body"><div class="dx-card-meta"><span class="dx-tag">' +
+          '<div class="dx-card-body"><div class="dx-card-meta"><span class="dx-card-idx">(' +
+          num +
+          ') · ' +
           loc(ev.status) +
           "</span><span>" +
           ev.date +
@@ -1334,10 +1392,10 @@
 
       var topBlock = document.createElement("div");
 
-      var tabsBar = document.createElement("div");
-      tabsBar.className = "dx-shop-tabs";
-      tabsBar.setAttribute("role", "tablist");
-      tabsBar.setAttribute("aria-label", "Danh mục sản phẩm");
+      var shopHdr = document.createElement("div");
+      shopHdr.className = "dx-page-header";
+      shopHdr.innerHTML =
+        '<div><div class="dx-section-kicker"><span class="dx-index">(05)</span><span class="dx-mono-muted">— 168 STUDIO</span></div><h2 class="dx-page-title">OFFICIAL <em class="dx-serif-accent">merch</em></h2></div>';
 
       var openCartBtn = document.createElement("button");
       openCartBtn.id = "dx-shop-cart-btn";
@@ -1347,6 +1405,13 @@
       openCartBtn.addEventListener("click", function () {
         openCartModal(openCartBtn);
       });
+      shopHdr.appendChild(openCartBtn);
+      topBlock.appendChild(shopHdr);
+
+      var tabsBar = document.createElement("div");
+      tabsBar.className = "dx-shop-tabs";
+      tabsBar.setAttribute("role", "tablist");
+      tabsBar.setAttribute("aria-label", "Danh mục sản phẩm");
 
       var cats = data.shop.categories || [{ id: "all", label: { en: "All", vi: "Tất cả" } }];
       cats.forEach(function (cat) {
@@ -1377,9 +1442,11 @@
       } else {
         var sgrid = document.createElement("div");
         sgrid.className = "dx-merch-grid";
-        filtered.forEach(function (item) {
+        filtered.forEach(function (item, idx) {
+          var soldOut = item.inStock === false;
           var card = document.createElement("article");
-          card.className = "dx-merch-card";
+          card.className = "dx-merch-card" + (soldOut ? " is-sold-out" : "");
+          card.setAttribute("data-reveal", "");
 
           var thumbBtn = document.createElement("button");
           thumbBtn.type = "button";
@@ -1390,15 +1457,22 @@
             item.image +
             '" alt="' +
             loc(item.name) +
-            '">';
+            '">' +
+            (soldOut ? '<span class="dx-soldout-stamp">SOLD OUT</span>' : "");
+
+          var metaRow = document.createElement("div");
+          metaRow.className = "dx-merch-meta-row";
+          metaRow.innerHTML =
+            '<span class="dx-merch-idx">(' +
+            String(idx + 1).padStart(2, "0") +
+            ')</span><span class="dx-merch-price">' +
+            "đ" +
+            new Intl.NumberFormat("en-US").format(item.priceVnd) +
+            "</span>";
 
           var nameEl = document.createElement("h3");
           nameEl.className = "dx-merch-name";
           nameEl.textContent = loc(item.name);
-
-          var priceEl = document.createElement("div");
-          priceEl.className = "dx-merch-price";
-          priceEl.textContent = "đ" + new Intl.NumberFormat("en-US").format(item.priceVnd);
 
           var badgesEl = document.createElement("div");
           badgesEl.className = "dx-merch-badges";
@@ -1425,32 +1499,56 @@
           var addBtn = document.createElement("button");
           addBtn.type = "button";
           addBtn.className = "stm-btn-primary";
-          addBtn.style.padding = "8px 14px";
-          addBtn.style.fontSize = "13px";
-          addBtn.textContent = t("addToCart");
-          addBtn.addEventListener("click", async function () {
-            addBtn.disabled = true;
-            await cartAction({ action: "add", productId: item.id, size: sel.value, quantity: 1 });
-            addBtn.disabled = false;
-            openCartBtn.textContent = "Go to " + t("cart") + " (" + (state.cart.totalQuantity || 0) + ") ›";
-            announce("Đã thêm " + loc(item.name) + " vào giỏ hàng");
-          });
+          addBtn.style.flex = "1";
+          addBtn.style.padding = "9px 12px";
+          addBtn.textContent = soldOut ? "SOLD OUT" : t("addToCart");
+          addBtn.disabled = soldOut;
+          if (!soldOut) {
+            addBtn.addEventListener("click", async function () {
+              addBtn.disabled = true;
+              await cartAction({ action: "add", productId: item.id, size: sel.value, quantity: 1 });
+              addBtn.disabled = false;
+              openCartBtn.textContent = "Go to " + t("cart") + " (" + (state.cart.totalQuantity || 0) + ") ›";
+              announce("Đã thêm " + loc(item.name) + " vào giỏ hàng");
+            });
+          }
 
           thumbBtn.addEventListener("click", function () {
             openModal(
               loc(item.name),
               function (mBody) {
-                var img = document.createElement("img");
-                img.src = item.image;
-                img.alt = loc(item.name);
-                img.style.width = "100%";
-                img.style.borderRadius = "12px";
-                img.style.marginBottom = "14px";
-                mBody.appendChild(img);
+                var imgs = Array.isArray(item.images) && item.images.length ? item.images : [item.image];
+                var mainImg = document.createElement("img");
+                mainImg.src = imgs[0];
+                mainImg.alt = loc(item.name);
+                mainImg.style.width = "100%";
+                mainImg.style.border = "1px solid rgba(255,255,255,0.08)";
+                mainImg.style.marginBottom = "12px";
+                if (soldOut) mainImg.style.filter = "grayscale(100%)";
+                mBody.appendChild(mainImg);
+
+                var thumbStrip = document.createElement("div");
+                thumbStrip.className = "dx-detail-thumbs";
+                imgs.forEach(function (srcUrl, tIdx) {
+                  var tb = document.createElement("button");
+                  tb.type = "button";
+                  tb.className = "dx-detail-thumb-btn" + (tIdx === 0 ? " is-active" : "");
+                  tb.setAttribute("aria-label", "Ảnh sản phẩm " + (tIdx + 1));
+                  tb.innerHTML = '<img src="' + srcUrl + '" alt="">';
+                  tb.addEventListener("click", function () {
+                    mainImg.src = srcUrl;
+                    thumbStrip.querySelectorAll(".dx-detail-thumb-btn").forEach(function (el) {
+                      el.classList.remove("is-active");
+                    });
+                    tb.classList.add("is-active");
+                  });
+                  thumbStrip.appendChild(tb);
+                });
+                mBody.appendChild(thumbStrip);
 
                 var pr = document.createElement("div");
-                pr.className = "dx-merch-price";
-                pr.style.marginBottom = "8px";
+                pr.className = "dx-merch-price is-large";
+                pr.style.marginBottom = "10px";
                 pr.textContent = "đ" + new Intl.NumberFormat("en-US").format(item.priceVnd);
                 mBody.appendChild(pr);
 
@@ -1460,20 +1558,26 @@
 
                 var row = document.createElement("div");
                 row.className = "dx-merch-controls";
+                row.style.flexDirection = "column";
+                row.style.alignItems = "stretch";
                 var modalSel = sel.cloneNode(true);
                 modalSel.value = sel.value;
                 var modalAdd = document.createElement("button");
                 modalAdd.type = "button";
                 modalAdd.className = "stm-btn-primary";
-                modalAdd.textContent = t("addToCart");
-                modalAdd.addEventListener("click", async function () {
-                  modalAdd.disabled = true;
-                  await cartAction({ action: "add", productId: item.id, size: modalSel.value, quantity: 1 });
-                  modalAdd.disabled = false;
-                  openCartBtn.textContent = "Go to " + t("cart") + " (" + (state.cart.totalQuantity || 0) + ") ›";
-                  closeModal();
-                  openCartModal(openCartBtn);
-                });
+                modalAdd.style.width = "100%";
+                modalAdd.textContent = soldOut ? "SOLD OUT" : t("addToCart");
+                modalAdd.disabled = soldOut;
+                if (!soldOut) {
+                  modalAdd.addEventListener("click", async function () {
+                    modalAdd.disabled = true;
+                    await cartAction({ action: "add", productId: item.id, size: modalSel.value, quantity: 1 });
+                    modalAdd.disabled = false;
+                    openCartBtn.textContent = "Go to " + t("cart") + " (" + (state.cart.totalQuantity || 0) + ") ›";
+                    closeModal();
+                    openCartModal(openCartBtn);
+                  });
+                }
                 row.appendChild(modalSel);
                 row.appendChild(modalAdd);
                 mBody.appendChild(row);
@@ -1486,8 +1590,8 @@
           ctrlRow.appendChild(addBtn);
 
           card.appendChild(thumbBtn);
+          card.appendChild(metaRow);
           card.appendChild(nameEl);
-          card.appendChild(priceEl);
           card.appendChild(badgesEl);
           card.appendChild(ctrlRow);
           sgrid.appendChild(card);
@@ -1495,14 +1599,21 @@
         topBlock.appendChild(sgrid);
       }
 
-      var footerLinkWrap = document.createElement("div");
-      footerLinkWrap.className = "dx-shop-footer-link";
-      footerLinkWrap.appendChild(openCartBtn);
-
       inner.appendChild(topBlock);
-      inner.appendChild(footerLinkWrap);
       stage.appendChild(inner);
       container.appendChild(stage);
+
+      var redMarquee = document.createElement("div");
+      redMarquee.className = "dx-marquee-band is-red";
+      redMarquee.setAttribute("aria-hidden", "true");
+      redMarquee.innerHTML =
+        '<div class="dx-marquee-track">' +
+        '<span>168 STUDIO MERCHANDISE</span><span class="dx-marquee-sep">✦</span>' +
+        '<span>LIMITED DROP — D.X NOIR SILK BANDANA</span><span class="dx-marquee-sep">✦</span>' +
+        '<span>168 STUDIO MERCHANDISE</span><span class="dx-marquee-sep">✦</span>' +
+        '<span>LIMITED DROP — D.X NOIR SILK BANDANA</span><span class="dx-marquee-sep">✦</span>' +
+        "</div>";
+      container.appendChild(redMarquee);
       return;
     }
 
@@ -1510,24 +1621,40 @@
       var ahdr = document.createElement("div");
       ahdr.className = "dx-page-header";
       ahdr.innerHTML =
-        '<div><h2 class="dx-page-title">' +
-        t("aboutTitle") +
-        '</h2><p class="dx-page-subtitle">' +
-        loc(data.artist.bio) +
-        "</p></div>";
+        '<div><div class="dx-section-kicker"><span class="dx-index">(03)</span><span class="dx-mono-muted">— ARTIST DOSSIER</span></div><h2 class="dx-page-title">' +
+        'GIỚI <em class="dx-serif-accent">thiệu</em>' +
+        "</h2></div>";
       container.appendChild(ahdr);
+
+      var stmt = document.createElement("p");
+      stmt.className = "dx-about-statement";
+      stmt.innerHTML =
+        'Không gian sáng tạo chính thức của <em class="dx-serif-accent">nghệ sĩ</em> Dũng D.x — nơi kết nối <em class="dx-serif-accent">âm nhạc</em>, hình ảnh, lịch diễn và merchandise phiên bản giới hạn.';
+      container.appendChild(stmt);
+
+      var stats = document.createElement("div");
+      stats.className = "dx-stats-row";
+      stats.innerHTML =
+        '<div class="dx-stat-cell"><div class="dx-stat-val">2026</div><div class="dx-mono-muted">ESTABLISHED</div></div>' +
+        '<div class="dx-stat-cell"><div class="dx-stat-val">168</div><div class="dx-mono-muted">STUDIO</div></div>' +
+        '<div class="dx-stat-cell"><div class="dx-stat-val">07</div><div class="dx-mono-muted">CHANNELS</div></div>' +
+        '<div class="dx-stat-cell"><div class="dx-stat-val">01</div><div class="dx-mono-muted">FIRST DROP</div></div>';
+      container.appendChild(stats);
 
       var agrid = document.createElement("div");
       agrid.className = "dx-grid-2";
-      data.artist.milestones.forEach(function (ms) {
+      data.artist.milestones.forEach(function (ms, idx) {
         var panel = document.createElement("div");
         panel.className = "dx-panel";
+        panel.setAttribute("data-reveal", "");
         panel.innerHTML =
-          '<span class="dx-tag">' +
+          '<div class="dx-card-meta"><span class="dx-index">(' +
+          String(idx + 1).padStart(2, "0") +
+          ')</span><span>' +
           ms.year +
-          '</span><h3 class="dx-card-heading" style="margin-top:10px;">' +
+          '</span></div><h3 class="dx-card-heading" style="margin-top:12px;">' +
           loc(ms.title) +
-          '</h3><p class="dx-card-text" style="margin-top:6px;">' +
+          '</h3><p class="dx-card-text" style="margin-top:8px;">' +
           loc(ms.detail) +
           "</p>";
         agrid.appendChild(panel);
@@ -1540,8 +1667,8 @@
       var mhdr = document.createElement("div");
       mhdr.className = "dx-page-header";
       mhdr.innerHTML =
-        '<div><h2 class="dx-page-title">' +
-        t("myTitle") +
+        '<div><div class="dx-section-kicker"><span class="dx-index">(MY)</span><span class="dx-mono-muted">— GOOGLE OAUTH</span></div><h2 class="dx-page-title">' +
+        'MY <em class="dx-serif-accent">account</em>' +
         '</h2><p class="dx-page-subtitle">' +
         (state.user
           ? state.user.email
