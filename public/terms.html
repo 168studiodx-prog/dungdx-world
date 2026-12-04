@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Legal &amp; Policies — DŨNG D.X</title>
+  <link rel="icon" href="/assets/images/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/assets/css/pretendardvariable-dynamic-subset.css" />
+  <link rel="stylesheet" href="/styles/accessible.css" />
+  <style>
+    body {
+      margin: 0;
+      background: #000000;
+      color: #f5f5f5;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      line-height: 1.65;
+    }
+    .terms-shell {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+    .terms-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: #ffffff;
+      text-decoration: none;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      border-radius: 9999px;
+      padding: 8px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 32px;
+    }
+    .terms-back:hover {
+      background: rgba(255, 255, 255, 0.12);
+    }
+    h1 {
+      font-size: clamp(24px, 4vw, 34px);
+      margin: 0 0 8px;
+      color: #ffffff;
+    }
+    .terms-meta {
+      color: #b5b8bd;
+      font-size: 14px;
+      margin-bottom: 32px;
+    }
+    .terms-section {
+      background: #111214;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 16px;
+    }
+    .terms-section h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      color: #ffffff;
+    }
+    .terms-section p {
+      margin: 0;
+      color: #d7d9dd;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+  <a href="#terms-main" class="skip-link">Skip to main content</a>
+  <main id="terms-main" class="terms-shell">
+    <a href="/" class="terms-back">&larr; Back to DŨNG D.X</a>
+    <h1 id="terms-title">Loading policy…</h1>
+    <p id="terms-updated" class="terms-meta"></p>
+    <div id="terms-body" aria-live="polite"></div>
+  </main>
+  <script>
+    (async function () {
+      var params = new URLSearchParams(window.location.search);
+      var pathParts = window.location.pathname.split("/").filter(Boolean);
+      var slug = params.get("slug") || (pathParts[0] === "terms" && pathParts[1] ? pathParts[1] : "cookie");
+      try {
+        var res = await fetch("/api/terms?slug=" + encodeURIComponent(slug));
+        var data = await res.json();
+        var doc = data.document;
+        document.title = doc.title + " — DŨNG D.X";
+        document.getElementById("terms-title").textContent = doc.title;
+        document.getElementById("terms-updated").textContent = "Effective date: " + doc.updatedAt;
+        var container = document.getElementById("terms-body");
+        container.innerHTML = "";
+        doc.sections.forEach(function (sec) {
+          var card = document.createElement("section");
+          card.className = "terms-section";
+          var h2 = document.createElement("h2");
+          h2.textContent = sec.heading;
+          var p = document.createElement("p");
+          p.textContent = sec.body;
+          card.appendChild(h2);
+          card.appendChild(p);
+          container.appendChild(card);
+        });
+      } catch (err) {
+        document.getElementById("terms-title").textContent = "Unable to load policy";
+        document.getElementById("terms-body").textContent = "Please try again or return to the home page.";
+      }
+    })();
+  </script>
+</body>
+</html>

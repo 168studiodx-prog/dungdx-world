@@ -1,0 +1,14 @@
+{
+  "name": "dungdx-world",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Official full-stack website for artist Dũng D.x, ready for Vercel deployment",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "dev": "node dev-server.mjs",
+    "check": "node --check config/artist.js api/health.js api/consent.js api/site-data.js api/auth/index.js api/auth/google.js api/auth/callback.js api/cart.js api/waitlist.js api/terms.js dev-server.mjs public/scripts/app.js"
+  }
+}

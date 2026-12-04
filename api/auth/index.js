@@ -1,0 +1,121 @@
+import {
+  parseCookies,
+  readJsonBody,
+  sendJson,
+  serializeCookie,
+  signToken,
+  verifyToken,
+} from "../../lib/api-utils.js";
+
+const SESSION_COOKIE = "stm_session";
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export default async function handler(req, res) {
+  const googleConfigured = Boolean(
+    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+  );
+
+  if (req.method === "GET") {
+    const cookies = parseCookies(req);
+    const session = verifyToken(cookies[SESSION_COOKIE]);
+    if (!session) {
+      return sendJson(res, 200, {
+        ok: true,
+        authenticated: false,
+        googleConfigured,
+        user: null,
+      });
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      authenticated: true,
+      googleConfigured,
+      user: {
+        email: session.email,
+        displayName: session.displayName,
+        avatar: session.avatar || "",
+        phone: session.phone || "",
+        address: session.address || "",
+        provider: session.provider || "google",
+        signedInAt: session.signedInAt,
+      },
+    });
+  }
+
+  if (req.method === "POST") {
+    let body = {};
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+
+    if (body.action === "logout") {
+      const clearHeader = serializeCookie(SESSION_COOKIE, "", {
+        httpOnly: true,
+        maxAge: 0,
+      });
+      return sendJson(
+        res,
+        200,
+        { ok: true, authenticated: false, googleConfigured, user: null },
+        { "Set-Cookie": clearHeader }
+      );
+    }
+
+    if (body.action === "updateProfile") {
+      const cookies = parseCookies(req);
+      const current = verifyToken(cookies[SESSION_COOKIE]);
+      if (!current) {
+        return sendJson(res, 401, { ok: false, error: "Vui lòng đăng nhập lại." });
+      }
+
+      const displayName = String(body.displayName ?? current.displayName ?? "").trim();
+      const phone = String(body.phone ?? current.phone ?? "").trim();
+      const address = String(body.address ?? current.address ?? "").trim();
+
+      if (displayName.length < 2) {
+        return sendJson(res, 400, { ok: false, error: "Họ và tên phải có ít nhất 2 ký tự." });
+      }
+      if (phone && !/^[0-9+\s().-]{7,20}$/.test(phone)) {
+        return sendJson(res, 400, { ok: false, error: "Số điện thoại không hợp lệ." });
+      }
+
+      const updatedUser = {
+        sub: current.sub || "",
+        email: current.email,
+        displayName,
+        avatar: current.avatar || "",
+        phone,
+        address,
+        provider: current.provider || "google",
+        signedInAt: current.signedInAt,
+      };
+
+      const token = signToken({
+        ...updatedUser,
+        exp: current.exp || Date.now() + SESSION_TTL_MS,
+      });
+
+      const sessionCookie = serializeCookie(SESSION_COOKIE, token, {
+        httpOnly: true,
+        sameSite: "Lax",
+        maxAge: Math.floor(SESSION_TTL_MS / 1000),
+      });
+
+      return sendJson(
+        res,
+        200,
+        { ok: true, authenticated: true, googleConfigured, user: updatedUser },
+        { "Set-Cookie": sessionCookie }
+      );
+    }
+
+    return sendJson(res, 400, {
+      ok: false,
+      error: "Sign in is only available via Google OAuth (/api/auth/google).",
+    });
+  }
+
+  return sendJson(res, 405, { ok: false, error: "Method not allowed" });
+}
