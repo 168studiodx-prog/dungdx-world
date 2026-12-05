@@ -97,24 +97,28 @@
           <span class="dx-drawer-idx">(01)</span>
           <label>Work</label>
         </a>
-        <a href="/contents" class="dx-mobile-nav-link" data-highlight-type="MAIN">
+        <a href="/gallery" class="dx-mobile-nav-link" data-highlight-type="MAIN">
           <span class="dx-drawer-idx">(02)</span>
+          <label>Gallery</label>
+        </a>
+        <a href="/contents" class="dx-mobile-nav-link" data-highlight-type="MAIN">
+          <span class="dx-drawer-idx">(03)</span>
           <label>Content</label>
         </a>
         <a href="/about" class="dx-mobile-nav-link" data-highlight-type="MAIN">
-          <span class="dx-drawer-idx">(03)</span>
+          <span class="dx-drawer-idx">(04)</span>
           <label>About</label>
         </a>
         <a href="/tour" class="dx-mobile-nav-link" data-highlight-type="MAIN">
-          <span class="dx-drawer-idx">(04)</span>
+          <span class="dx-drawer-idx">(05)</span>
           <label>Tour</label>
         </a>
         <a href="/shop" class="dx-mobile-nav-link" data-highlight-type="MAIN">
-          <span class="dx-drawer-idx">(05)</span>
+          <span class="dx-drawer-idx">(06)</span>
           <label>Shop</label>
         </a>
         <a href="/" class="dx-mobile-nav-link" data-highlight-type="MAIN" data-active="true">
-          <span class="dx-drawer-idx">(06)</span>
+          <span class="dx-drawer-idx">(07)</span>
           <label>Home</label>
         </a>
       </nav>
@@ -258,12 +262,10 @@
             </div>
 
             <div class="dx-work-toolbar">
-              <div class="dx-work-tabs" role="tablist" aria-label="Bộ sưu tập ảnh">
-                <button type="button" class="dx-work-tab is-active" role="tab" aria-selected="true" data-work-filter="all">TẤT CẢ</button>
-                <button type="button" class="dx-work-tab" role="tab" aria-selected="false" data-work-filter="dx">ẢNH D.X</button>
-                <button type="button" class="dx-work-tab" role="tab" aria-selected="false" data-work-filter="ang">ẢNG</button>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+                <span id="dx-work-count" class="dx-mono">09 FRAMES · ẢNG ARCHIVE</span>
               </div>
-              <span id="dx-work-count" class="dx-mono-muted">00 FRAMES</span>
+              <a href="/gallery" id="dx-work-gallery-cta" class="dx-outline-btn">GALLERY DŨNG D.X &gt;</a>
             </div>
 
             <div id="dx-work-grid" class="dx-work-grid" aria-live="polite"></div>
@@ -314,6 +316,7 @@
             <div class="dx-mono dx-footer-col-title">(INDEX)</div>
             <ul class="dx-footer-list">
               <li><a href="/" data-footer-route="/">HOME</a></li>
+              <li><a href="/gallery" data-footer-route="/gallery">GALLERY</a></li>
               <li><a href="/contents" data-footer-route="/contents">CONTENT</a></li>
               <li><a href="/about" data-footer-route="/about">ABOUT</a></li>
               <li><a href="/tour" data-footer-route="/tour">TOUR</a></li>

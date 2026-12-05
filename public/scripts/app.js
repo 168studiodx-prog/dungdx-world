@@ -1663,6 +1663,48 @@
       return;
     }
 
+    if (route === "/gallery") {
+      var allGallery = (data.artist && Array.isArray(data.artist.workGallery)) ? data.artist.workGallery : [];
+      var dxPhotos = allGallery.filter(function (x) { return x.collection === "dx"; });
+
+      var ghdr = document.createElement("div");
+      ghdr.className = "dx-page-header";
+      ghdr.innerHTML =
+        '<div><div class="dx-section-kicker"><span class="dx-index">(02)</span><span class="dx-mono-muted">— ẢNH DŨNG D.X ARCHIVE</span></div><h2 class="dx-page-title">' +
+        'GALLERY <em class="dx-serif-accent">dũng d.x</em>' +
+        '</h2><p class="dx-page-subtitle">' +
+        (state.lang === "vi"
+          ? "Bộ sưu tập ảnh chính thức của Dũng D.x (" + dxPhotos.length + " frames)."
+          : "Official photography archive of Dũng D.x (" + dxPhotos.length + " frames).") +
+        "</p></div>";
+      container.appendChild(ghdr);
+
+      var gBar = document.createElement("div");
+      gBar.className = "dx-work-toolbar";
+      gBar.innerHTML =
+        '<span class="dx-mono">' + String(dxPhotos.length).padStart(2, "0") + ' FRAMES · ẢNH D.X</span>';
+      var backWorkBtn = document.createElement("button");
+      backWorkBtn.type = "button";
+      backWorkBtn.className = "dx-outline-btn";
+      backWorkBtn.textContent = "← XEM WORK (ẢNG)";
+      backWorkBtn.addEventListener("click", function () {
+        navigate("/");
+        window.setTimeout(function () {
+          var workEl = document.getElementById("work");
+          if (workEl) workEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 80);
+      });
+      gBar.appendChild(backWorkBtn);
+      container.appendChild(gBar);
+
+      var gGrid = document.createElement("div");
+      gGrid.className = "dx-work-grid";
+      gGrid.setAttribute("data-reveal", "");
+      appendPhotoGridCards(gGrid, dxPhotos);
+      container.appendChild(gGrid);
+      return;
+    }
+
     if (route === "/my") {
       var mhdr = document.createElement("div");
       mhdr.className = "dx-page-header";
@@ -1783,7 +1825,7 @@
   }
 
   function updateNavActiveState(route) {
-    var map = { "/": "HOME", "/contents": "CONTENT", "/about": "ABOUT", "/tour": "TOUR", "/shop": "SHOP" };
+    var map = { "/": "HOME", "/gallery": "GALLERY", "/contents": "CONTENT", "/about": "ABOUT", "/tour": "TOUR", "/shop": "SHOP" };
     var activeLabel = map[route] || "";
     document.querySelectorAll("nav a[data-highlight-type='MAIN']").forEach(function (link) {
       var lblEl = link.querySelector("label") || link.querySelector("svg[aria-label]");
@@ -1854,7 +1896,7 @@
   function navigate(route, push) {
     closePopovers();
     closeMobileMenu();
-    var normalized = ["/", "/contents", "/tour", "/shop", "/about", "/my"].indexOf(route) !== -1 ? route : "/";
+    var normalized = ["/", "/gallery", "/contents", "/tour", "/shop", "/about", "/my"].indexOf(route) !== -1 ? route : "/";
     state.route = normalized;
     if (push !== false && window.location.pathname !== normalized) {
       window.history.pushState({ route: normalized }, "", normalized);
@@ -2045,12 +2087,11 @@
     }
   }
 
-  var workTabsWired = false;
   function openWorkLightbox(items, startIdx, triggerEl) {
     if (!Array.isArray(items) || items.length === 0) return;
     var cur = Math.max(0, Math.min(startIdx, items.length - 1));
     var item = items[cur];
-    openModal(item.folder + " · FRAME " + String(cur + 1).padStart(2, "0"), function (body) {
+    openModal((item.folder || "ARCHIVE") + " · FRAME " + String(cur + 1).padStart(2, "0"), function (body) {
       var wrap = document.createElement("div");
       wrap.className = "dx-lightbox-wrap";
 
@@ -2095,54 +2136,10 @@
     }, triggerEl);
   }
 
-  function renderWorkGallery(gallery, filterKey) {
-    state.workFilter = filterKey || "all";
-    var items = Array.isArray(gallery) ? gallery : [];
-
-    var thumbs = document.querySelectorAll("[data-work-thumb]");
-    thumbs.forEach(function (slot, i) {
-      var sample = i === 0
-        ? items.find(function (x) { return x.collection === "dx"; }) || items[0]
-        : items.find(function (x) { return x.collection === "ang"; }) || items[1] || items[0];
-      if (sample && !slot.querySelector("img")) {
-        var im = document.createElement("img");
-        im.src = sample.src;
-        im.alt = sample.title || "Dũng D.x";
-        slot.appendChild(im);
-      }
-    });
-
-    if (!workTabsWired) {
-      workTabsWired = true;
-      document.querySelectorAll("[data-work-filter]").forEach(function (tab) {
-        tab.addEventListener("click", function () {
-          var nextFilter = tab.getAttribute("data-work-filter") || "all";
-          document.querySelectorAll("[data-work-filter]").forEach(function (b) {
-            var active = b === tab;
-            b.classList.toggle("is-active", active);
-            b.setAttribute("aria-selected", active ? "true" : "false");
-          });
-          loadSiteData().then(function (d) {
-            renderWorkGallery((d.artist && d.artist.workGallery) || [], nextFilter);
-          });
-        });
-      });
-    }
-
-    var filtered = state.workFilter === "all"
-      ? items
-      : items.filter(function (x) { return x.collection === state.workFilter; });
-
-    var countEl = document.getElementById("dx-work-count");
-    if (countEl) {
-      countEl.textContent = String(filtered.length).padStart(2, "0") + " FRAMES";
-    }
-
-    var grid = document.getElementById("dx-work-grid");
-    if (!grid) return;
-    grid.innerHTML = "";
-
-    filtered.forEach(function (item, idx) {
+  function appendPhotoGridCards(gridEl, items) {
+    if (!gridEl) return;
+    gridEl.innerHTML = "";
+    items.forEach(function (item, idx) {
       var btn = document.createElement("button");
       btn.type = "button";
       btn.className = "dx-work-card";
@@ -2173,10 +2170,42 @@
       btn.appendChild(thumb);
       btn.appendChild(meta);
       btn.addEventListener("click", function () {
-        openWorkLightbox(filtered, idx, btn);
+        openWorkLightbox(items, idx, btn);
       });
-      grid.appendChild(btn);
+      gridEl.appendChild(btn);
     });
+  }
+
+  function renderWorkGallery(gallery) {
+    var items = Array.isArray(gallery) ? gallery : [];
+    var angItems = items.filter(function (x) { return x.collection === "ang"; });
+    var dxItems = items.filter(function (x) { return x.collection === "dx"; });
+
+    var thumbs = document.querySelectorAll("[data-work-thumb]");
+    thumbs.forEach(function (slot, i) {
+      var sample = i === 0
+        ? angItems[0] || items[0]
+        : dxItems[0] || items[1] || items[0];
+      if (sample && !slot.querySelector("img")) {
+        var im = document.createElement("img");
+        im.src = sample.src;
+        im.alt = sample.title || "Dũng D.x";
+        slot.appendChild(im);
+      }
+    });
+
+    var countEl = document.getElementById("dx-work-count");
+    if (countEl) {
+      countEl.textContent = String(angItems.length).padStart(2, "0") + " FRAMES · ẢNG ARCHIVE";
+    }
+
+    var galleryCta = document.getElementById("dx-work-gallery-cta");
+    if (galleryCta) {
+      galleryCta.textContent = "GALLERY DŨNG D.X (" + dxItems.length + ") >";
+    }
+
+    var grid = document.getElementById("dx-work-grid");
+    appendPhotoGridCards(grid, angItems);
   }
 
   function applyLanguage() {
@@ -2380,6 +2409,12 @@
             if (workEl) workEl.scrollIntoView({ behavior: "smooth", block: "start" });
           }, 80);
         });
+      } else if (label === "GALLERY") {
+        link.setAttribute("href", "/gallery");
+        link.addEventListener("click", function (e) {
+          e.preventDefault();
+          navigate("/gallery");
+        });
       } else if (label === "HOME") {
         link.setAttribute("href", "/");
         link.addEventListener("click", function (e) {
@@ -2497,6 +2532,14 @@
       releaseViewAll.addEventListener("click", function (e) {
         e.preventDefault();
         navigate("/contents");
+      });
+    }
+
+    var workGalleryCta = document.getElementById("dx-work-gallery-cta");
+    if (workGalleryCta) {
+      workGalleryCta.addEventListener("click", function (e) {
+        e.preventDefault();
+        navigate("/gallery");
       });
     }
 

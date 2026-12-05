@@ -92,7 +92,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  const spaRoutes = new Set(["/", "/contents", "/tour", "/shop", "/about", "/my"]);
+  const spaRoutes = new Set(["/", "/contents", "/gallery", "/tour", "/shop", "/about", "/my"]);
   let targetRel = spaRoutes.has(pathname) ? "/index.html" : pathname;
   if (pathname.startsWith("/terms/")) {
     targetRel = "/terms.html";
