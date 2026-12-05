@@ -1810,8 +1810,10 @@
 
   function openMobileMenu() {
     var overlay = document.getElementById("dx-mobile-menu");
+    var backdrop = document.getElementById("dx-mobile-drawer-backdrop");
     var btn = document.getElementById("dx-mobile-menu-btn");
     if (!overlay) return;
+    if (backdrop) backdrop.hidden = false;
     overlay.hidden = false;
     overlay.classList.add("is-open");
     if (btn) btn.setAttribute("aria-expanded", "true");
@@ -1831,7 +1833,9 @@
 
   function closeMobileMenu() {
     var overlay = document.getElementById("dx-mobile-menu");
+    var backdrop = document.getElementById("dx-mobile-drawer-backdrop");
     var btn = document.getElementById("dx-mobile-menu-btn");
+    if (backdrop) backdrop.hidden = true;
     if (!overlay || overlay.hidden) return;
     overlay.hidden = true;
     overlay.classList.remove("is-open");
@@ -1887,10 +1891,6 @@
 
   async function hydrateHomeSections() {
     var data = await loadSiteData();
-    var bioEl = document.getElementById("dx-hero-bio");
-    if (bioEl && data.artist && data.artist.bio) {
-      bioEl.textContent = loc(data.artist.bio);
-    }
 
     var posterEl = document.getElementById("dx-hero-poster");
     if (posterEl && data.artist && data.artist.heroPosterUrl) {
@@ -1943,6 +1943,9 @@
         }
       });
     }
+
+    var workGallery = (data.artist && Array.isArray(data.artist.workGallery)) ? data.artist.workGallery : [];
+    renderWorkGallery(workGallery, state.workFilter || "all");
 
     var rel = data.artist && data.artist.featuredRelease;
     var stage = document.getElementById("dx-release-stage");
@@ -2040,6 +2043,140 @@
         grid.appendChild(card);
       });
     }
+  }
+
+  var workTabsWired = false;
+  function openWorkLightbox(items, startIdx, triggerEl) {
+    if (!Array.isArray(items) || items.length === 0) return;
+    var cur = Math.max(0, Math.min(startIdx, items.length - 1));
+    var item = items[cur];
+    openModal(item.folder + " · FRAME " + String(cur + 1).padStart(2, "0"), function (body) {
+      var wrap = document.createElement("div");
+      wrap.className = "dx-lightbox-wrap";
+
+      var img = document.createElement("img");
+      img.className = "dx-lightbox-img";
+      img.src = item.src;
+      img.alt = item.title || "Dũng D.x Work Frame";
+
+      var bar = document.createElement("div");
+      bar.className = "dx-lightbox-bar";
+      var caption = document.createElement("span");
+      caption.className = "dx-mono-muted";
+      caption.textContent = (item.folder || "ARCHIVE") + " — " + (item.title || item.id);
+
+      var nav = document.createElement("div");
+      nav.style.display = "inline-flex";
+      nav.style.gap = "8px";
+
+      var prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "dx-outline-btn";
+      prevBtn.textContent = "← PREV";
+      prevBtn.addEventListener("click", function () {
+        openWorkLightbox(items, (cur - 1 + items.length) % items.length, prevBtn);
+      });
+
+      var nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "dx-outline-btn";
+      nextBtn.textContent = "NEXT →";
+      nextBtn.addEventListener("click", function () {
+        openWorkLightbox(items, (cur + 1) % items.length, nextBtn);
+      });
+
+      nav.appendChild(prevBtn);
+      nav.appendChild(nextBtn);
+      bar.appendChild(caption);
+      bar.appendChild(nav);
+      wrap.appendChild(img);
+      wrap.appendChild(bar);
+      body.appendChild(wrap);
+    }, triggerEl);
+  }
+
+  function renderWorkGallery(gallery, filterKey) {
+    state.workFilter = filterKey || "all";
+    var items = Array.isArray(gallery) ? gallery : [];
+
+    var thumbs = document.querySelectorAll("[data-work-thumb]");
+    thumbs.forEach(function (slot, i) {
+      var sample = i === 0
+        ? items.find(function (x) { return x.collection === "dx"; }) || items[0]
+        : items.find(function (x) { return x.collection === "ang"; }) || items[1] || items[0];
+      if (sample && !slot.querySelector("img")) {
+        var im = document.createElement("img");
+        im.src = sample.src;
+        im.alt = sample.title || "Dũng D.x";
+        slot.appendChild(im);
+      }
+    });
+
+    if (!workTabsWired) {
+      workTabsWired = true;
+      document.querySelectorAll("[data-work-filter]").forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          var nextFilter = tab.getAttribute("data-work-filter") || "all";
+          document.querySelectorAll("[data-work-filter]").forEach(function (b) {
+            var active = b === tab;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          loadSiteData().then(function (d) {
+            renderWorkGallery((d.artist && d.artist.workGallery) || [], nextFilter);
+          });
+        });
+      });
+    }
+
+    var filtered = state.workFilter === "all"
+      ? items
+      : items.filter(function (x) { return x.collection === state.workFilter; });
+
+    var countEl = document.getElementById("dx-work-count");
+    if (countEl) {
+      countEl.textContent = String(filtered.length).padStart(2, "0") + " FRAMES";
+    }
+
+    var grid = document.getElementById("dx-work-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+
+    filtered.forEach(function (item, idx) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "dx-work-card";
+      if (item.width && item.height && item.width > item.height * 1.18) {
+        btn.classList.add("is-wide");
+      }
+      btn.setAttribute("aria-label", "Xem ảnh " + (item.title || idx + 1));
+
+      var thumb = document.createElement("div");
+      thumb.className = "dx-work-thumb";
+      var img = document.createElement("img");
+      img.src = item.src;
+      img.alt = item.title || "Dũng D.x Portrait";
+      img.loading = "lazy";
+      img.decoding = "async";
+      thumb.appendChild(img);
+
+      var meta = document.createElement("div");
+      meta.className = "dx-work-meta";
+      var labelSpan = document.createElement("span");
+      labelSpan.textContent = item.folder || "ARCHIVE";
+      var idxSpan = document.createElement("span");
+      idxSpan.className = "dx-work-meta-idx";
+      idxSpan.textContent = "#" + String(idx + 1).padStart(2, "0");
+      meta.appendChild(labelSpan);
+      meta.appendChild(idxSpan);
+
+      btn.appendChild(thumb);
+      btn.appendChild(meta);
+      btn.addEventListener("click", function () {
+        openWorkLightbox(filtered, idx, btn);
+      });
+      grid.appendChild(btn);
+    });
   }
 
   function applyLanguage() {
@@ -2233,7 +2370,17 @@
         ? (labelEl.textContent || labelEl.getAttribute("aria-label") || "").trim().toUpperCase()
         : "";
 
-      if (label === "HOME") {
+      if (label === "WORK") {
+        link.setAttribute("href", "/#work");
+        link.addEventListener("click", function (e) {
+          e.preventDefault();
+          navigate("/");
+          window.setTimeout(function () {
+            var workEl = document.getElementById("work");
+            if (workEl) workEl.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 80);
+        });
+      } else if (label === "HOME") {
         link.setAttribute("href", "/");
         link.addEventListener("click", function (e) {
           e.preventDefault();
@@ -2331,9 +2478,14 @@
 
     var mobileMenuBtn = document.getElementById("dx-mobile-menu-btn");
     var mobileCloseBtn = document.getElementById("dx-mobile-close-btn");
+    var mobileBackdrop = document.getElementById("dx-mobile-drawer-backdrop");
     var mobileShopBtn = document.getElementById("dx-mobile-shop-btn");
     if (mobileMenuBtn) mobileMenuBtn.addEventListener("click", openMobileMenu);
     if (mobileCloseBtn) mobileCloseBtn.addEventListener("click", closeMobileMenu);
+    if (mobileBackdrop) mobileBackdrop.addEventListener("click", closeMobileMenu);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeMobileMenu();
+    });
     if (mobileShopBtn) {
       mobileShopBtn.addEventListener("click", function () {
         navigate("/shop");

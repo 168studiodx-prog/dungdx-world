@@ -16,7 +16,7 @@
   <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fragment+Mono:ital@0;1&family=Geist:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fragment+Mono:ital@0;1&family=Geist:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=League+Gothic&display=swap" />
   <link rel="stylesheet" href="/styles/tokens.css" />
   <link rel="stylesheet" href="/styles/accessible.css" />
 </head>
@@ -27,34 +27,11 @@
     <header id="dx-header" class="dx-header" role="banner">
       <div class="dx-header-inner">
         <div class="_logo_1qfvl_1 dx-wordmark" role="button" tabindex="0" aria-label="Dũng D.x Home">
-          <span class="dx-wordmark-dot" aria-hidden="true"></span>
-          <span>Dũng D.x</span>
+          <span class="dx-wordmark-mark" aria-hidden="true">D.X</span>
+          <span class="dx-wordmark-text">Dũng D.x</span>
         </div>
 
-        <nav aria-label="Primary navigation" class="dx-nav">
-          <a href="/" class="dx-nav-link" data-highlight-type="MAIN" data-highlight-index="0" data-active="true">
-            <span class="dx-nav-idx">(01)</span>
-            <label>HOME</label>
-          </a>
-          <a href="/contents" class="dx-nav-link" data-highlight-type="MAIN" data-highlight-index="1">
-            <span class="dx-nav-idx">(02)</span>
-            <label>CONTENT</label>
-          </a>
-          <a href="/about" class="dx-nav-link" data-highlight-type="MAIN" data-highlight-index="2">
-            <span class="dx-nav-idx">(03)</span>
-            <label>ABOUT</label>
-          </a>
-          <a href="/tour" class="dx-nav-link" data-highlight-type="MAIN" data-highlight-index="3">
-            <span class="dx-nav-idx">(04)</span>
-            <label>TOUR</label>
-          </a>
-          <a href="/shop" class="dx-nav-link" data-highlight-type="MAIN" data-highlight-index="4">
-            <span class="dx-nav-idx">(05)</span>
-            <label>SHOP</label>
-          </a>
-        </nav>
-
-        <nav aria-label="Account and notifications" class="dx-header-actions">
+        <nav aria-label="Account, notifications and menu" class="dx-header-actions">
           <a
             href="#notifications"
             class="dx-icon-btn"
@@ -65,7 +42,7 @@
             data-sub="true"
           >
             <div class="_wrapper_173e8_1" style="position: relative; display: flex; align-items: center; justify-content: center;">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                 <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
                 <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
               </svg>
@@ -81,70 +58,93 @@
             data-highlight-sub-type="MY"
           >
             <div class="_wrapper_173e8_1" style="position: relative; display: flex; align-items: center; justify-content: center;">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                 <circle cx="12" cy="8" r="4"></circle>
                 <path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"></path>
               </svg>
             </div>
           </a>
 
-          <a href="/shop" id="dx-header-shop-cta" class="dx-pill-cta dx-desktop-only">SHOP NOW</a>
-
           <button
             id="dx-mobile-menu-btn"
             type="button"
-            class="dx-icon-btn dx-mobile-only"
+            class="dx-menu-pill"
             aria-label="Mở menu điều hướng"
             aria-expanded="false"
             aria-controls="dx-mobile-menu"
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <line x1="3" y1="7" x2="21" y2="7"></line>
-              <line x1="3" y1="17" x2="21" y2="17"></line>
+            <span>MENU</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="3" y1="8" x2="21" y2="8"></line>
+              <line x1="3" y1="16" x2="21" y2="16"></line>
             </svg>
           </button>
         </nav>
       </div>
     </header>
 
-    <div id="dx-mobile-menu" class="dx-mobile-overlay" role="dialog" aria-modal="true" aria-label="Menu điều hướng" hidden>
+    <div id="dx-mobile-drawer-backdrop" class="dx-drawer-backdrop" hidden></div>
+    <div id="dx-mobile-menu" class="dx-mobile-overlay dx-red-drawer" role="dialog" aria-modal="true" aria-label="Menu điều hướng" hidden>
       <div class="dx-mobile-overlay-head">
-        <span class="dx-mono">(MENU) — <span class="dx-keep-case">Dũng D.x</span></span>
-        <button id="dx-mobile-close-btn" type="button" class="stm-modal-close" aria-label="Đóng menu">×</button>
+        <span class="dx-drawer-kicker">(168 STUDIO) · DŨNG D.X</span>
+        <button id="dx-mobile-close-btn" type="button" class="dx-drawer-close-pill" aria-label="Đóng menu">
+          <span>CLOSE</span>
+          <span aria-hidden="true">✕</span>
+        </button>
       </div>
-      <nav aria-label="Mobile navigation" class="dx-mobile-nav">
-        <a href="/" class="dx-mobile-nav-link" data-highlight-type="MAIN">
-          <span class="dx-index">(01)</span>
-          <label>HOME</label>
+      <nav aria-label="Drawer navigation" class="dx-mobile-nav">
+        <a href="/#work" class="dx-mobile-nav-link" data-highlight-type="MAIN" data-drawer-section="work">
+          <span class="dx-drawer-idx">(01)</span>
+          <label>Work</label>
         </a>
         <a href="/contents" class="dx-mobile-nav-link" data-highlight-type="MAIN">
-          <span class="dx-index">(02)</span>
-          <label>CONTENT</label>
+          <span class="dx-drawer-idx">(02)</span>
+          <label>Content</label>
         </a>
         <a href="/about" class="dx-mobile-nav-link" data-highlight-type="MAIN">
-          <span class="dx-index">(03)</span>
-          <label>ABOUT</label>
+          <span class="dx-drawer-idx">(03)</span>
+          <label>About</label>
         </a>
         <a href="/tour" class="dx-mobile-nav-link" data-highlight-type="MAIN">
-          <span class="dx-index">(04)</span>
-          <label>TOUR</label>
+          <span class="dx-drawer-idx">(04)</span>
+          <label>Tour</label>
         </a>
         <a href="/shop" class="dx-mobile-nav-link" data-highlight-type="MAIN">
-          <span class="dx-index">(05)</span>
-          <label>SHOP</label>
+          <span class="dx-drawer-idx">(05)</span>
+          <label>Shop</label>
+        </a>
+        <a href="/" class="dx-mobile-nav-link" data-highlight-type="MAIN" data-active="true">
+          <span class="dx-drawer-idx">(06)</span>
+          <label>Home</label>
         </a>
       </nav>
-      <div class="dx-mobile-overlay-foot">
-        <span class="dx-mono-muted">168 STUDIO · OFFICIAL WORLD</span>
-        <button type="button" id="dx-mobile-shop-btn" class="dx-pill-cta">SHOP NOW</button>
+
+      <div class="dx-drawer-meta-wrap">
+        <span class="dx-drawer-status-pill">OFFICIAL ARTIST ARCHIVE · 168 STUDIO</span>
+        <div class="dx-drawer-details">
+          <div>Dũng D.x · Ho Chi Minh City, VN</div>
+          <div><a href="mailto:contact@dungdx.world">contact@dungdx.world</a></div>
+        </div>
+        <div class="dx-drawer-cta-row">
+          <button type="button" id="dx-mobile-shop-btn" class="dx-drawer-dark-btn">SHOP MERCH</button>
+          <button type="button" class="dx-drawer-outline-btn" data-stm-auth-btn="true">Đăng nhập Google</button>
+        </div>
+        <div class="dx-drawer-socials" aria-label="Social Channels">
+          <a href="https://www.youtube.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="youtube">YouTube ↗</a>
+          <a href="https://www.tiktok.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="tiktok">TikTok ↗</a>
+          <a href="https://www.instagram.com/dxzglozooo/" target="_blank" rel="noopener noreferrer" data-social="instagram">Instagram ↗</a>
+          <a href="https://www.threads.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="threads">Threads ↗</a>
+          <a href="https://open.spotify.com/artist/6kY1oakVubd3QDOkoDKqXP" target="_blank" rel="noopener noreferrer" data-social="spotify">Spotify ↗</a>
+          <a href="https://music.apple.com/vn/artist/d%C5%A9ng-d-x/1762019593" target="_blank" rel="noopener noreferrer" data-social="applemusic">Apple Music ↗</a>
+        </div>
       </div>
     </div>
 
     <main id="main-content" class="dx-main">
-      <h1 class="sr-only">Dũng D.x's World</h1>
+      <h1 class="sr-only">DŨNG D.X — Official World</h1>
 
       <div id="dx-home-view" class="dx-home-views">
-        <!-- HERO SECTION (Full-Bleed Centered Video/Key-Visual + Bottom Editorial Dock) -->
+        <!-- HERO SECTION (Centered Video Background + Lanyard Typography & Framing) -->
         <section class="dx-hero" data-testid="common-section-contents-el-brand-cover">
           <div class="dx-hero-bg">
             <div class="dx-hero-media-stage" data-parallax-speed="-0.02">
@@ -171,41 +171,52 @@
 
           <div class="dx-container dx-hero-container">
             <div class="dx-hero-top-meta">
-              <span class="dx-mono">OFFICIAL ARTIST SITE — EST. 2026 — VIETNAM</span>
+              <span class="dx-mono">OFFICIAL ARTIST SITE — EST. 2026</span>
               <span class="dx-index">(00) — 168 STUDIO</span>
             </div>
 
             <div class="dx-hero-center-spacer" aria-hidden="true"></div>
 
-            <div class="dx-hero-bottom-dock">
-              <div class="dx-hero-headline-col" data-parallax-speed="0.025">
-                <div class="dx-hero-display" aria-label="Dũng D.x Studio World">
-                  <div class="dx-mask-line"><span>Dũng D.x</span></div>
-                  <div class="dx-mask-line"><span>STUDIO <em class="dx-serif-accent">world</em></span></div>
+            <div class="dx-hero-bottom-stack">
+              <div class="dx-hero-upper-info">
+                <div class="dx-hero-origin">
+                  <span class="dx-origin-globe" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+                      <circle cx="12" cy="12" r="9.5"></circle>
+                      <ellipse cx="12" cy="12" rx="4.5" ry="9.5"></ellipse>
+                      <line x1="2.5" y1="12" x2="21.5" y2="12"></line>
+                      <line x1="4" y1="7.5" x2="20" y2="7.5"></line>
+                      <line x1="4" y1="16.5" x2="20" y2="16.5"></line>
+                    </svg>
+                  </span>
+                  <div class="dx-mono dx-origin-text">
+                    <span>BASED IN VIETNAM</span>
+                    <span class="dx-mono-muted">168 STUDIO ARCHIVE</span>
+                  </div>
                 </div>
-                <p id="dx-hero-bio" class="dx-hero-bio">
-                  Không gian sáng tạo chính thức của nghệ sĩ Dũng D.x — nơi cập nhật âm nhạc, dự án hình ảnh, lịch diễn, merchandise và thông tin dành riêng cho người hâm mộ.
-                </p>
-                <div class="dx-hero-cta-row">
-                  <button type="button" class="dx-pill-cta" data-dx-about-btn="true">Giới thiệu</button>
-                  <button type="button" class="dx-outline-btn" data-stm-auth-btn="true">Đăng nhập Google</button>
+
+                <div class="dx-hero-caption-col">
+                  <p id="dx-hero-bio" class="dx-hero-bio-mini">
+                    Nghệ sĩ · Nhà sáng tạo hình ảnh &amp; âm nhạc độc lập. Lưu trữ tác phẩm, dự án thị giác và merchandise chính thức.
+                  </p>
+                  <div class="dx-hero-utility-row">
+                    <a href="#work" class="dx-scroll-hint dx-mono">
+                      <span class="dx-scroll-arrow" aria-hidden="true">↓</span>
+                      <span>SCROLL TO WORK</span>
+                    </a>
+                    <div class="dx-hero-socials" aria-label="Official social channels">
+                      <a class="dx-social-link" href="https://www.youtube.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="youtube">YT</a>
+                      <a class="dx-social-link" href="https://www.tiktok.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="tiktok">TT</a>
+                      <a class="dx-social-link" href="https://www.instagram.com/dxzglozooo/" target="_blank" rel="noopener noreferrer" data-social="instagram">IG</a>
+                      <a class="dx-social-link" href="https://open.spotify.com/artist/6kY1oakVubd3QDOkoDKqXP" target="_blank" rel="noopener noreferrer" data-social="spotify">SP</a>
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div class="dx-hero-right-dock">
-                <div class="dx-hero-socials" aria-label="Official social channels">
-                  <a class="dx-social-link" href="https://www.youtube.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="youtube">YOUTUBE</a>
-                  <a class="dx-social-link" href="https://www.tiktok.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="tiktok">TIKTOK</a>
-                  <a class="dx-social-link" href="https://www.facebook.com/DxnqxOfficial" target="_blank" rel="noopener noreferrer" data-social="facebook">FACEBOOK</a>
-                  <a class="dx-social-link" href="https://www.instagram.com/dxzglozooo/" target="_blank" rel="noopener noreferrer" data-social="instagram">INSTAGRAM</a>
-                  <a class="dx-social-link" href="https://www.threads.com/@dxzglozooo" target="_blank" rel="noopener noreferrer" data-social="threads">THREADS</a>
-                  <a class="dx-social-link" href="https://open.spotify.com/artist/6kY1oakVubd3QDOkoDKqXP" target="_blank" rel="noopener noreferrer" data-social="spotify">SPOTIFY</a>
-                  <a class="dx-social-link" href="https://music.apple.com/vn/artist/d%C5%A9ng-d-x/1762019593" target="_blank" rel="noopener noreferrer" data-social="applemusic">APPLE MUSIC</a>
-                </div>
-                <a href="#content" class="dx-scroll-hint dx-mono">
-                  <span class="dx-scroll-arrow" aria-hidden="true">↓</span>
-                  <span>SCROLL TO EXPLORE</span>
-                </a>
+              <div class="dx-hero-mega-row" data-parallax-speed="0.025" aria-label="DŨNG D.X">
+                <span class="dx-mega-word dx-mega-white">DŨNG</span>
+                <span class="dx-mega-word dx-mega-red">D.X</span>
               </div>
             </div>
           </div>
@@ -214,16 +225,50 @@
         <!-- MARQUEE STRIP -->
         <div class="dx-marquee-band" aria-hidden="true">
           <div class="dx-marquee-track">
-            <span class="dx-keep-case">Dũng D.x</span><span class="dx-marquee-sep">✦</span>
+            <span>DŨNG D.X</span><span class="dx-marquee-sep">✦</span>
             <span>168 STUDIO</span><span class="dx-marquee-sep">✦</span>
-            <span>OFFICIAL WORLD</span><span class="dx-marquee-sep">✦</span>
-            <span>MUSIC · VISUALS · MERCH</span><span class="dx-marquee-sep">✦</span>
-            <span class="dx-keep-case">Dũng D.x</span><span class="dx-marquee-sep">✦</span>
+            <span>WORK &amp; VISUAL ARCHIVE</span><span class="dx-marquee-sep">✦</span>
+            <span>MUSIC · GALLERY · MERCH</span><span class="dx-marquee-sep">✦</span>
+            <span>DŨNG D.X</span><span class="dx-marquee-sep">✦</span>
             <span>168 STUDIO</span><span class="dx-marquee-sep">✦</span>
-            <span>OFFICIAL WORLD</span><span class="dx-marquee-sep">✦</span>
-            <span>MUSIC · VISUALS · MERCH</span><span class="dx-marquee-sep">✦</span>
+            <span>WORK &amp; VISUAL ARCHIVE</span><span class="dx-marquee-sep">✦</span>
+            <span>MUSIC · GALLERY · MERCH</span><span class="dx-marquee-sep">✦</span>
           </div>
         </div>
+
+        <!-- WORK PHOTO GALLERY SECTION -->
+        <section id="work" class="dx-section dx-work-section" data-testid="dx-work-section" data-reveal>
+          <div class="dx-container">
+            <div class="dx-work-kicker">
+              <span class="dx-index">(01)</span>
+              <span class="dx-mono-muted">WORK · VISUAL ARCHIVE</span>
+            </div>
+
+            <div class="dx-work-statement" id="dx-work-statement" aria-label="Selected Visual Archive">
+              <div class="dx-work-statement-line">
+                <span>ARCHIVE</span>
+                <span class="dx-inline-thumb" data-work-thumb="0"></span>
+                <span>KHUNG HÌNH</span>
+              </div>
+              <div class="dx-work-statement-line">
+                <span>DŨNG</span>
+                <span class="dx-inline-thumb" data-work-thumb="1"></span>
+                <span class="dx-work-red">D.X</span>
+              </div>
+            </div>
+
+            <div class="dx-work-toolbar">
+              <div class="dx-work-tabs" role="tablist" aria-label="Bộ sưu tập ảnh">
+                <button type="button" class="dx-work-tab is-active" role="tab" aria-selected="true" data-work-filter="all">TẤT CẢ</button>
+                <button type="button" class="dx-work-tab" role="tab" aria-selected="false" data-work-filter="dx">ẢNH D.X</button>
+                <button type="button" class="dx-work-tab" role="tab" aria-selected="false" data-work-filter="ang">ẢNG</button>
+              </div>
+              <span id="dx-work-count" class="dx-mono-muted">00 FRAMES</span>
+            </div>
+
+            <div id="dx-work-grid" class="dx-work-grid" aria-live="polite"></div>
+          </div>
+        </section>
 
         <!-- FEATURED RELEASE SECTION -->
         <section id="content" class="dx-section" data-testid="dx-release-section" data-reveal>
@@ -231,7 +276,7 @@
             <div class="dx-section-head">
               <div>
                 <div class="dx-section-kicker">
-                  <span class="dx-index">(01)</span>
+                  <span class="dx-index">(02)</span>
                   <span class="dx-mono-muted">— LATEST RELEASE</span>
                 </div>
                 <h2 class="dx-section-title">LATEST <em class="dx-serif-accent">release</em></h2>
