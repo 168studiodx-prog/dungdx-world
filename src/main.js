@@ -358,10 +358,7 @@ function appendPhotoCards(gridEl, items) {
       item.title || "Dũng D.x"
     )}" loading="lazy" decoding="async" />
       </div>
-      <div class="dx-work-meta">
-        <span>${escapeHtml(item.folder || "ARCHIVE")}</span>
-        <span class="dx-work-meta-idx">#${String(idx + 1).padStart(2, "0")}</span>
-      </div>
+      <span class="dx-work-badge">${String(idx + 1).padStart(2, "0")}</span>
     `;
     btn.addEventListener("click", () => openPhotoLightbox(items, idx));
     gridEl.appendChild(btn);
@@ -388,12 +385,6 @@ function hydrateHome() {
     }
   }
 
-  // Bio & Hero language sync
-  const bioEl = document.getElementById("dx-hero-bio");
-  if (bioEl && data.artist?.bio) {
-    bioEl.textContent = loc(data.artist.bio, state.lang);
-  }
-
   // Viewfinder Release Showcase (Lanyard Services pattern)
   const vfEl = document.getElementById("dx-vf-release-layout");
   if (vfEl) {
@@ -402,32 +393,28 @@ function hydrateHome() {
     const rows = [
       {
         idx: "01",
-        title: "YOUTUBE · OFFICIAL MV",
-        sub: state.lang === "vi" ? "MV chính thức, Live Session & Hậu trường 168 Studio" : "Official Music Videos & Studio Sessions",
+        title: "YOUTUBE",
         url: socialMap.youtube,
         img: "/assets/images/hero-dx.jpg",
-        badge: "VIDEO ARCHIVE",
+        badge: "VIDEO",
       },
       {
         idx: "02",
-        title: "SPOTIFY · STREAMING",
-        sub: state.lang === "vi" ? "Nghe các đĩa đơn & playlist chính thức của Dũng D.x" : "Stream singles & artist playlists on Spotify",
+        title: "SPOTIFY",
         url: socialMap.spotify,
         img: "/assets/images/portrait-dx.jpg",
-        badge: "AUDIO STREAM",
+        badge: "STREAMING",
       },
       {
         idx: "03",
-        title: "APPLE MUSIC · LOSSLESS",
-        sub: state.lang === "vi" ? "Thưởng thức âm nhạc chất lượng cao trên Apple Music" : "High-resolution audio on Apple Music",
+        title: "APPLE MUSIC",
         url: socialMap.applemusic,
         img: "/assets/gallery/ang-45.jpg",
-        badge: "HI-RES AUDIO",
+        badge: "LOSSLESS",
       },
       {
         idx: "04",
-        title: "CONTENT HUB · EDITORIAL",
-        sub: state.lang === "vi" ? "Khám phá bộ ảnh, teaser & thông báo phát hành mới" : "Explore visual projects, teasers & release notes",
+        title: "CONTENT",
         route: "/contents",
         img: "/assets/gallery/dx-01.jpg",
         badge: "168 STUDIO",
@@ -450,7 +437,6 @@ function hydrateHome() {
             } class="dx-vf-item">
             <div class="dx-vf-item-main">
               <div class="dx-vf-item-title">${escapeHtml(r.title)}</div>
-              <div class="dx-vf-item-sub">${escapeHtml(r.sub)}</div>
             </div>
             <div class="dx-vf-item-right">
               <span class="dx-vf-item-idx">(${r.idx})</span>
@@ -518,15 +504,10 @@ async function renderSubpage(route) {
     hdr.className = "dx-page-header";
     hdr.innerHTML = `
       <div>
-        <div class="dx-section-kicker"><span class="dx-index">(CONTENT)</span><span class="dx-mono-muted">— 168 STUDIO RELEASES</span></div>
-        <h2 class="dx-page-title">CONTENT <em class="dx-serif-accent">hub</em></h2>
-        <p class="dx-page-subtitle">${
-          state.lang === "vi"
-            ? "Âm nhạc, MV, hậu trường và bộ ảnh chính thức từ Dũng D.x."
-            : "Music releases, visuals, studio sessions, and official editorial photography."
-        }</p>
+        <span class="dx-index">(CONTENT)</span>
+        <h2 class="dx-page-title" style="margin-top:6px;">CONTENT <em class="dx-serif-accent">hub</em></h2>
       </div>
-      <a href="/gallery" class="dx-outline-btn" data-route="/gallery">XEM 53 FRAMES GALLERY &gt;</a>
+      <a href="/gallery" class="dx-outline-btn" data-route="/gallery">GALLERY (${(data.artist?.workGallery || []).length}) →</a>
     `;
     hdr.querySelector("[data-route]")?.addEventListener("click", (e) => {
       e.preventDefault();
@@ -560,6 +541,7 @@ async function renderSubpage(route) {
       .filter((c) => state.contentFilter === "all" || c.category === state.contentFilter)
       .forEach((item, idx) => {
         const isSaved = state.savedIds.includes(item.id);
+        const summary = loc(item.summary, state.lang);
         const card = document.createElement("article");
         card.className = "dx-card";
         card.innerHTML = `
@@ -574,10 +556,10 @@ async function renderSubpage(route) {
               <span>${escapeHtml(item.date)}</span>
             </div>
             <h3 class="dx-card-heading">${escapeHtml(loc(item.title, state.lang))}</h3>
-            <p class="dx-card-text">${escapeHtml(loc(item.summary, state.lang))}</p>
+            ${summary ? `<p class="dx-card-text">${escapeHtml(summary)}</p>` : ""}
             <div class="dx-card-actions">
               <button type="button" class="dx-btn-primary" data-view-btn>${
-                state.lang === "vi" ? "XEM CHI TIẾT" : "VIEW"
+                state.lang === "vi" ? "XEM" : "VIEW"
               }</button>
               <button type="button" class="dx-outline-btn" data-save-btn>${
                 isSaved ? "★ ĐÃ LƯU" : "☆ LƯU"
@@ -589,9 +571,7 @@ async function renderSubpage(route) {
           openModal(loc(item.title, state.lang), (mBody) => {
             mBody.innerHTML = `
               <img src="${escapeHtml(item.image)}" alt="" style="width:100%;border:1px solid var(--dx-border);margin-bottom:14px;" />
-              <p class="dx-card-text" style="margin-bottom:12px;">${escapeHtml(
-                loc(item.summary, state.lang)
-              )}</p>
+              ${summary ? `<p class="dx-card-text" style="margin-bottom:12px;">${escapeHtml(summary)}</p>` : ""}
             `;
             mBody.appendChild(buildReactionsBar(item.id));
           });
@@ -693,43 +673,45 @@ async function renderSubpage(route) {
     hdr.className = "dx-page-header";
     hdr.innerHTML = `
       <div>
-        <div class="dx-section-kicker"><span class="dx-index">(ABOUT)</span><span class="dx-mono-muted">— ARTIST DOSSIER</span></div>
-        <h2 class="dx-page-title">GIỚI <em class="dx-serif-accent">thiệu</em></h2>
+        <span class="dx-index">(ABOUT)</span>
+        <h2 class="dx-page-title" style="margin-top:6px;">DŨNG <em class="dx-serif-accent">d.x</em></h2>
       </div>
     `;
     container.appendChild(hdr);
 
+    const socials = data.artist?.socials || [];
     const spread = document.createElement("div");
+    spread.className = "dx-about-spread";
     spread.innerHTML = `
-      <p class="dx-about-statement">
-        Không gian sáng tạo chính thức của <em class="dx-serif-accent">nghệ sĩ</em> Dũng D.x — kết hợp <em class="dx-serif-accent">âm nhạc</em>, thẩm mỹ tương phản đỏ đen và merchandise giới hạn từ 168 Studio.
-      </p>
-      <div class="dx-split-badge">
-        <span class="dx-split-badge-red">EST. 2026 · 168 STUDIO</span>
-        <span class="dx-split-badge-black">HO CHI MINH CITY, VIET NAM</span>
+      <div class="dx-about-photo">
+        <img src="/assets/images/portrait-dx.jpg" alt="Dũng D.x" />
       </div>
-      <div class="dx-stats-row">
-        <div class="dx-stat-cell"><div class="dx-stat-val">2026</div><div class="dx-mono-muted">ESTABLISHED</div></div>
-        <div class="dx-stat-cell"><div class="dx-stat-val">168</div><div class="dx-mono-muted">STUDIO</div></div>
-        <div class="dx-stat-cell"><div class="dx-stat-val">07</div><div class="dx-mono-muted">CHANNELS</div></div>
-        <div class="dx-stat-cell"><div class="dx-stat-val">53</div><div class="dx-mono-muted">ARCHIVE FRAMES</div></div>
-      </div>
-      <div class="dx-grid-2">
-        ${(data.artist?.milestones || [])
-          .map(
-            (ms, idx) => `
-          <div class="dx-panel">
-            <div class="dx-card-meta"><span class="dx-index">(${String(idx + 1).padStart(
-              2,
-              "0"
-            )})</span><span>${escapeHtml(ms.year)}</span></div>
-            <h3 class="dx-card-heading" style="margin:10px 0 8px;">${escapeHtml(
-              loc(ms.title, state.lang)
-            )}</h3>
-            <p class="dx-card-text">${escapeHtml(loc(ms.detail, state.lang))}</p>
-          </div>`
-          )
-          .join("")}
+      <div class="dx-panel" style="justify-content:space-between;gap:24px;">
+        <div>
+          <div class="dx-split-badge" style="margin-bottom:24px;">
+            <span class="dx-split-badge-red">168 STUDIO</span>
+            <span class="dx-split-badge-black">HO CHI MINH CITY</span>
+          </div>
+          <table class="dx-spec-table" style="margin-top:0;">
+            <tbody>
+              <tr><th>ARTIST</th><td>Dũng D.x</td></tr>
+              <tr><th>STUDIO</th><td>168 Studio</td></tr>
+              <tr><th>CONTACT</th><td>${escapeHtml(data.legal?.contactEmail || "168studiodx@gmail.com")}</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          ${socials
+            .map(
+              (s) =>
+                `<a href="${escapeHtml(
+                  s.url
+                )}" target="_blank" rel="noopener noreferrer" class="dx-filter-btn" style="text-decoration:none;">${escapeHtml(
+                  s.id.toUpperCase()
+                )} ↗</a>`
+            )
+            .join("")}
+        </div>
       </div>
     `;
     container.appendChild(spread);
@@ -742,43 +724,48 @@ async function renderSubpage(route) {
     hdr.className = "dx-page-header";
     hdr.innerHTML = `
       <div>
-        <div class="dx-section-kicker"><span class="dx-index">(TOUR)</span><span class="dx-mono-muted">— LIVE SHOWS &amp; WAITLIST</span></div>
-        <h2 class="dx-page-title">TOUR <em class="dx-serif-accent">dates</em></h2>
-        <p class="dx-page-subtitle">${escapeHtml(loc(data.tour?.description, state.lang))}</p>
+        <span class="dx-index">(TOUR)</span>
+        <h2 class="dx-page-title" style="margin-top:6px;">TOUR <em class="dx-serif-accent">dates</em></h2>
       </div>
     `;
     container.appendChild(hdr);
 
-    const tgrid = document.createElement("div");
-    tgrid.className = "dx-grid-2";
-    tgrid.style.marginBottom = "24px";
-    (data.tour?.events || []).forEach((ev, idx) => {
-      const card = document.createElement("article");
-      card.className = "dx-panel";
-      card.innerHTML = `
-        <div class="dx-card-meta">
-          <span class="dx-index">(${String(idx + 1).padStart(2, "0")}) · ${escapeHtml(
-        loc(ev.status, state.lang)
-      )}</span>
-          <span>${escapeHtml(ev.date)}</span>
-        </div>
-        <h3 class="dx-card-heading" style="margin:10px 0 6px;">${escapeHtml(
-          loc(ev.title, state.lang)
-        )}</h3>
-        <p class="dx-card-text">${escapeHtml(ev.city)} · ${escapeHtml(ev.venue)}</p>
+    const events = data.tour?.events || [];
+    if (events.length > 0) {
+      const tgrid = document.createElement("div");
+      tgrid.className = "dx-grid-2";
+      tgrid.style.marginBottom = "24px";
+      events.forEach((ev, idx) => {
+        const card = document.createElement("article");
+        card.className = "dx-panel";
+        card.innerHTML = `
+          <div class="dx-card-meta">
+            <span class="dx-index">(${String(idx + 1).padStart(2, "0")}) · ${escapeHtml(
+          loc(ev.status, state.lang)
+        )}</span>
+            <span>${escapeHtml(ev.date)}</span>
+          </div>
+          <h3 class="dx-card-heading" style="margin:10px 0 6px;">${escapeHtml(
+            loc(ev.title, state.lang)
+          )}</h3>
+          <p class="dx-card-text">${escapeHtml(ev.city)} · ${escapeHtml(ev.venue)}</p>
+        `;
+        tgrid.appendChild(card);
+      });
+      container.appendChild(tgrid);
+    } else {
+      const stage = document.createElement("div");
+      stage.className = "dx-tour-empty-stage";
+      stage.innerHTML = `
+        <span class="dx-index">(STATUS)</span>
+        <div class="dx-display" style="font-size:clamp(2.2rem,6vw,4.5rem);line-height:0.95;">${escapeHtml(
+          loc(data.tour?.headline, state.lang) || "CHƯA CÓ LỊCH DIỄN"
+        )}</div>
       `;
-      tgrid.appendChild(card);
-    });
-    container.appendChild(tgrid);
+      stage.appendChild(buildWaitlistForm("tour", state.lang === "vi" ? "Nhận thông báo" : "Notify me"));
+      container.appendChild(stage);
+    }
 
-    const wl = document.createElement("div");
-    wl.className = "dx-panel";
-    wl.style.maxWidth = "560px";
-    wl.innerHTML = `<div class="dx-index" style="margin-bottom:8px;">PRIORITY ACCESS</div><h3 class="dx-card-heading" style="margin-bottom:14px;">${
-      state.lang === "vi" ? "Đăng ký nhận mã vé sớm" : "Join Pre-sale Waitlist"
-    }</h3>`;
-    wl.appendChild(buildWaitlistForm("tour", state.lang === "vi" ? "Đăng ký nhận tin" : "Notify me"));
-    container.appendChild(wl);
     container.appendChild(buildReactionsBar("tour-schedule"));
     return;
   }
@@ -832,13 +819,12 @@ async function renderSubpage(route) {
     authCard.className = "dx-panel";
     if (!state.user) {
       authCard.innerHTML = `
-        <div class="dx-index" style="margin-bottom:8px;">GOOGLE OAUTH</div>
-        <h3 class="dx-card-heading" style="margin-bottom:10px;">Đăng nhập tài khoản</h3>
-        <p class="dx-card-text" style="margin-bottom:16px;">Bạn vẫn có thể đặt hàng và tra cứu đơn mà không cần đăng nhập. Hoặc kết nối Google để lưu thông tin nhận hàng.</p>
+        <div class="dx-index" style="margin-bottom:8px;">TÀI KHOẢN</div>
+        <h3 class="dx-card-heading" style="margin-bottom:10px;">Google Sign-In</h3>
         ${
           state.googleConfigured
             ? `<a href="/api/auth/google?returnTo=/my" class="dx-btn-primary" style="width:100%;">Tiếp tục với Google</a>`
-            : `<div class="dx-status-msg">Google OAuth chưa cấu hình (<code>GOOGLE_CLIENT_ID</code>). Bạn vẫn sử dụng đầy đủ tính năng đặt hàng &amp; tra cứu đơn như bình thường.</div>`
+            : `<div class="dx-status-msg">Google OAuth chưa cấu hình. Đặt hàng &amp; tra cứu đơn không cần đăng nhập.</div>`
         }
       `;
     } else {
@@ -858,9 +844,8 @@ async function renderSubpage(route) {
     const savedCard = document.createElement("div");
     savedCard.className = "dx-panel";
     savedCard.innerHTML = `
-      <div class="dx-index" style="margin-bottom:8px;">NỘI DUNG ĐÃ LƯU (${state.savedIds.length})</div>
-      <p class="dx-card-text" style="margin-bottom:12px;">Các bài viết/hình ảnh bạn đã đánh dấu lưu tại Content Hub.</p>
-      <a href="/contents" class="dx-outline-btn" data-route="/contents">MỞ CONTENT HUB</a>
+      <div class="dx-index" style="margin-bottom:8px;">ĐÃ LƯU (${state.savedIds.length})</div>
+      <a href="/contents" class="dx-outline-btn" data-route="/contents">MỞ CONTENT</a>
     `;
     savedCard.querySelector("[data-route]").addEventListener("click", (e) => {
       e.preventDefault();

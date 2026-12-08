@@ -8,31 +8,13 @@ export const ARTIST_CONFIG = {
     displayName: "Dũng D.x",
     siteTitle: "Dũng D.x — Official World",
     tagline: "Dũng D.x's World",
-    description:
-      "Dũng D.x's official platform for music, news, events, exclusive content, and merchandise. All in one place.",
+    description: "Dũng D.x — 168 Studio.",
     company: "168 Studio",
     bio: {
-      en: "Official creative hub for artist Dũng D.x — featuring music releases, visual projects, live appearances, merchandise drops, and direct fan updates.",
-      vi: "Không gian sáng tạo chính thức của nghệ sĩ Dũng D.x — nơi cập nhật âm nhạc, dự án hình ảnh, lịch diễn, merchandise và thông tin dành riêng cho người hâm mộ.",
+      en: "Dũng D.x — 168 Studio.",
+      vi: "Dũng D.x — 168 Studio.",
     },
-    milestones: [
-      {
-        year: "2026",
-        title: { en: "DŨNG D.X'S WORLD Launch", vi: "Ra mắt DŨNG D.X'S WORLD" },
-        detail: {
-          en: "Official interactive fandom platform uniting music, visuals, tour access, and limited merchandise.",
-          vi: "Nền tảng tương tác chính thức kết nối âm nhạc, hình ảnh, lịch diễn và sản phẩm giới hạn.",
-        },
-      },
-      {
-        year: "2026",
-        title: { en: "Upcoming Debut Era", vi: "Kỷ nguyên âm nhạc mới" },
-        detail: {
-          en: "New singles, studio sessions, and visual storytelling currently in production.",
-          vi: "Các đĩa đơn mới, phiên thu âm và dự án hình ảnh đang trong quá trình hoàn thiện.",
-        },
-      },
-    ],
+    milestones: [],
     featuredRelease: {
       title: "LATEST RELEASE",
       subtitle: "Dũng D.x — Official Music & Visuals",
@@ -539,14 +521,11 @@ export const ARTIST_CONFIG = {
       date: "2026-12-04",
       image: "/assets/images/portrait-dx.jpg",
       title: {
-        en: "Noir Rim Portrait — Official Key Visual",
-        vi: "Chân dung Noir Ánh Đỏ — Hình ảnh chủ đạo",
+        en: "KEY VISUAL · 2026",
+        vi: "KEY VISUAL · 2026",
       },
-      summary: {
-        en: "Official monochrome editorial key visual introducing the aesthetic direction of Dũng D.x's World.",
-        vi: "Bộ ảnh chủ đạo phong cách tối giản ánh sáng tương phản mở đầu cho thế giới âm nhạc của Dũng D.x.",
-      },
-      duration: "Editorial Photo",
+      summary: { en: "", vi: "" },
+      duration: "Editorial",
       embedUrl: null,
     },
     {
@@ -555,14 +534,11 @@ export const ARTIST_CONFIG = {
       date: "2026-12-04",
       image: "/assets/images/hero-dx.jpg",
       title: {
-        en: "Official Visual Teaser — Studio Sessions",
-        vi: "Teaser hình ảnh chính thức — Studio Sessions",
+        en: "STUDIO SESSION",
+        vi: "STUDIO SESSION",
       },
-      summary: {
-        en: "Behind-the-scenes look into the upcoming sound design and visual production.",
-        vi: "Góc nhìn hậu trường quá trình sản xuất âm thanh và hình ảnh cho dự án sắp tới.",
-      },
-      duration: "Teaser · Coming Soon",
+      summary: { en: "", vi: "" },
+      duration: "Teaser",
       embedUrl: null,
     },
     {
@@ -571,84 +547,48 @@ export const ARTIST_CONFIG = {
       date: "2026-12-04",
       image: "/assets/images/portrait-dx.jpg",
       title: {
-        en: "Upcoming Debut Single — Streaming Announcement",
-        vi: "Đĩa đơn sắp phát hành — Thông báo phát trực tuyến",
+        en: "UPCOMING RELEASE",
+        vi: "UPCOMING RELEASE",
       },
-      summary: {
-        en: "Pre-save alerts for YouTube, Spotify, and Apple Music when the debut single drops.",
-        vi: "Đăng ký nhận thông báo ngay khi đĩa đơn đầu tay phát hành trên YouTube, Spotify và Apple Music.",
-      },
-      duration: "Audio · Pre-save",
+      summary: { en: "", vi: "" },
+      duration: "Audio",
       embedUrl: null,
     },
   ],
   notifications: [
     {
       id: "notif-launch",
-      title: { en: "Welcome to DŨNG D.X'S WORLD", vi: "Chào mừng đến với DŨNG D.X'S WORLD" },
+      title: { en: "DŨNG D.X — FIRST DROP", vi: "DŨNG D.X — FIRST DROP" },
       body: {
-        en: "Official artist portal is live. Explore Content, Tour, and Shop or sign in to save items.",
-        vi: "Cổng thông tin chính thức đã hoạt động. Khám phá Nội dung, Tour, Cửa hàng hoặc đăng nhập để lưu mục yêu thích.",
+        en: "D.x Noir Silk Bandana is available now.",
+        vi: "Khăn lụa D.x Noir đã mở đặt hàng.",
       },
       date: "2026-12-04",
-      category: { en: "Announcement", vi: "Thông báo" },
-    },
-    {
-      id: "notif-music",
-      title: { en: "New Music & Visuals Coming Soon", vi: "Âm nhạc & Hình ảnh mới sắp ra mắt" },
-      body: {
-        en: "Register your email in Tour or Content to get first-day release notifications.",
-        vi: "Đăng ký email tại mục Tour hoặc Nội dung để nhận thông báo phát hành sớm nhất.",
-      },
-      date: "2026-12-04",
-      category: { en: "Release", vi: "Phát hành" },
+      category: { en: "Shop", vi: "Shop" },
     },
   ],
   tour: {
     status: "upcoming",
     headline: {
-      en: "TOUR UPDATES & PRIORITY ACCESS",
-      vi: "LỊCH DIỄN & QUYỀN ƯU TIÊN",
+      en: "NO TOUR DATES YET",
+      vi: "CHƯA CÓ LỊCH DIỄN",
     },
     description: {
-      en: "Upcoming live shows and showcase dates for Dũng D.x will be listed here. Join the pre-sale waitlist for early ticket codes.",
-      vi: "Các đêm diễn và showcase sắp tới của Dũng D.x sẽ được cập nhật tại đây. Đăng ký danh sách chờ để nhận mã mua vé sớm.",
+      en: "",
+      vi: "",
     },
-    events: [
-      {
-        id: "tour-hcm-showcase",
-        city: "Ho Chi Minh City, Viet Nam",
-        venue: "To Be Announced",
-        date: "2026 · TBA",
-        title: {
-          en: "Dũng D.x — Debut Showcase",
-          vi: "Dũng D.x — Showcase Ra Mắt",
-        },
-        status: { en: "Waitlist Open", vi: "Đang mở đăng ký chờ" },
-      },
-      {
-        id: "tour-hn-showcase",
-        city: "Ha Noi, Viet Nam",
-        venue: "To Be Announced",
-        date: "2026 · TBA",
-        title: {
-          en: "Dũng D.x — Live Session",
-          vi: "Dũng D.x — Đêm Nhạc Trực Tiếp",
-        },
-        status: { en: "Coming Soon", vi: "Sắp mở bán" },
-      },
-    ],
+    events: [],
   },
   shop: {
     status: "open",
     currency: "VND",
     headline: {
-      en: "MERCHANDISE",
-      vi: "MERCHANDISE",
+      en: "SHOP",
+      vi: "SHOP",
     },
     description: {
-      en: "Official limited drops from 168 Studio & Dũng D.x. Starting with our signature scarf collection — expanding soon into tops, bottoms, headwear, and accessories.",
-      vi: "Sản phẩm giới hạn chính thức từ 168 Studio & Dũng D.x. Mở đầu với dòng khăn đặc trưng, tiếp tục mở rộng sang áo, quần, mũ và phụ kiện.",
+      en: "",
+      vi: "",
     },
     shipping: {
       standardFeeVnd: 30000,
@@ -694,42 +634,36 @@ export const ARTIST_CONFIG = {
         badge: { en: "First Drop", vi: "Phiên bản đầu" },
         inStock: true,
         description: {
-          en: "Signature matte-black modal silk scarf with tonal monochrome border and subtle D.x weave. First official drop from Dũng D.x.",
-          vi: "Khăn lụa modal đen lì phiên bản đầu tiên của Dũng D.x với viền họa tiết đơn sắc tinh tế, phù hợp phối cổ, đầu hoặc phụ kiện túi.",
+          en: "Matte-black modal silk bandana · 168 Studio.",
+          vi: "Khăn lụa modal đen lì · 168 Studio.",
         },
         specs: [
           {
             label: { vi: "Chất liệu", en: "Material" },
-            value: { vi: "100% Lụa Modal cao cấp, bề mặt lì", en: "100% Premium Matte Modal Silk" },
+            value: { vi: "100% Lụa Modal", en: "100% Modal Silk" },
           },
           {
             label: { vi: "Kích thước", en: "Dimensions" },
-            value: { vi: "65 × 65 cm hoặc 90 × 90 cm", en: "65 × 65 cm or 90 × 90 cm" },
-          },
-          {
-            label: { vi: "Xuất xứ & Sản xuất", en: "Edition" },
-            value: { vi: "168 Studio · Phiên bản giới hạn 2026", en: "168 Studio · 2026 Limited Drop" },
+            value: { vi: "65 × 65 cm / 90 × 90 cm", en: "65 × 65 cm / 90 × 90 cm" },
           },
           {
             label: { vi: "Đóng gói", en: "Packaging" },
-            value: { vi: "Hộp cứng đen ép kim đỏ D.x + Tag số thứ tự", en: "Matte black box with red foil D.x seal & numbered tag" },
+            value: { vi: "Hộp cứng đen ép kim D.x", en: "Matte black foil D.x box" },
           },
         ],
         care: [
-          { vi: "Giặt tay nhẹ với nước lạnh, không dùng chất tẩy mạnh", en: "Gentle hand wash in cold water; do not bleach" },
-          { vi: "Phơi trong bóng râm, tránh ánh nắng trực tiếp", en: "Dry flat in shade away from direct sunlight" },
-          { vi: "Ủi hơi ở nhiệt độ thấp qua lớp vải mỏng", en: "Low steam iron through a pressing cloth" },
+          { vi: "Giặt tay nước lạnh · Phơi bóng râm · Ủi hơi nhẹ.", en: "Cold hand wash · Dry in shade · Low steam." },
         ],
         shippingPolicy: {
-          vi: "Xử lý đơn trong 24h · Giao tiêu chuẩn 2–4 ngày (30.000 ₫), Hỏa tốc 1–2 ngày (50.000 ₫). Miễn phí giao tiêu chuẩn cho đơn từ 1.000.000 ₫.",
-          en: "Dispatched within 24h · Standard 2–4 days (30,000 ₫), Express 1–2 days (50,000 ₫). Free standard shipping over 1,000,000 ₫.",
+          vi: "Tiêu chuẩn 30.000 ₫ (miễn phí từ 1.000.000 ₫) · Hỏa tốc 50.000 ₫.",
+          en: "Standard 30,000 ₫ (free over 1,000,000 ₫) · Express 50,000 ₫.",
         },
       },
     ],
   },
-    legal: {
+  legal: {
     copyright: "© 2026 168 STUDIO · Dũng D.x. ALL RIGHTS RESERVED.",
-    contactEmail: "contact@dungdx.world",
+    contactEmail: "168studiodx@gmail.com",
     location: "Ho Chi Minh City, Viet Nam",
     updatedAt: "2026-12-04",
   },

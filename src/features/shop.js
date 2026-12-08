@@ -131,8 +131,7 @@ export function renderHomeMerchSpotlight(container, ctx) {
   }
 
   const name = loc(item.name, ctx.lang);
-  const desc = loc(item.description, ctx.lang);
-  const badge = loc(item.badge, ctx.lang);
+  let selectedSize = item.sizes[0];
 
   container.innerHTML = `
     <div class="dx-home-merch-split">
@@ -140,20 +139,25 @@ export function renderHomeMerchSpotlight(container, ctx) {
         <img src="${escapeHtml(item.image)}" alt="${escapeHtml(name)}" />
       </a>
       <div class="dx-home-merch-info">
-        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-          <span class="dx-badge-tag is-red">${escapeHtml(badge)}</span>
-          <span class="dx-badge-tag is-muted">${escapeHtml(item.sku || "168 STUDIO")}</span>
-        </div>
         <h3 class="dx-display" style="margin:0;font-size:clamp(1.8rem,3.6vw,3rem);line-height:1;">${escapeHtml(name)}</h3>
         <div class="dx-merch-price" style="font-size:22px;color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
-        <p class="dx-card-text">${escapeHtml(desc)}</p>
+        <div class="dx-size-pills" id="dx-home-merch-sizes">
+          ${item.sizes
+            .map(
+              (sz, i) =>
+                `<button type="button" class="dx-size-pill ${i === 0 ? "is-active" : ""}" data-size="${escapeHtml(
+                  sz
+                )}">${escapeHtml(sz)}</button>`
+            )
+            .join("")}
+        </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-          <a href="/shop/${escapeHtml(item.id)}" class="dx-btn-primary" data-route="/shop/${escapeHtml(item.id)}">
-            ${ctx.lang === "vi" ? "XEM CHI TIẾT & ĐẶT HÀNG" : "VIEW PRODUCT & ORDER"}
-          </a>
-          <button type="button" class="dx-outline-btn" id="dx-home-quick-add">
-            ${ctx.lang === "vi" ? "+ THÊM VÀO GIỎ" : "+ QUICK ADD"}
+          <button type="button" class="dx-btn-red" id="dx-home-quick-add">
+            ${ctx.lang === "vi" ? "MUA NGAY →" : "BUY NOW →"}
           </button>
+          <a href="/shop/${escapeHtml(item.id)}" class="dx-outline-btn" data-route="/shop/${escapeHtml(item.id)}">
+            ${ctx.lang === "vi" ? "CHI TIẾT" : "DETAILS"}
+          </a>
         </div>
       </div>
     </div>
@@ -166,6 +170,16 @@ export function renderHomeMerchSpotlight(container, ctx) {
     });
   });
 
+  container.querySelectorAll("#dx-home-merch-sizes .dx-size-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      selectedSize = pill.getAttribute("data-size");
+      container
+        .querySelectorAll("#dx-home-merch-sizes .dx-size-pill")
+        .forEach((p) => p.classList.remove("is-active"));
+      pill.classList.add("is-active");
+    });
+  });
+
   const quickAdd = container.querySelector("#dx-home-quick-add");
   if (quickAdd) {
     quickAdd.addEventListener("click", async () => {
@@ -173,7 +187,7 @@ export function renderHomeMerchSpotlight(container, ctx) {
       await ctx.cartAction({
         action: "add",
         productId: item.id,
-        size: item.sizes[0],
+        size: selectedSize,
         quantity: 1,
       });
       quickAdd.disabled = false;
@@ -193,16 +207,12 @@ export function renderShopCatalog(container, ctx) {
   hdr.className = "dx-page-header";
   hdr.innerHTML = `
     <div>
-      <div class="dx-section-kicker">
-        <span class="dx-index">(SHOP)</span>
-        <span class="dx-mono-muted">— 168 STUDIO OFFICIAL STORE</span>
-      </div>
-      <h2 class="dx-page-title">OFFICIAL <em class="dx-serif-accent">merch</em></h2>
-      <p class="dx-page-subtitle">${escapeHtml(loc(shop.description, ctx.lang))}</p>
+      <span class="dx-index">(SHOP)</span>
+      <h2 class="dx-page-title" style="margin-top:6px;">OFFICIAL <em class="dx-serif-accent">shop</em></h2>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
       <a href="/orders" class="dx-outline-btn" data-route="/orders">${
-        ctx.lang === "vi" ? "TRA CỨU ĐƠN HÀNG" : "TRACK ORDER"
+        ctx.lang === "vi" ? "TRA CỨU ĐƠN" : "TRACK ORDER"
       }</a>
       <button type="button" class="dx-btn-red" id="dx-shop-open-cart">${
         ctx.lang === "vi" ? "GIỎ HÀNG" : "CART"
@@ -239,19 +249,12 @@ export function renderShopCatalog(container, ctx) {
   if (filtered.length === 0) {
     const empty = document.createElement("div");
     empty.className = "dx-panel";
-    empty.style.maxWidth = "560px";
+    empty.style.maxWidth = "480px";
     empty.innerHTML = `
-      <span class="dx-index">NEXT DROP</span>
-      <h3 class="dx-card-heading" style="margin:8px 0;">${
-        ctx.lang === "vi" ? "SẮP RA MẮT TRONG ĐỢT PHÁT HÀNH TIẾP THEO" : "COMING IN THE NEXT DROP"
-      }</h3>
-      <p class="dx-card-text" style="margin-bottom:16px;">${
-        ctx.lang === "vi"
-          ? "Danh mục này đang được 168 Studio hoàn thiện sản xuất. Đăng ký email để nhận thông báo mở bán sớm."
-          : "This collection is in production at 168 Studio. Join the waitlist for early drop alerts."
-      }</p>
+      <span class="dx-index">(DROP)</span>
+      <h3 class="dx-card-heading" style="margin:8px 0 14px;">COMING SOON</h3>
     `;
-    empty.appendChild(ctx.buildWaitlistForm("shop", ctx.lang === "vi" ? "Nhận thông báo mở bán" : "Notify me"));
+    empty.appendChild(ctx.buildWaitlistForm("shop", ctx.lang === "vi" ? "Nhận thông báo" : "Notify me"));
     container.appendChild(empty);
     return;
   }
@@ -362,10 +365,8 @@ export function renderProductDetail(container, productId, ctx) {
     </div>
 
     <div style="display:flex;flex-direction:column;gap:18px;">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-        <span class="dx-badge-tag is-red">${escapeHtml(loc(item.badge, ctx.lang))}</span>
-        <span class="dx-badge-tag is-muted">${escapeHtml(item.sku || item.id)}</span>
-        <span class="dx-mono-muted">${soldOut ? "Hết hàng" : `Còn hàng (${item.stock || 50})`}</span>
+      <div>
+        <span class="dx-mono-muted">${soldOut ? "Hết hàng" : "Còn hàng"}</span>
       </div>
 
       <h2 class="dx-page-title" style="margin:0;">${escapeHtml(loc(item.name, ctx.lang))}</h2>
@@ -777,13 +778,13 @@ export function renderCheckoutPage(container, ctx) {
         <textarea id="co-note" class="dx-textarea" rows="2" placeholder="Ví dụ: Giao giờ hành chính..."></textarea>
       </div>
 
-      <div class="dx-index" style="margin:18px 0 10px;">2. PHƯƠNG THỨC VẬN CHUYỂN</div>
+      <div class="dx-index" style="margin:18px 0 10px;">2. VẬN CHUYỂN</div>
       <label class="dx-radio-card is-selected" data-ship-card="standard">
         <div style="display:flex;gap:10px;align-items:flex-start;">
           <input type="radio" name="shippingMethod" value="standard" checked />
           <div>
-            <strong>Giao tiêu chuẩn (2–4 ngày)</strong>
-            <div class="dx-mono-muted">Miễn phí cho đơn từ ${escapeHtml(formatVnd(shipCfg.freeThresholdVnd))}</div>
+            <strong>Tiêu chuẩn (2–4 ngày)</strong>
+            <div class="dx-mono-muted">Miễn phí từ ${escapeHtml(formatVnd(shipCfg.freeThresholdVnd))}</div>
           </div>
         </div>
         <span class="dx-mono">${escapeHtml(formatVnd(shipCfg.standardFeeVnd))}</span>
@@ -792,30 +793,27 @@ export function renderCheckoutPage(container, ctx) {
         <div style="display:flex;gap:10px;align-items:flex-start;">
           <input type="radio" name="shippingMethod" value="express" />
           <div>
-            <strong>Giao hỏa tốc (1–2 ngày)</strong>
-            <div class="dx-mono-muted">Ưu tiên đóng gói &amp; giao nhanh nội/ngoại thành</div>
+            <strong>Hỏa tốc (1–2 ngày)</strong>
           </div>
         </div>
         <span class="dx-mono">${escapeHtml(formatVnd(shipCfg.expressFeeVnd))}</span>
       </label>
 
-      <div class="dx-index" style="margin:18px 0 10px;">3. PHƯƠNG THỨC THANH TOÁN</div>
+      <div class="dx-index" style="margin:18px 0 10px;">3. THANH TOÁN</div>
       <label class="dx-radio-card is-selected" data-pay-card="bank_transfer">
         <div style="display:flex;gap:10px;align-items:flex-start;">
           <input type="radio" name="paymentMethod" value="bank_transfer" checked />
           <div>
-            <strong>Chuyển khoản ngân hàng (VietQR)</strong>
-            <div class="dx-mono-muted">Hiển thị mã QR tự động kèm nội dung chuyển khoản ngay sau khi đặt</div>
+            <strong>Chuyển khoản VietQR</strong>
           </div>
         </div>
-        <span class="dx-badge-tag is-red">KHUYÊN DÙNG</span>
+        <span class="dx-badge-tag is-red">QR</span>
       </label>
       <label class="dx-radio-card" data-pay-card="cod">
         <div style="display:flex;gap:10px;align-items:flex-start;">
           <input type="radio" name="paymentMethod" value="cod" />
           <div>
             <strong>Thanh toán khi nhận hàng (COD)</strong>
-            <div class="dx-mono-muted">Kiểm tra kiện hàng trước khi thanh toán cho đơn vị vận chuyển</div>
           </div>
         </div>
       </label>
