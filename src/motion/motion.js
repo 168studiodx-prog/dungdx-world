@@ -403,7 +403,7 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
             cardObs?.unobserve(entry.target);
           }
         },
-        { threshold: 0.06, rootMargin: "0px 0px -30px 0px" }
+        { threshold: 0.01, rootMargin: "140px 0px 140px 0px" }
       );
       cardNodes.forEach((card) => cardObs.observe(card));
     }
