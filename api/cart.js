@@ -1,21 +1,17 @@
-import crypto from "node:crypto";
 import { ARTIST_CONFIG } from "../config/artist.js";
 import {
-  isValidEmail,
   parseCookies,
   readJsonBody,
   sendJson,
   serializeCookie,
   signToken,
   verifyToken,
-} from "../lib/api-utils.js";
+} from "../server/lib/api-utils.js";
+import { calculatePricing, createOrder, getProduct } from "../server/lib/order-service.js";
+import { getOrderById } from "../server/lib/store.js";
 
 const CART_COOKIE = "dx_cart";
 const ORDERS_COOKIE = "dx_orders";
-
-function getProduct(productId) {
-  return ARTIST_CONFIG.shop.items.find((item) => item.id === productId) || null;
-}
 
 function readCart(req) {
   const cookies = parseCookies(req);
@@ -23,41 +19,37 @@ function readCart(req) {
   return Array.isArray(data?.items) ? data.items : [];
 }
 
-function readOrders(req) {
+function readPromo(req) {
+  const cookies = parseCookies(req);
+  const data = verifyToken(cookies[CART_COOKIE]);
+  return typeof data?.promoCode === "string" ? data.promoCode : "";
+}
+
+function readOrdersCookie(req) {
   const cookies = parseCookies(req);
   const data = verifyToken(cookies[ORDERS_COOKIE]);
   return Array.isArray(data?.orders) ? data.orders : [];
 }
 
-function enrichCart(rawItems) {
-  const items = [];
-  let subtotalVnd = 0;
-  let totalQuantity = 0;
-  for (const entry of rawItems) {
-    const product = getProduct(entry.productId);
-    if (!product) continue;
-    const qty = Math.max(1, Math.min(20, Number(entry.quantity) || 1));
-    const size = product.sizes.includes(entry.size) ? entry.size : product.sizes[0];
-    const lineTotal = product.priceVnd * qty;
-    subtotalVnd += lineTotal;
-    totalQuantity += qty;
-    items.push({
-      productId: product.id,
-      name: product.name,
-      image: product.image,
-      size,
-      quantity: qty,
-      unitPriceVnd: product.priceVnd,
-      lineTotalVnd: lineTotal,
-    });
+async function syncOrdersFromStore(cookieOrders) {
+  const synced = [];
+  for (const o of cookieOrders) {
+    try {
+      const live = await getOrderById(o.orderId);
+      synced.push(live || o);
+    } catch {
+      synced.push(o);
+    }
   }
-  return { items, subtotalVnd, totalQuantity, currency: "VND" };
+  return synced;
 }
 
 export default async function handler(req, res) {
   if (req.method === "GET") {
-    const cart = enrichCart(readCart(req));
-    const orders = readOrders(req);
+    const rawItems = readCart(req);
+    const promoCode = readPromo(req);
+    const cart = calculatePricing(rawItems, "standard", promoCode);
+    const orders = await syncOrdersFromStore(readOrdersCookie(req));
     return sendJson(res, 200, { ok: true, cart, orders });
   }
 
@@ -71,11 +63,15 @@ export default async function handler(req, res) {
 
     const action = body.action || "add";
     let items = readCart(req);
+    let promoCode = readPromo(req);
 
     if (action === "add") {
       const product = getProduct(body.productId);
       if (!product) {
-        return sendJson(res, 404, { ok: false, error: "Product not found." });
+        return sendJson(res, 404, { ok: false, error: "Không tìm thấy sản phẩm." });
+      }
+      if (product.inStock === false) {
+        return sendJson(res, 400, { ok: false, error: "Sản phẩm tạm hết hàng." });
       }
       const size = product.sizes.includes(body.size) ? body.size : product.sizes[0];
       const delta = Math.max(1, Math.min(10, Number(body.quantity) || 1));
@@ -99,79 +95,78 @@ export default async function handler(req, res) {
       items = items.filter((i) => !(i.productId === body.productId && i.size === size));
     } else if (action === "clear") {
       items = [];
+      promoCode = "";
+    } else if (action === "applyPromo") {
+      const candidate = String(body.promoCode || "").trim().toUpperCase();
+      if (!candidate) {
+        promoCode = "";
+      } else if (!ARTIST_CONFIG.shop.promoCodes?.[candidate]) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: "Mã ưu đãi không hợp lệ hoặc đã hết hạn.",
+        });
+      } else {
+        promoCode = candidate;
+      }
     } else if (action === "checkout") {
-      const enriched = enrichCart(items);
-      if (enriched.items.length === 0) {
-        return sendJson(res, 400, { ok: false, error: "Your cart is empty." });
-      }
-      const customerName = String(body.customerName || "").trim();
-      const email = String(body.email || "").trim().toLowerCase();
-      const phone = String(body.phone || "").trim();
-      const address = String(body.address || "").trim();
+      try {
+        const { order, vietQr } = await createOrder({
+          rawItems: items,
+          customer: {
+            name: body.customerName,
+            email: body.email,
+            phone: body.phone,
+            province: body.province,
+            address: body.address,
+            note: body.note,
+          },
+          shippingMethod: body.shippingMethod || "standard",
+          paymentMethod: body.paymentMethod || "cod",
+          promoCode: body.promoCode || promoCode,
+        });
 
-      if (customerName.length < 2) {
-        return sendJson(res, 400, { ok: false, error: "Please enter recipient name." });
-      }
-      if (!isValidEmail(email)) {
-        return sendJson(res, 400, { ok: false, error: "Please enter a valid email address." });
-      }
-      if (phone.length < 7) {
-        return sendJson(res, 400, { ok: false, error: "Please enter a valid phone number." });
-      }
-      if (address.length < 5) {
-        return sendJson(res, 400, { ok: false, error: "Please enter a shipping address." });
-      }
+        const orders = [order, ...readOrdersCookie(req)].slice(0, 10);
+        const emptyCartCookie = serializeCookie(
+          CART_COOKIE,
+          signToken({ items: [], promoCode: "" }),
+          { httpOnly: true, maxAge: 7 * 24 * 60 * 60 }
+        );
+        const ordersCookie = serializeCookie(ORDERS_COOKIE, signToken({ orders }), {
+          httpOnly: true,
+          maxAge: 30 * 24 * 60 * 60,
+        });
 
-      const orderId =
-        "DX-" +
-        crypto
-          .createHash("sha256")
-          .update(`${email}:${Date.now()}:${Math.random()}`)
-          .digest("hex")
-          .slice(0, 8)
-          .toUpperCase();
-
-      const order = {
-        orderId,
-        createdAt: new Date().toISOString(),
-        status: "Pre-order Confirmed",
-        customerName,
-        email,
-        phone,
-        address,
-        items: enriched.items,
-        subtotalVnd: enriched.subtotalVnd,
-        currency: "VND",
-      };
-
-      const orders = [order, ...readOrders(req)].slice(0, 5);
-      const emptyCartCookie = serializeCookie(CART_COOKIE, signToken({ items: [] }), {
-        httpOnly: true,
-        maxAge: 7 * 24 * 60 * 60,
-      });
-      const ordersCookie = serializeCookie(ORDERS_COOKIE, signToken({ orders }), {
-        httpOnly: true,
-        maxAge: 30 * 24 * 60 * 60,
-      });
-
-      return sendJson(
-        res,
-        200,
-        { ok: true, order, cart: enrichCart([]), orders },
-        { "Set-Cookie": [emptyCartCookie, ordersCookie] }
-      );
+        return sendJson(
+          res,
+          200,
+          {
+            ok: true,
+            order,
+            vietQr,
+            cart: calculatePricing([], "standard", ""),
+            orders,
+          },
+          { "Set-Cookie": [emptyCartCookie, ordersCookie] }
+        );
+      } catch (err) {
+        return sendJson(res, err.statusCode || 400, { ok: false, error: err.message });
+      }
     } else {
       return sendJson(res, 400, { ok: false, error: "Unsupported cart action." });
     }
 
-    const cartCookie = serializeCookie(CART_COOKIE, signToken({ items }), {
+    const cartCookie = serializeCookie(CART_COOKIE, signToken({ items, promoCode }), {
       httpOnly: true,
       maxAge: 7 * 24 * 60 * 60,
     });
     return sendJson(
       res,
       200,
-      { ok: true, cart: enrichCart(items), orders: readOrders(req) },
+      {
+        ok: true,
+        cart: calculatePricing(items, "standard", promoCode),
+        orders: await syncOrdersFromStore(readOrdersCookie(req)),
+      },
       { "Set-Cookie": cartCookie }
     );
   }

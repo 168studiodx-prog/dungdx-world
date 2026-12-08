@@ -1,0 +1,88 @@
+export function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function formatVnd(amount) {
+  return `${new Intl.NumberFormat("vi-VN").format(Number(amount) || 0)} ₫`;
+}
+
+export function loc(val, lang = "vi") {
+  if (!val) return "";
+  if (typeof val === "string") return val;
+  return val[lang] || val.vi || val.en || "";
+}
+
+async function requestJson(url, options = {}) {
+  const res = await fetch(url, {
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+    ...options,
+  });
+  let data = {};
+  try {
+    data = await res.json();
+  } catch {
+    data = {};
+  }
+  if (!res.ok) {
+    const err = new Error(data.error || `Request failed (${res.status})`);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+export const api = {
+  getSiteData: () => requestJson("/api/site-data", { method: "GET" }),
+  getSession: () => requestJson("/api/auth", { method: "GET" }),
+  postAuth: (payload) =>
+    requestJson("/api/auth", { method: "POST", body: JSON.stringify(payload) }),
+  getCart: () => requestJson("/api/cart", { method: "GET" }),
+  postCart: (payload) =>
+    requestJson("/api/cart", { method: "POST", body: JSON.stringify(payload) }),
+  createOrder: (payload) =>
+    requestJson("/api/orders", { method: "POST", body: JSON.stringify(payload) }),
+  lookupOrder: (orderId, contact) =>
+    requestJson(
+      `/api/orders?orderId=${encodeURIComponent(orderId)}&contact=${encodeURIComponent(contact)}`,
+      { method: "GET" }
+    ),
+  getMyOrders: () => requestJson("/api/orders", { method: "GET" }),
+  confirmTransfer: (orderId, contact) =>
+    requestJson("/api/orders", {
+      method: "PATCH",
+      body: JSON.stringify({ action: "confirm_transfer", orderId, contact }),
+    }),
+  getReactions: () => requestJson("/api/reactions", { method: "GET" }),
+  postReaction: (contentId, emoji) =>
+    requestJson("/api/reactions", {
+      method: "POST",
+      body: JSON.stringify({ contentId, emoji }),
+    }),
+  postWaitlist: (email, topic) =>
+    requestJson("/api/waitlist", {
+      method: "POST",
+      body: JSON.stringify({ email, topic }),
+    }),
+  getTerms: (slug) =>
+    requestJson(`/api/terms?slug=${encodeURIComponent(slug)}`, { method: "GET" }),
+  adminGetOrders: (token) =>
+    requestJson("/api/admin/orders", {
+      method: "GET",
+      headers: { "x-admin-token": token },
+    }),
+  adminUpdateOrder: (token, payload) =>
+    requestJson("/api/admin/orders", {
+      method: "PATCH",
+      headers: { "x-admin-token": token },
+      body: JSON.stringify(payload),
+    }),
+};

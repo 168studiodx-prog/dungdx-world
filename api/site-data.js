@@ -1,5 +1,5 @@
 import { ARTIST_CONFIG } from "../config/artist.js";
-import { sendJson } from "../lib/api-utils.js";
+import { sendJson } from "../server/lib/api-utils.js";
 
 export default function handler(req, res) {
   if (req.method !== "GET") {

@@ -5,7 +5,7 @@ import {
   serializeCookie,
   signToken,
   verifyToken,
-} from "../../lib/api-utils.js";
+} from "../../server/lib/api-utils.js";
 
 const SESSION_COOKIE = "stm_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;

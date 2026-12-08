@@ -650,17 +650,32 @@ export const ARTIST_CONFIG = {
       en: "Official limited drops from 168 Studio & Dũng D.x. Starting with our signature scarf collection — expanding soon into tops, bottoms, headwear, and accessories.",
       vi: "Sản phẩm giới hạn chính thức từ 168 Studio & Dũng D.x. Mở đầu với dòng khăn đặc trưng, tiếp tục mở rộng sang áo, quần, mũ và phụ kiện.",
     },
+    shipping: {
+      standardFeeVnd: 30000,
+      expressFeeVnd: 50000,
+      freeThresholdVnd: 1000000,
+    },
+    promoCodes: {
+      DX168: { type: "percent", value: 10, label: { vi: "Giảm 10% đơn hàng", en: "10% off order" } },
+      FREESHIP: { type: "freeship", value: 0, label: { vi: "Miễn phí giao hàng tiêu chuẩn", en: "Free standard shipping" } },
+    },
+    payment: {
+      bankId: process.env.BANK_ID || "MB",
+      bankName: process.env.BANK_NAME || "MB Bank",
+      accountNo: process.env.BANK_ACCOUNT_NO || "0168168168",
+      accountName: process.env.BANK_ACCOUNT_NAME || "168 STUDIO DUNG DX",
+      bankConfigured: Boolean(process.env.BANK_ACCOUNT_NO),
+    },
     categories: [
       { id: "all", label: { en: "All", vi: "Tất cả" } },
       { id: "scarf", label: { en: "Scarf", vi: "Khăn" } },
       { id: "tops", label: { en: "Tops", vi: "Áo" } },
-      { id: "bottoms", label: { en: "Bottoms", vi: "Quần" } },
-      { id: "headwear", label: { en: "Headwear", vi: "Mũ" } },
       { id: "accessories", label: { en: "Accessories", vi: "Phụ kiện" } },
     ],
     items: [
       {
         id: "dx-scarf-01",
+        sku: "DX-SCARF-01",
         categoryId: "scarf",
         name: {
           en: "D.X NOIR SILK BANDANA",
@@ -668,13 +683,46 @@ export const ARTIST_CONFIG = {
         },
         category: { en: "Scarf", vi: "Khăn" },
         priceVnd: 490000,
+        stock: 50,
         image: "/assets/images/product-khan.jpg",
+        images: [
+          "/assets/images/product-khan.jpg",
+          "/assets/images/portrait-dx.jpg",
+          "/assets/gallery/ang-45.jpg",
+        ],
         sizes: ["65x65 cm", "90x90 cm"],
         badge: { en: "First Drop", vi: "Phiên bản đầu" },
         inStock: true,
         description: {
           en: "Signature matte-black modal silk scarf with tonal monochrome border and subtle D.x weave. First official drop from Dũng D.x.",
           vi: "Khăn lụa modal đen lì phiên bản đầu tiên của Dũng D.x với viền họa tiết đơn sắc tinh tế, phù hợp phối cổ, đầu hoặc phụ kiện túi.",
+        },
+        specs: [
+          {
+            label: { vi: "Chất liệu", en: "Material" },
+            value: { vi: "100% Lụa Modal cao cấp, bề mặt lì", en: "100% Premium Matte Modal Silk" },
+          },
+          {
+            label: { vi: "Kích thước", en: "Dimensions" },
+            value: { vi: "65 × 65 cm hoặc 90 × 90 cm", en: "65 × 65 cm or 90 × 90 cm" },
+          },
+          {
+            label: { vi: "Xuất xứ & Sản xuất", en: "Edition" },
+            value: { vi: "168 Studio · Phiên bản giới hạn 2026", en: "168 Studio · 2026 Limited Drop" },
+          },
+          {
+            label: { vi: "Đóng gói", en: "Packaging" },
+            value: { vi: "Hộp cứng đen ép kim đỏ D.x + Tag số thứ tự", en: "Matte black box with red foil D.x seal & numbered tag" },
+          },
+        ],
+        care: [
+          { vi: "Giặt tay nhẹ với nước lạnh, không dùng chất tẩy mạnh", en: "Gentle hand wash in cold water; do not bleach" },
+          { vi: "Phơi trong bóng râm, tránh ánh nắng trực tiếp", en: "Dry flat in shade away from direct sunlight" },
+          { vi: "Ủi hơi ở nhiệt độ thấp qua lớp vải mỏng", en: "Low steam iron through a pressing cloth" },
+        ],
+        shippingPolicy: {
+          vi: "Xử lý đơn trong 24h · Giao tiêu chuẩn 2–4 ngày (30.000 ₫), Hỏa tốc 1–2 ngày (50.000 ₫). Miễn phí giao tiêu chuẩn cho đơn từ 1.000.000 ₫.",
+          en: "Dispatched within 24h · Standard 2–4 days (30,000 ₫), Express 1–2 days (50,000 ₫). Free standard shipping over 1,000,000 ₫.",
         },
       },
     ],

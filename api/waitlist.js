@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
-import { isValidEmail, readJsonBody, sendJson } from "../lib/api-utils.js";
+import { isValidEmail, readJsonBody, sendJson } from "../server/lib/api-utils.js";
+import { addWaitlistEntry } from "../server/lib/store.js";
 
 const ALLOWED_TOPICS = new Set(["tour", "shop", "general"]);
 
@@ -19,21 +20,28 @@ export default async function handler(req, res) {
   const topic = ALLOWED_TOPICS.has(body.topic) ? body.topic : "general";
 
   if (!isValidEmail(email)) {
-    return sendJson(res, 400, { ok: false, error: "Please provide a valid email address." });
+    return sendJson(res, 400, { ok: false, error: "Vui lòng nhập địa chỉ email hợp lệ." });
   }
 
   const confirmationId = crypto
     .createHash("sha256")
     .update(`${topic}:${email}:${Date.now()}`)
     .digest("hex")
-    .slice(0, 12);
+    .slice(0, 12)
+    .toUpperCase();
+
+  const entry = {
+    confirmationId,
+    topic,
+    email,
+    subscribedAt: new Date().toISOString(),
+  };
+
+  await addWaitlistEntry(entry);
 
   return sendJson(res, 200, {
     ok: true,
-    topic,
-    email,
-    confirmationId,
-    subscribedAt: new Date().toISOString(),
+    ...entry,
     message: `You are registered for ${topic} updates.`,
   });
 }

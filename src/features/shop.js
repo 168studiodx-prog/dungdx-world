@@ -1,0 +1,1117 @@
+import { api, escapeHtml, formatVnd, loc } from "../lib/api.js";
+
+const STATUS_LABELS = {
+  pending: { vi: "Chờ xác nhận", en: "Pending" },
+  confirmed: { vi: "Đã xác nhận", en: "Confirmed" },
+  paid: { vi: "Đã thanh toán", en: "Paid" },
+  shipping: { vi: "Đang giao hàng", en: "Shipping" },
+  completed: { vi: "Hoàn tất", en: "Completed" },
+  cancelled: { vi: "Đã hủy", en: "Cancelled" },
+};
+
+const PAY_STATUS_LABELS = {
+  unpaid: { vi: "Chưa thanh toán", en: "Unpaid" },
+  cod_pending: { vi: "Thanh toán khi nhận hàng (COD)", en: "COD Pending" },
+  awaiting_verification: { vi: "Chờ Studio đối soát CK", en: "Awaiting Verification" },
+  paid: { vi: "Đã thanh toán", en: "Paid" },
+  refunded: { vi: "Đã hoàn tiền", en: "Refunded" },
+};
+
+export function statusLabel(status, lang = "vi") {
+  return loc(STATUS_LABELS[status], lang) || status;
+}
+
+export function paymentStatusLabel(status, lang = "vi") {
+  return loc(PAY_STATUS_LABELS[status], lang) || status;
+}
+
+function buildOrderStatusTimeline(order, lang) {
+  if (order.status === "cancelled") {
+    return `<div class="dx-status-msg is-error">${
+      lang === "vi" ? "Đơn hàng đã bị hủy." : "This order was cancelled."
+    }</div>`;
+  }
+  const steps = [
+    { key: "pending", label: lang === "vi" ? "1. Tiếp nhận" : "1. Received" },
+    { key: "confirmed", label: lang === "vi" ? "2. Xác nhận" : "2. Confirmed" },
+    { key: "paid", label: lang === "vi" ? "3. Thanh toán" : "3. Paid" },
+    { key: "shipping", label: lang === "vi" ? "4. Đang giao" : "4. Shipping" },
+    { key: "completed", label: lang === "vi" ? "5. Hoàn tất" : "5. Completed" },
+  ];
+  const rankMap = { pending: 0, confirmed: 1, paid: 2, shipping: 3, completed: 4 };
+  const currentRank = rankMap[order.status] ?? 0;
+
+  return `<div class="dx-timeline">${steps
+    .map((st, idx) => {
+      const done = idx <= currentRank;
+      return `<div class="dx-timeline-step ${done ? "is-done" : ""}">${escapeHtml(st.label)}</div>`;
+    })
+    .join("")}</div>`;
+}
+
+export function renderVietQrSection(order, vietQr, lang, onUpdated) {
+  if (!vietQr || order.paymentMethod !== "bank_transfer") return "";
+  const wrap = document.createElement("div");
+  wrap.className = "dx-vietqr-box";
+  wrap.innerHTML = `
+    <div>
+      <img class="dx-vietqr-img" src="${escapeHtml(vietQr.qrUrl)}" alt="VietQR ${escapeHtml(order.orderId)}" />
+    </div>
+    <div>
+      <div class="dx-index" style="margin-bottom:6px;">VIETQR · CHUYỂN KHOẢN NHANH</div>
+      <div class="dx-card-text" style="margin-bottom:8px;">
+        <div><strong>Ngân hàng:</strong> ${escapeHtml(vietQr.bankName)} (${escapeHtml(vietQr.bankId)})</div>
+        <div><strong>Số tài khoản:</strong> <span id="dx-qr-acc">${escapeHtml(vietQr.accountNo)}</span></div>
+        <div><strong>Chủ tài khoản:</strong> ${escapeHtml(vietQr.accountName)}</div>
+        <div><strong>Số tiền:</strong> <span style="color:var(--dx-accent);font-weight:700;">${escapeHtml(formatVnd(vietQr.amountVnd))}</span></div>
+        <div><strong>Nội dung CK:</strong> <code style="color:#fff;">${escapeHtml(vietQr.transferMemo)}</code></div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+        <button type="button" class="dx-outline-btn" data-copy="${escapeHtml(vietQr.accountNo)}">Copy STK</button>
+        <button type="button" class="dx-outline-btn" data-copy="${escapeHtml(vietQr.transferMemo)}">Copy Nội dung CK</button>
+        ${
+          order.paymentStatus === "unpaid"
+            ? `<button type="button" class="dx-btn-red" id="dx-confirm-transfer-btn">${
+                lang === "vi" ? "Tôi đã chuyển khoản" : "I have transferred"
+              }</button>`
+            : `<span class="dx-badge-tag is-red">${escapeHtml(paymentStatusLabel(order.paymentStatus, lang))}</span>`
+        }
+      </div>
+      <div id="dx-qr-feedback"></div>
+    </div>
+  `;
+
+  wrap.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const val = btn.getAttribute("data-copy");
+      try {
+        await navigator.clipboard.writeText(val);
+        const old = btn.textContent;
+        btn.textContent = "Đã copy ✓";
+        setTimeout(() => (btn.textContent = old), 1500);
+      } catch {}
+    });
+  });
+
+  const confirmBtn = wrap.querySelector("#dx-confirm-transfer-btn");
+  if (confirmBtn) {
+    confirmBtn.addEventListener("click", async () => {
+      confirmBtn.disabled = true;
+      const fb = wrap.querySelector("#dx-qr-feedback");
+      try {
+        const res = await api.confirmTransfer(order.orderId, order.phone || order.email);
+        if (fb) {
+          fb.className = "dx-status-msg";
+          fb.textContent =
+            lang === "vi"
+              ? "Đã ghi nhận thông báo chuyển khoản. 168 Studio sẽ xác nhận đơn sớm nhất."
+              : "Transfer notice recorded. 168 Studio will confirm shortly.";
+        }
+        if (typeof onUpdated === "function") onUpdated(res.order, res.vietQr);
+      } catch (err) {
+        confirmBtn.disabled = false;
+        if (fb) {
+          fb.className = "dx-status-msg is-error";
+          fb.textContent = err.message;
+        }
+      }
+    });
+  }
+
+  return wrap;
+}
+
+export function renderHomeMerchSpotlight(container, ctx) {
+  if (!container) return;
+  const items = ctx.siteData?.shop?.items || [];
+  const item = items[0];
+  if (!item) {
+    container.innerHTML = "";
+    return;
+  }
+
+  const name = loc(item.name, ctx.lang);
+  const desc = loc(item.description, ctx.lang);
+  const badge = loc(item.badge, ctx.lang);
+
+  container.innerHTML = `
+    <div class="dx-home-merch-split">
+      <a href="/shop/${escapeHtml(item.id)}" class="dx-home-merch-media" data-route="/shop/${escapeHtml(item.id)}">
+        <img src="${escapeHtml(item.image)}" alt="${escapeHtml(name)}" />
+      </a>
+      <div class="dx-home-merch-info">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <span class="dx-badge-tag is-red">${escapeHtml(badge)}</span>
+          <span class="dx-badge-tag is-muted">${escapeHtml(item.sku || "168 STUDIO")}</span>
+        </div>
+        <h3 class="dx-display" style="margin:0;font-size:clamp(1.8rem,3.6vw,3rem);line-height:1;">${escapeHtml(name)}</h3>
+        <div class="dx-merch-price" style="font-size:22px;color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
+        <p class="dx-card-text">${escapeHtml(desc)}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+          <a href="/shop/${escapeHtml(item.id)}" class="dx-btn-primary" data-route="/shop/${escapeHtml(item.id)}">
+            ${ctx.lang === "vi" ? "XEM CHI TIẾT & ĐẶT HÀNG" : "VIEW PRODUCT & ORDER"}
+          </a>
+          <button type="button" class="dx-outline-btn" id="dx-home-quick-add">
+            ${ctx.lang === "vi" ? "+ THÊM VÀO GIỎ" : "+ QUICK ADD"}
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  container.querySelectorAll("[data-route]").forEach((a) => {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      ctx.navigate(a.getAttribute("data-route"));
+    });
+  });
+
+  const quickAdd = container.querySelector("#dx-home-quick-add");
+  if (quickAdd) {
+    quickAdd.addEventListener("click", async () => {
+      quickAdd.disabled = true;
+      await ctx.cartAction({
+        action: "add",
+        productId: item.id,
+        size: item.sizes[0],
+        quantity: 1,
+      });
+      quickAdd.disabled = false;
+      ctx.openCartDrawer();
+    });
+  }
+}
+
+export function renderShopCatalog(container, ctx) {
+  const shop = ctx.siteData?.shop || {};
+  const categories = shop.categories || [{ id: "all", label: { vi: "Tất cả", en: "All" } }];
+  const items = shop.items || [];
+  const activeCat = ctx.state.shopCategory || "all";
+  const filtered = items.filter((i) => activeCat === "all" || i.categoryId === activeCat);
+
+  const hdr = document.createElement("div");
+  hdr.className = "dx-page-header";
+  hdr.innerHTML = `
+    <div>
+      <div class="dx-section-kicker">
+        <span class="dx-index">(SHOP)</span>
+        <span class="dx-mono-muted">— 168 STUDIO OFFICIAL STORE</span>
+      </div>
+      <h2 class="dx-page-title">OFFICIAL <em class="dx-serif-accent">merch</em></h2>
+      <p class="dx-page-subtitle">${escapeHtml(loc(shop.description, ctx.lang))}</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a href="/orders" class="dx-outline-btn" data-route="/orders">${
+        ctx.lang === "vi" ? "TRA CỨU ĐƠN HÀNG" : "TRACK ORDER"
+      }</a>
+      <button type="button" class="dx-btn-red" id="dx-shop-open-cart">${
+        ctx.lang === "vi" ? "GIỎ HÀNG" : "CART"
+      } (${ctx.state.cart.totalQuantity || 0})</button>
+    </div>
+  `;
+  container.appendChild(hdr);
+
+  hdr.querySelector("[data-route]")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    ctx.navigate("/orders");
+  });
+  hdr.querySelector("#dx-shop-open-cart")?.addEventListener("click", () => ctx.openCartDrawer());
+
+  const tabs = document.createElement("div");
+  tabs.className = "dx-shop-tabs";
+  tabs.setAttribute("role", "tablist");
+  categories.forEach((cat) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.role = "tab";
+    const active = activeCat === cat.id;
+    btn.className = `dx-shop-tab ${active ? "is-active" : ""}`;
+    btn.setAttribute("aria-selected", active ? "true" : "false");
+    btn.textContent = loc(cat.label, ctx.lang);
+    btn.addEventListener("click", () => {
+      ctx.state.shopCategory = cat.id;
+      ctx.renderCurrentSubpage();
+    });
+    tabs.appendChild(btn);
+  });
+  container.appendChild(tabs);
+
+  if (filtered.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "dx-panel";
+    empty.style.maxWidth = "560px";
+    empty.innerHTML = `
+      <span class="dx-index">NEXT DROP</span>
+      <h3 class="dx-card-heading" style="margin:8px 0;">${
+        ctx.lang === "vi" ? "SẮP RA MẮT TRONG ĐỢT PHÁT HÀNH TIẾP THEO" : "COMING IN THE NEXT DROP"
+      }</h3>
+      <p class="dx-card-text" style="margin-bottom:16px;">${
+        ctx.lang === "vi"
+          ? "Danh mục này đang được 168 Studio hoàn thiện sản xuất. Đăng ký email để nhận thông báo mở bán sớm."
+          : "This collection is in production at 168 Studio. Join the waitlist for early drop alerts."
+      }</p>
+    `;
+    empty.appendChild(ctx.buildWaitlistForm("shop", ctx.lang === "vi" ? "Nhận thông báo mở bán" : "Notify me"));
+    container.appendChild(empty);
+    return;
+  }
+
+  const grid = document.createElement("div");
+  grid.className = "dx-merch-grid";
+  filtered.forEach((item, idx) => {
+    const soldOut = item.inStock === false;
+    const card = document.createElement("article");
+    card.className = "dx-merch-card";
+    card.innerHTML = `
+      <button type="button" class="dx-merch-thumb-btn" aria-label="${escapeHtml(loc(item.name, ctx.lang))}">
+        <img class="dx-merch-thumb" src="${escapeHtml(item.image)}" alt="${escapeHtml(loc(item.name, ctx.lang))}" />
+      </button>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span class="dx-mono-muted">(${String(idx + 1).padStart(2, "0")})</span>
+        <span class="dx-merch-price">${escapeHtml(formatVnd(item.priceVnd))}</span>
+      </div>
+      <h3 class="dx-merch-name">${escapeHtml(loc(item.name, ctx.lang))}</h3>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <span class="dx-badge-tag is-red">${escapeHtml(loc(item.badge, ctx.lang))}</span>
+        <span class="dx-badge-tag is-muted">${escapeHtml(loc(item.category, ctx.lang))}</span>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:auto;padding-top:10px;border-top:1px solid var(--dx-border);">
+        <select class="dx-select" style="width:auto;padding:8px 10px;" aria-label="Kích thước">
+          ${item.sizes.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("")}
+        </select>
+        <button type="button" class="dx-btn-primary" style="flex:1;padding:9px 12px;" ${soldOut ? "disabled" : ""}>
+          ${soldOut ? "SOLD OUT" : ctx.lang === "vi" ? "THÊM VÀO GIỎ" : "ADD TO CART"}
+        </button>
+      </div>
+    `;
+
+    card.querySelector(".dx-merch-thumb-btn").addEventListener("click", () => {
+      ctx.navigate(`/shop/${item.id}`);
+    });
+
+    const addBtn = card.querySelector(".dx-btn-primary");
+    const sel = card.querySelector("select");
+    if (!soldOut && addBtn) {
+      addBtn.addEventListener("click", async () => {
+        addBtn.disabled = true;
+        await ctx.cartAction({
+          action: "add",
+          productId: item.id,
+          size: sel.value,
+          quantity: 1,
+        });
+        addBtn.disabled = false;
+        ctx.openCartDrawer();
+      });
+    }
+
+    grid.appendChild(card);
+  });
+
+  container.appendChild(grid);
+}
+
+export function renderProductDetail(container, productId, ctx) {
+  const item = (ctx.siteData?.shop?.items || []).find((p) => p.id === productId);
+  if (!item) {
+    container.innerHTML = `
+      <div class="dx-panel">
+        <h2 class="dx-page-title">404</h2>
+        <p class="dx-card-text" style="margin-bottom:16px;">Không tìm thấy sản phẩm.</p>
+        <a href="/shop" class="dx-btn-primary" data-route="/shop">Quay lại cửa hàng</a>
+      </div>
+    `;
+    container.querySelector("[data-route]")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      ctx.navigate("/shop");
+    });
+    return;
+  }
+
+  const images = Array.isArray(item.images) && item.images.length ? item.images : [item.image];
+  let selectedSize = item.sizes[0];
+  let quantity = 1;
+  const soldOut = item.inStock === false;
+
+  const backBtn = document.createElement("a");
+  backBtn.href = "/shop";
+  backBtn.className = "dx-outline-btn";
+  backBtn.style.marginBottom = "24px";
+  backBtn.textContent = ctx.lang === "vi" ? "← QUAY LẠI CỬA HÀNG" : "← BACK TO SHOP";
+  backBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    ctx.navigate("/shop");
+  });
+  container.appendChild(backBtn);
+
+  const layout = document.createElement("div");
+  layout.className = "dx-pdp-layout";
+  layout.innerHTML = `
+    <div class="dx-pdp-gallery">
+      <img id="dx-pdp-main" class="dx-pdp-main-img" src="${escapeHtml(images[0])}" alt="${escapeHtml(loc(item.name, ctx.lang))}" />
+      <div class="dx-pdp-thumbs">
+        ${images
+          .map(
+            (src, idx) =>
+              `<button type="button" class="dx-pdp-thumb ${idx === 0 ? "is-active" : ""}" data-src="${escapeHtml(
+                src
+              )}" aria-label="Ảnh ${idx + 1}"><img src="${escapeHtml(src)}" alt="" /></button>`
+          )
+          .join("")}
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:18px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <span class="dx-badge-tag is-red">${escapeHtml(loc(item.badge, ctx.lang))}</span>
+        <span class="dx-badge-tag is-muted">${escapeHtml(item.sku || item.id)}</span>
+        <span class="dx-mono-muted">${soldOut ? "Hết hàng" : `Còn hàng (${item.stock || 50})`}</span>
+      </div>
+
+      <h2 class="dx-page-title" style="margin:0;">${escapeHtml(loc(item.name, ctx.lang))}</h2>
+      <div class="dx-merch-price" style="font-size:26px;color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
+      <p class="dx-card-text">${escapeHtml(loc(item.description, ctx.lang))}</p>
+
+      <div>
+        <div class="dx-mono-muted" style="margin-bottom:8px;">${
+          ctx.lang === "vi" ? "CHỌN KÍCH THƯỚC" : "SELECT SIZE"
+        }</div>
+        <div class="dx-size-pills" id="dx-pdp-sizes">
+          ${item.sizes
+            .map(
+              (sz, i) =>
+                `<button type="button" class="dx-size-pill ${i === 0 ? "is-active" : ""}" data-size="${escapeHtml(
+                  sz
+                )}">${escapeHtml(sz)}</button>`
+            )
+            .join("")}
+        </div>
+      </div>
+
+      <div>
+        <div class="dx-mono-muted" style="margin-bottom:8px;">${
+          ctx.lang === "vi" ? "SỐ LƯỢNG" : "QUANTITY"
+        }</div>
+        <div class="dx-qty-ctrl">
+          <button type="button" class="dx-qty-btn" id="dx-pdp-minus" aria-label="Giảm số lượng">−</button>
+          <span class="dx-qty-val" id="dx-pdp-qty">1</span>
+          <button type="button" class="dx-qty-btn" id="dx-pdp-plus" aria-label="Tăng số lượng">+</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="dx-btn-red" id="dx-pdp-buy-now" style="flex:1;" ${soldOut ? "disabled" : ""}>
+          ${ctx.lang === "vi" ? "MUA NGAY →" : "BUY NOW →"}
+        </button>
+        <button type="button" class="dx-btn-primary" id="dx-pdp-add" style="flex:1;" ${soldOut ? "disabled" : ""}>
+          ${ctx.lang === "vi" ? "THÊM VÀO GIỎ" : "ADD TO CART"}
+        </button>
+      </div>
+
+      <div class="dx-panel" style="padding:18px;">
+        <div class="dx-index" style="margin-bottom:6px;">${
+          ctx.lang === "vi" ? "THÔNG SỐ SẢN PHẨM" : "SPECIFICATIONS"
+        }</div>
+        <table class="dx-spec-table">
+          <tbody>
+            ${(item.specs || [])
+              .map(
+                (sp) =>
+                  `<tr><th>${escapeHtml(loc(sp.label, ctx.lang))}</th><td>${escapeHtml(
+                    loc(sp.value, ctx.lang)
+                  )}</td></tr>`
+              )
+              .join("")}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="dx-panel" style="padding:18px;">
+        <div class="dx-index" style="margin-bottom:8px;">${
+          ctx.lang === "vi" ? "HƯỚNG DẪN BẢO QUẢN & GIAO HÀNG" : "CARE & SHIPPING"
+        }</div>
+        <ul style="margin:0 0 12px;padding-left:18px;font-size:13px;color:var(--dx-text-body);">
+          ${(item.care || []).map((c) => `<li>${escapeHtml(loc(c, ctx.lang))}</li>`).join("")}
+        </ul>
+        <p class="dx-card-text" style="font-size:13px;">${escapeHtml(
+          loc(item.shippingPolicy, ctx.lang)
+        )}</p>
+      </div>
+    </div>
+  `;
+  container.appendChild(layout);
+
+  // Sticky Bottom Purchase Bar (sontungmtp.world signature shop UX)
+  const stickyBar = document.createElement("div");
+  stickyBar.className = "dx-sticky-buy-bar";
+  stickyBar.innerHTML = `
+    <div class="dx-sticky-buy-inner">
+      <div>
+        <div class="dx-mono" style="color:var(--dx-text);font-weight:600;">${escapeHtml(
+          loc(item.name, ctx.lang)
+        )} · <span id="dx-sticky-meta">${escapeHtml(selectedSize)} · x1</span></div>
+        <div class="dx-mono" style="color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button type="button" class="dx-outline-btn" id="dx-sticky-add" ${soldOut ? "disabled" : ""}>
+          ${ctx.lang === "vi" ? "+ GIỎ HÀNG" : "+ CART"}
+        </button>
+        <button type="button" class="dx-btn-red" id="dx-sticky-buy" ${soldOut ? "disabled" : ""}>
+          ${ctx.lang === "vi" ? "ĐẶT HÀNG NGAY →" : "ORDER NOW →"}
+        </button>
+      </div>
+    </div>
+  `;
+  container.appendChild(stickyBar);
+
+  // Event bindings
+  const mainImg = layout.querySelector("#dx-pdp-main");
+  layout.querySelectorAll(".dx-pdp-thumb").forEach((tb) => {
+    tb.addEventListener("click", () => {
+      mainImg.src = tb.getAttribute("data-src");
+      layout.querySelectorAll(".dx-pdp-thumb").forEach((el) => el.classList.remove("is-active"));
+      tb.classList.add("is-active");
+    });
+  });
+
+  const stickyMeta = stickyBar.querySelector("#dx-sticky-meta");
+  const syncMeta = () => {
+    if (stickyMeta) stickyMeta.textContent = `${selectedSize} · x${quantity}`;
+  };
+
+  layout.querySelectorAll("#dx-pdp-sizes .dx-size-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      selectedSize = pill.getAttribute("data-size");
+      layout
+        .querySelectorAll("#dx-pdp-sizes .dx-size-pill")
+        .forEach((p) => p.classList.remove("is-active"));
+      pill.classList.add("is-active");
+      syncMeta();
+    });
+  });
+
+  const qtyEl = layout.querySelector("#dx-pdp-qty");
+  layout.querySelector("#dx-pdp-minus").addEventListener("click", () => {
+    quantity = Math.max(1, quantity - 1);
+    qtyEl.textContent = String(quantity);
+    syncMeta();
+  });
+  layout.querySelector("#dx-pdp-plus").addEventListener("click", () => {
+    quantity = Math.min(10, quantity + 1);
+    qtyEl.textContent = String(quantity);
+    syncMeta();
+  });
+
+  async function handleAdd(goCheckout) {
+    await ctx.cartAction({
+      action: "add",
+      productId: item.id,
+      size: selectedSize,
+      quantity,
+    });
+    if (goCheckout) {
+      ctx.navigate("/checkout");
+    } else {
+      ctx.openCartDrawer();
+    }
+  }
+
+  layout.querySelector("#dx-pdp-add")?.addEventListener("click", () => handleAdd(false));
+  layout.querySelector("#dx-pdp-buy-now")?.addEventListener("click", () => handleAdd(true));
+  stickyBar.querySelector("#dx-sticky-add")?.addEventListener("click", () => handleAdd(false));
+  stickyBar.querySelector("#dx-sticky-buy")?.addEventListener("click", () => handleAdd(true));
+}
+
+export function renderCartDrawerContents(bodyEl, footEl, ctx) {
+  if (!bodyEl || !footEl) return;
+  const cart = ctx.state.cart || { items: [], subtotalVnd: 0, totalQuantity: 0 };
+  const items = cart.items || [];
+  const threshold = ctx.siteData?.shop?.shipping?.freeThresholdVnd || 1000000;
+  const progress = Math.min(100, Math.round((cart.subtotalVnd / threshold) * 100));
+  const remaining = Math.max(0, threshold - cart.subtotalVnd);
+
+  bodyEl.innerHTML = "";
+  footEl.innerHTML = "";
+
+  // Free shipping progress bar
+  const shipNote = document.createElement("div");
+  shipNote.innerHTML = `
+    <div class="dx-mono-muted" style="margin-bottom:6px;">
+      ${
+        remaining === 0 && items.length > 0
+          ? ctx.lang === "vi"
+            ? "✓ Đủ điều kiện MIỄN PHÍ giao tiêu chuẩn"
+            : "✓ Qualified for FREE standard shipping"
+          : ctx.lang === "vi"
+          ? `Mua thêm ${formatVnd(remaining)} để được miễn phí giao hàng tiêu chuẩn`
+          : `Add ${formatVnd(remaining)} more for free standard shipping`
+      }
+    </div>
+    <div class="dx-progress-track"><div class="dx-progress-fill" style="width:${progress}%"></div></div>
+  `;
+  bodyEl.appendChild(shipNote);
+
+  if (items.length === 0) {
+    const empty = document.createElement("div");
+    empty.style.padding = "32px 0";
+    empty.innerHTML = `
+      <p class="dx-card-text" style="margin-bottom:16px;">${
+        ctx.lang === "vi" ? "Giỏ hàng của bạn đang trống." : "Your cart is currently empty."
+      }</p>
+      <button type="button" class="dx-btn-primary" id="dx-cart-go-shop">${
+        ctx.lang === "vi" ? "KHÁM PHÁ MERCH" : "EXPLORE MERCH"
+      }</button>
+    `;
+    empty.querySelector("#dx-cart-go-shop").addEventListener("click", () => {
+      ctx.closeCartDrawer();
+      ctx.navigate("/shop");
+    });
+    bodyEl.appendChild(empty);
+    return;
+  }
+
+  items.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = "dx-panel";
+    row.style.padding = "14px";
+    row.style.display = "grid";
+    row.style.gridTemplateColumns = "68px minmax(0, 1fr)";
+    row.style.gap = "12px";
+    row.innerHTML = `
+      <img src="${escapeHtml(item.image)}" alt="${escapeHtml(loc(item.name, ctx.lang))}" style="width:68px;height:82px;object-fit:cover;border:1px solid var(--dx-border);" />
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
+          <strong style="font-size:13px;color:#fff;">${escapeHtml(loc(item.name, ctx.lang))}</strong>
+          <button type="button" class="dx-modal-close" style="width:24px;height:24px;font-size:13px;" aria-label="Xóa sản phẩm">×</button>
+        </div>
+        <div class="dx-mono-muted">Size: ${escapeHtml(item.size)} · ${escapeHtml(formatVnd(item.unitPriceVnd))}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
+          <div class="dx-qty-ctrl">
+            <button type="button" class="dx-qty-btn" data-act="dec">−</button>
+            <span class="dx-qty-val">${item.quantity}</span>
+            <button type="button" class="dx-qty-btn" data-act="inc">+</button>
+          </div>
+          <span class="dx-mono" style="color:var(--dx-accent);font-weight:700;">${escapeHtml(formatVnd(item.lineTotalVnd))}</span>
+        </div>
+      </div>
+    `;
+
+    row.querySelector(".dx-modal-close").addEventListener("click", () =>
+      ctx.cartAction({ action: "remove", productId: item.productId, size: item.size })
+    );
+    row.querySelector('[data-act="dec"]').addEventListener("click", () =>
+      ctx.cartAction({
+        action: "update",
+        productId: item.productId,
+        size: item.size,
+        quantity: item.quantity - 1,
+      })
+    );
+    row.querySelector('[data-act="inc"]').addEventListener("click", () =>
+      ctx.cartAction({
+        action: "update",
+        productId: item.productId,
+        size: item.size,
+        quantity: item.quantity + 1,
+      })
+    );
+    bodyEl.appendChild(row);
+  });
+
+  footEl.innerHTML = `
+    <div style="display:flex;gap:8px;">
+      <input id="dx-cart-promo-in" class="dx-input" style="padding:8px 10px;font-size:12px;" placeholder="Mã giảm giá (VD: DX168)" value="${escapeHtml(
+        cart.appliedPromo?.code || ""
+      )}" />
+      <button type="button" id="dx-cart-promo-btn" class="dx-outline-btn" style="white-space:nowrap;">Áp dụng</button>
+    </div>
+    <div id="dx-cart-promo-msg" class="dx-mono-muted">${
+      cart.appliedPromo ? `Đã áp dụng: ${escapeHtml(cart.appliedPromo.code)}` : ""
+    }</div>
+    <div style="display:flex;justify-content:space-between;font-size:14px;">
+      <span>${ctx.lang === "vi" ? "Tạm tính" : "Subtotal"}</span>
+      <strong>${escapeHtml(formatVnd(cart.subtotalVnd))}</strong>
+    </div>
+    ${
+      cart.discountVnd > 0
+        ? `<div style="display:flex;justify-content:space-between;font-size:13px;color:var(--dx-accent);"><span>Giảm giá</span><span>-${escapeHtml(
+            formatVnd(cart.discountVnd)
+          )}</span></div>`
+        : ""
+    }
+    <button type="button" id="dx-cart-checkout-btn" class="dx-btn-red" style="width:100%;">
+      ${ctx.lang === "vi" ? "TIẾN HÀNH ĐẶT HÀNG →" : "PROCEED TO CHECKOUT →"}
+    </button>
+  `;
+
+  footEl.querySelector("#dx-cart-promo-btn").addEventListener("click", async () => {
+    const code = footEl.querySelector("#dx-cart-promo-in").value.trim();
+    const msg = footEl.querySelector("#dx-cart-promo-msg");
+    try {
+      await ctx.cartAction({ action: "applyPromo", promoCode: code });
+    } catch (err) {
+      if (msg) {
+        msg.style.color = "var(--dx-accent)";
+        msg.textContent = err.message;
+      }
+    }
+  });
+
+  footEl.querySelector("#dx-cart-checkout-btn").addEventListener("click", () => {
+    ctx.closeCartDrawer();
+    ctx.navigate("/checkout");
+  });
+}
+
+export function renderCheckoutPage(container, ctx) {
+  const cart = ctx.state.cart || { items: [], subtotalVnd: 0 };
+  if (!cart.items || cart.items.length === 0) {
+    container.innerHTML = `
+      <div class="dx-page-header">
+        <div>
+          <div class="dx-section-kicker"><span class="dx-index">(CHECKOUT)</span></div>
+          <h2 class="dx-page-title">${ctx.lang === "vi" ? "THANH TOÁN" : "CHECKOUT"}</h2>
+        </div>
+      </div>
+      <div class="dx-panel" style="max-width:520px;">
+        <p class="dx-card-text" style="margin-bottom:16px;">${
+          ctx.lang === "vi" ? "Giỏ hàng của bạn đang trống." : "Your cart is empty."
+        }</p>
+        <a href="/shop" class="dx-btn-red" data-route="/shop">${
+          ctx.lang === "vi" ? "QUAY LẠI CỬA HÀNG" : "BACK TO SHOP"
+        }</a>
+      </div>
+    `;
+    container.querySelector("[data-route]")?.addEventListener("click", (e) => {
+      e.preventDefault();
+      ctx.navigate("/shop");
+    });
+    return;
+  }
+
+  let shippingMethod = "standard";
+  let paymentMethod = "bank_transfer";
+  let promoCode = cart.appliedPromo?.code || "";
+
+  const shipCfg = ctx.siteData?.shop?.shipping || {
+    standardFeeVnd: 30000,
+    expressFeeVnd: 50000,
+    freeThresholdVnd: 1000000,
+  };
+  const promoDefs = ctx.siteData?.shop?.promoCodes || {};
+
+  function computeLocalSummary() {
+    const subtotal = cart.subtotalVnd || 0;
+    let shipFee = shippingMethod === "express" ? shipCfg.expressFeeVnd : shipCfg.standardFeeVnd;
+    if (shippingMethod === "standard" && subtotal >= shipCfg.freeThresholdVnd) shipFee = 0;
+
+    let discount = 0;
+    const def = promoDefs[promoCode.toUpperCase()];
+    if (def) {
+      if (def.type === "percent") discount = Math.round((subtotal * def.value) / 100);
+      else if (def.type === "freeship" && shippingMethod === "standard") shipFee = 0;
+    }
+    const total = Math.max(0, subtotal - discount + shipFee);
+    return { subtotal, shipFee, discount, total };
+  }
+
+  const savedProfile = (() => {
+    try {
+      return JSON.parse(localStorage.getItem("dx_checkout_profile_v1") || "{}");
+    } catch {
+      return {};
+    }
+  })();
+
+  const hdr = document.createElement("div");
+  hdr.className = "dx-page-header";
+  hdr.innerHTML = `
+    <div>
+      <div class="dx-section-kicker"><span class="dx-index">(CHECKOUT)</span><span class="dx-mono-muted">— 168 STUDIO OFFICIAL ORDER</span></div>
+      <h2 class="dx-page-title">${ctx.lang === "vi" ? "ĐẶT HÀNG" : "CHECKOUT"}</h2>
+    </div>
+  `;
+  container.appendChild(hdr);
+
+  const grid = document.createElement("div");
+  grid.className = "dx-checkout-grid";
+  grid.innerHTML = `
+    <form id="dx-checkout-form" class="dx-panel">
+      <div class="dx-index" style="margin-bottom:14px;">1. THÔNG TIN NHẬN HÀNG</div>
+      <div class="dx-field">
+        <label for="co-name">Họ và tên người nhận *</label>
+        <input id="co-name" class="dx-input" required minlength="2" placeholder="Nguyễn Văn A" value="${escapeHtml(
+          ctx.state.user?.displayName || savedProfile.name || ""
+        )}" />
+      </div>
+      <div class="dx-grid-2" style="gap:14px;">
+        <div class="dx-field">
+          <label for="co-phone">Số điện thoại *</label>
+          <input id="co-phone" class="dx-input" type="tel" required placeholder="0901234567" value="${escapeHtml(
+            ctx.state.user?.phone || savedProfile.phone || ""
+          )}" />
+        </div>
+        <div class="dx-field">
+          <label for="co-email">Email nhận xác nhận *</label>
+          <input id="co-email" class="dx-input" type="email" required placeholder="you@example.com" value="${escapeHtml(
+            ctx.state.user?.email || savedProfile.email || ""
+          )}" />
+        </div>
+      </div>
+      <div class="dx-grid-2" style="gap:14px;">
+        <div class="dx-field">
+          <label for="co-province">Tỉnh / Thành phố</label>
+          <input id="co-province" class="dx-input" placeholder="TP. Hồ Chí Minh" value="${escapeHtml(
+            savedProfile.province || ""
+          )}" />
+        </div>
+        <div class="dx-field">
+          <label for="co-address">Địa chỉ chi tiết *</label>
+          <input id="co-address" class="dx-input" required minlength="5" placeholder="Số nhà, đường, phường/xã" value="${escapeHtml(
+            ctx.state.user?.address || savedProfile.address || ""
+          )}" />
+        </div>
+      </div>
+      <div class="dx-field">
+        <label for="co-note">Ghi chú cho 168 Studio</label>
+        <textarea id="co-note" class="dx-textarea" rows="2" placeholder="Ví dụ: Giao giờ hành chính..."></textarea>
+      </div>
+
+      <div class="dx-index" style="margin:18px 0 10px;">2. PHƯƠNG THỨC VẬN CHUYỂN</div>
+      <label class="dx-radio-card is-selected" data-ship-card="standard">
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <input type="radio" name="shippingMethod" value="standard" checked />
+          <div>
+            <strong>Giao tiêu chuẩn (2–4 ngày)</strong>
+            <div class="dx-mono-muted">Miễn phí cho đơn từ ${escapeHtml(formatVnd(shipCfg.freeThresholdVnd))}</div>
+          </div>
+        </div>
+        <span class="dx-mono">${escapeHtml(formatVnd(shipCfg.standardFeeVnd))}</span>
+      </label>
+      <label class="dx-radio-card" data-ship-card="express">
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <input type="radio" name="shippingMethod" value="express" />
+          <div>
+            <strong>Giao hỏa tốc (1–2 ngày)</strong>
+            <div class="dx-mono-muted">Ưu tiên đóng gói &amp; giao nhanh nội/ngoại thành</div>
+          </div>
+        </div>
+        <span class="dx-mono">${escapeHtml(formatVnd(shipCfg.expressFeeVnd))}</span>
+      </label>
+
+      <div class="dx-index" style="margin:18px 0 10px;">3. PHƯƠNG THỨC THANH TOÁN</div>
+      <label class="dx-radio-card is-selected" data-pay-card="bank_transfer">
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <input type="radio" name="paymentMethod" value="bank_transfer" checked />
+          <div>
+            <strong>Chuyển khoản ngân hàng (VietQR)</strong>
+            <div class="dx-mono-muted">Hiển thị mã QR tự động kèm nội dung chuyển khoản ngay sau khi đặt</div>
+          </div>
+        </div>
+        <span class="dx-badge-tag is-red">KHUYÊN DÙNG</span>
+      </label>
+      <label class="dx-radio-card" data-pay-card="cod">
+        <div style="display:flex;gap:10px;align-items:flex-start;">
+          <input type="radio" name="paymentMethod" value="cod" />
+          <div>
+            <strong>Thanh toán khi nhận hàng (COD)</strong>
+            <div class="dx-mono-muted">Kiểm tra kiện hàng trước khi thanh toán cho đơn vị vận chuyển</div>
+          </div>
+        </div>
+      </label>
+
+      <div id="dx-co-status"></div>
+      <button type="submit" id="dx-co-submit" class="dx-btn-red" style="width:100%;margin-top:16px;">
+        HOÀN TẤT ĐẶT HÀNG →
+      </button>
+    </form>
+
+    <aside class="dx-panel">
+      <div class="dx-index" style="margin-bottom:14px;">TÓM TẮT ĐƠN HÀNG</div>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+        ${cart.items
+          .map(
+            (i) => `
+          <div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;padding-bottom:10px;border-bottom:1px solid var(--dx-border);">
+            <div>
+              <strong style="color:#fff;">${escapeHtml(loc(i.name, ctx.lang))}</strong>
+              <div class="dx-mono-muted">${escapeHtml(i.size)} × ${i.quantity}</div>
+            </div>
+            <span class="dx-mono">${escapeHtml(formatVnd(i.lineTotalVnd))}</span>
+          </div>`
+          )
+          .join("")}
+      </div>
+
+      <div style="display:flex;gap:8px;margin-bottom:14px;">
+        <input id="dx-co-promo" class="dx-input" style="padding:8px 10px;font-size:12px;" placeholder="Mã ưu đãi (DX168 / FREESHIP)" value="${escapeHtml(
+          promoCode
+        )}" />
+        <button type="button" id="dx-co-promo-apply" class="dx-outline-btn">Áp dụng</button>
+      </div>
+
+      <div id="dx-co-totals" style="display:flex;flex-direction:column;gap:8px;font-size:14px;"></div>
+    </aside>
+  `;
+  container.appendChild(grid);
+
+  const totalsEl = grid.querySelector("#dx-co-totals");
+  function renderTotals() {
+    const s = computeLocalSummary();
+    totalsEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;"><span>Tạm tính</span><span>${escapeHtml(
+        formatVnd(s.subtotal)
+      )}</span></div>
+      ${
+        s.discount > 0
+          ? `<div style="display:flex;justify-content:space-between;color:var(--dx-accent);"><span>Giảm giá (${escapeHtml(
+              promoCode.toUpperCase()
+            )})</span><span>-${escapeHtml(formatVnd(s.discount))}</span></div>`
+          : ""
+      }
+      <div style="display:flex;justify-content:space-between;"><span>Phí vận chuyển</span><span>${
+        s.shipFee === 0 ? "Miễn phí" : escapeHtml(formatVnd(s.shipFee))
+      }</span></div>
+      <div style="display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid var(--dx-border-strong);font-size:18px;font-weight:700;color:#fff;">
+        <span>Tổng thanh toán</span>
+        <span style="color:var(--dx-accent);">${escapeHtml(formatVnd(s.total))}</span>
+      </div>
+    `;
+  }
+  renderTotals();
+
+  grid.querySelectorAll('input[name="shippingMethod"]').forEach((r) => {
+    r.addEventListener("change", () => {
+      shippingMethod = r.value;
+      grid.querySelectorAll("[data-ship-card]").forEach((c) => {
+        c.classList.toggle("is-selected", c.getAttribute("data-ship-card") === shippingMethod);
+      });
+      renderTotals();
+    });
+  });
+
+  grid.querySelectorAll('input[name="paymentMethod"]').forEach((r) => {
+    r.addEventListener("change", () => {
+      paymentMethod = r.value;
+      grid.querySelectorAll("[data-pay-card]").forEach((c) => {
+        c.classList.toggle("is-selected", c.getAttribute("data-pay-card") === paymentMethod);
+      });
+    });
+  });
+
+  grid.querySelector("#dx-co-promo-apply").addEventListener("click", () => {
+    promoCode = grid.querySelector("#dx-co-promo").value.trim().toUpperCase();
+    renderTotals();
+  });
+
+  const form = grid.querySelector("#dx-checkout-form");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector("#dx-co-submit");
+    const statusEl = form.querySelector("#dx-co-status");
+    btn.disabled = true;
+    statusEl.className = "dx-status-msg";
+    statusEl.textContent = "Đang tạo đơn hàng...";
+
+    const customer = {
+      name: form.querySelector("#co-name").value.trim(),
+      phone: form.querySelector("#co-phone").value.trim(),
+      email: form.querySelector("#co-email").value.trim(),
+      province: form.querySelector("#co-province").value.trim(),
+      address: form.querySelector("#co-address").value.trim(),
+      note: form.querySelector("#co-note").value.trim(),
+    };
+
+    try {
+      localStorage.setItem("dx_checkout_profile_v1", JSON.stringify(customer));
+    } catch {}
+
+    try {
+      const res = await api.createOrder({
+        useCart: true,
+        customer,
+        shippingMethod,
+        paymentMethod,
+        promoCode,
+      });
+
+      ctx.state.cart = res.cart || { items: [], subtotalVnd: 0, totalQuantity: 0 };
+      ctx.state.orders = res.orders || [res.order];
+      ctx.updateCartBadge();
+
+      renderOrderSuccessView(container, res.order, res.vietQr, ctx);
+    } catch (err) {
+      btn.disabled = false;
+      statusEl.className = "dx-status-msg is-error";
+      statusEl.textContent = err.message || "Không thể đặt hàng, vui lòng thử lại.";
+    }
+  });
+}
+
+function renderOrderSuccessView(container, order, vietQr, ctx) {
+  container.innerHTML = `
+    <div class="dx-page-header">
+      <div>
+        <div class="dx-section-kicker"><span class="dx-index">(CONFIRMED)</span><span class="dx-mono-muted">— ${escapeHtml(
+          order.orderId
+        )}</span></div>
+        <h2 class="dx-page-title">ĐẶT HÀNG <em class="dx-serif-accent">thành công</em></h2>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="dx-outline-btn" id="dx-print-order">IN HÓA ĐƠN</button>
+        <a href="/orders" class="dx-btn-primary" data-route="/orders">TRA CỨU ĐƠN HÀNG</a>
+      </div>
+    </div>
+
+    <div class="dx-panel">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:12px;">
+        <div>
+          <div class="dx-mono-muted">MÃ ĐƠN HÀNG</div>
+          <div class="dx-display" style="font-size:28px;color:var(--dx-accent);">${escapeHtml(order.orderId)}</div>
+        </div>
+        <div style="text-align:right;">
+          <span class="dx-badge-tag is-red">${escapeHtml(statusLabel(order.status, ctx.lang))}</span>
+          <div class="dx-mono-muted" style="margin-top:6px;">${escapeHtml(
+            paymentStatusLabel(order.paymentStatus, ctx.lang)
+          )}</div>
+        </div>
+      </div>
+
+      ${buildOrderStatusTimeline(order, ctx.lang)}
+
+      <div class="dx-grid-2" style="margin-top:16px;">
+        <div>
+          <div class="dx-index" style="margin-bottom:6px;">NGƯỜI NHẬN</div>
+          <p class="dx-card-text">
+            <strong>${escapeHtml(order.customerName)}</strong><br/>
+            ${escapeHtml(order.phone)} · ${escapeHtml(order.email)}<br/>
+            ${escapeHtml(order.address)}${order.province ? `, ${escapeHtml(order.province)}` : ""}
+          </p>
+        </div>
+        <div>
+          <div class="dx-index" style="margin-bottom:6px;">SẢN PHẨM &amp; TỔNG CỘNG</div>
+          ${(order.items || [])
+            .map(
+              (i) =>
+                `<div style="font-size:13px;">${escapeHtml(loc(i.name, ctx.lang))} (${escapeHtml(
+                  i.size
+                )}) × ${i.quantity} — <strong>${escapeHtml(formatVnd(i.lineTotalVnd))}</strong></div>`
+            )
+            .join("")}
+          <div style="margin-top:8px;font-size:16px;font-weight:700;color:var(--dx-accent);">
+            Tổng thanh toán: ${escapeHtml(formatVnd(order.totalVnd))}
+          </div>
+        </div>
+      </div>
+
+      <div id="dx-order-qr-slot"></div>
+    </div>
+  `;
+
+  container.querySelector("#dx-print-order")?.addEventListener("click", () => window.print());
+  container.querySelector("[data-route]")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    ctx.navigate("/orders");
+  });
+
+  const qrSlot = container.querySelector("#dx-order-qr-slot");
+  if (qrSlot && vietQr) {
+    const node = renderVietQrSection(order, vietQr, ctx.lang, (updatedOrder, updatedQr) => {
+      renderOrderSuccessView(container, updatedOrder, updatedQr, ctx);
+    });
+    if (node) qrSlot.appendChild(node);
+  }
+}
+
+export async function renderOrdersPage(container, ctx) {
+  const hdr = document.createElement("div");
+  hdr.className = "dx-page-header";
+  hdr.innerHTML = `
+    <div>
+      <div class="dx-section-kicker"><span class="dx-index">(ORDERS)</span><span class="dx-mono-muted">— TRA CỨU &amp; LỊCH SỬ ĐƠN</span></div>
+      <h2 class="dx-page-title">ORDER <em class="dx-serif-accent">tracking</em></h2>
+      <p class="dx-page-subtitle">${
+        ctx.lang === "vi"
+          ? "Nhập mã đơn hàng (VD: DX-261208-XXXX) cùng số điện thoại hoặc email đặt hàng để xem tiến độ."
+          : "Enter your order ID and phone number or email to track shipment status."
+      }</p>
+    </div>
+  `;
+  container.appendChild(hdr);
+
+  const searchPanel = document.createElement("form");
+  searchPanel.className = "dx-panel";
+  searchPanel.style.marginBottom = "24px";
+  searchPanel.innerHTML = `
+    <div class="dx-grid-2" style="gap:14px;">
+      <div class="dx-field" style="margin-bottom:0;">
+        <label for="lookup-id">Mã đơn hàng *</label>
+        <input id="lookup-id" class="dx-input" required placeholder="DX-261208-XXXX" />
+      </div>
+      <div class="dx-field" style="margin-bottom:0;">
+        <label for="lookup-contact">Số điện thoại hoặc Email *</label>
+        <input id="lookup-contact" class="dx-input" required placeholder="0901234567 hoặc email@..." />
+      </div>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:10px;align-items:center;">
+      <button type="submit" class="dx-btn-red">TRA CỨU ĐƠN HÀNG</button>
+    </div>
+    <div id="lookup-result"></div>
+  `;
+  container.appendChild(searchPanel);
+
+  searchPanel.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = searchPanel.querySelector("#lookup-id").value.trim();
+    const contact = searchPanel.querySelector("#lookup-contact").value.trim();
+    const resBox = searchPanel.querySelector("#lookup-result");
+    resBox.innerHTML = `<div class="dx-status-msg">Đang tìm kiếm...</div>`;
+    try {
+      const data = await api.lookupOrder(id, contact);
+      resBox.innerHTML = "";
+      const card = document.createElement("div");
+      card.style.marginTop = "16px";
+      renderOrderSuccessView(card, data.order, data.vietQr, ctx);
+      resBox.appendChild(card);
+    } catch (err) {
+      resBox.innerHTML = `<div class="dx-status-msg is-error">${escapeHtml(err.message)}</div>`;
+    }
+  });
+
+  // Recent orders from this browser
+  const recentPanel = document.createElement("div");
+  recentPanel.className = "dx-panel";
+  recentPanel.innerHTML = `<div class="dx-index" style="margin-bottom:12px;">ĐƠN HÀNG GẦN ĐÂY TRÊN TRÌNH DUYỆT NÀY</div><div id="dx-recent-orders-list">Đang tải...</div>`;
+  container.appendChild(recentPanel);
+
+  try {
+    const my = await api.getMyOrders();
+    const list = my.orders || ctx.state.orders || [];
+    const listEl = recentPanel.querySelector("#dx-recent-orders-list");
+    if (list.length === 0) {
+      listEl.innerHTML = `<p class="dx-card-text">Chưa có đơn hàng nào được đặt từ trình duyệt này.</p>`;
+    } else {
+      listEl.innerHTML = list
+        .map(
+          (o) => `
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--dx-border);">
+            <div>
+              <strong style="color:#fff;">${escapeHtml(o.orderId)}</strong>
+              <div class="dx-mono-muted">${escapeHtml(o.customerName)} · ${escapeHtml(
+            new Date(o.createdAt).toLocaleString("vi-VN")
+          )}</div>
+            </div>
+            <div style="text-align:right;">
+              <span class="dx-badge-tag is-red">${escapeHtml(statusLabel(o.status, ctx.lang))}</span>
+              <div class="dx-mono" style="margin-top:4px;">${escapeHtml(formatVnd(o.totalVnd))}</div>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    }
+  } catch {
+    recentPanel.querySelector("#dx-recent-orders-list").innerHTML =
+      '<p class="dx-card-text">Không thể tải lịch sử đơn hàng.</p>';
+  }
+}

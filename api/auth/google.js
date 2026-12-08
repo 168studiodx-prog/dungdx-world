@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { getOrigin, redirect, serializeCookie, signToken } from "../../lib/api-utils.js";
+import { getOrigin, redirect, serializeCookie, signToken } from "../../server/lib/api-utils.js";
 
 const OAUTH_STATE_COOKIE = "dx_oauth_state";
 

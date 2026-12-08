@@ -5,7 +5,7 @@ import {
   serializeCookie,
   signToken,
   verifyToken,
-} from "../../lib/api-utils.js";
+} from "../../server/lib/api-utils.js";
 
 const OAUTH_STATE_COOKIE = "dx_oauth_state";
 const SESSION_COOKIE = "stm_session";

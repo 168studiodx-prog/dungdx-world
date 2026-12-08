@@ -1,12 +1,16 @@
-import http from "node:http";
 import fs from "node:fs";
+import http from "node:http";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { handleApiRequest, loadEnvLocal } from "./api-middleware.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PUBLIC_DIR = path.join(__dirname, "public");
+const ROOT_DIR = path.resolve(__dirname, "..");
+const DIST_DIR = path.join(ROOT_DIR, "dist");
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "127.0.0.1";
+
+loadEnvLocal(ROOT_DIR);
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -23,6 +27,19 @@ const MIME_TYPES = {
   ".woff2": "font/woff2",
   ".ico": "image/x-icon",
 };
+
+const SPA_ROUTES = new Set([
+  "/",
+  "/contents",
+  "/gallery",
+  "/tour",
+  "/shop",
+  "/checkout",
+  "/orders",
+  "/about",
+  "/my",
+  "/admin",
+]);
 
 function serveStaticFile(req, res, filePath) {
   fs.stat(filePath, (err, stat) => {
@@ -66,40 +83,19 @@ const server = http.createServer(async (req, res) => {
   const pathname = decodeURIComponent(url.pathname);
 
   if (pathname.startsWith("/api/")) {
-    const rel = pathname.slice(5).replace(/^\/+|\/+$/g, "");
-    const safeRel = rel.split("/").filter((seg) => seg && seg !== "." && seg !== "..").join("/");
-    const apiDir = path.join(__dirname, "api");
-    const candidates = safeRel
-      ? [path.join(apiDir, `${safeRel}.js`), path.join(apiDir, safeRel, "index.js")]
-      : [];
-    const apiFile = candidates.find((p) => p.startsWith(apiDir) && fs.existsSync(p));
-    if (!apiFile) {
-      res.statusCode = 404;
-      res.setHeader("Content-Type", "application/json; charset=utf-8");
-      res.end(JSON.stringify({ ok: false, error: "API route not found" }));
-      return;
-    }
-
-    req.query = Object.fromEntries(url.searchParams.entries());
-    try {
-      const mod = await import(`${pathToFileURL(apiFile).href}?t=${Date.now()}`);
-      await mod.default(req, res);
-    } catch (err) {
-      res.statusCode = 500;
-      res.setHeader("Content-Type", "application/json; charset=utf-8");
-      res.end(JSON.stringify({ ok: false, error: err.message || "Internal server error" }));
-    }
+    await handleApiRequest(req, res, ROOT_DIR);
     return;
   }
 
-  const spaRoutes = new Set(["/", "/contents", "/gallery", "/tour", "/shop", "/about", "/my"]);
-  let targetRel = spaRoutes.has(pathname) ? "/index.html" : pathname;
-  if (pathname.startsWith("/terms/")) {
+  let targetRel = pathname;
+  if (SPA_ROUTES.has(pathname) || pathname.startsWith("/shop/")) {
+    targetRel = "/index.html";
+  } else if (pathname.startsWith("/terms/")) {
     targetRel = "/terms.html";
   }
 
-  const resolved = path.resolve(PUBLIC_DIR, `.${targetRel}`);
-  if (!resolved.startsWith(PUBLIC_DIR)) {
+  const resolved = path.resolve(DIST_DIR, `.${targetRel}`);
+  if (!resolved.startsWith(DIST_DIR)) {
     res.statusCode = 403;
     res.end("Forbidden");
     return;
@@ -109,5 +105,5 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`Server listening at http://${HOST}:${PORT}`);
+  console.log(`Production preview server listening at http://${HOST}:${PORT}`);
 });

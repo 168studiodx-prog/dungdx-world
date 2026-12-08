@@ -1,4 +1,4 @@
-import { parseCookies, readJsonBody, sendJson, serializeCookie } from "../lib/api-utils.js";
+import { parseCookies, readJsonBody, sendJson, serializeCookie } from "../server/lib/api-utils.js";
 
 const CONSENT_COOKIE = "stm_cookie_consent";
 
