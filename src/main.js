@@ -6,6 +6,7 @@ import { mountHeroShader } from "./motion/hero-shader.js";
 import { mountLanyardPass } from "./motion/lanyard-pass.js";
 import {
   initHeroParallax,
+  initLanyardWorkGallery,
   initScrollReveals,
   initSpatialCanvas,
   initViewfinderList,
@@ -50,6 +51,32 @@ const state = {
 };
 
 let cleanupSpatial = null;
+let cleanupHomeGallery = null;
+let cleanupSubGallery = null;
+
+function isShopRoute(route) {
+  return route === "/shop" || route.startsWith("/shop/") || route === "/checkout";
+}
+
+function syncLangUI() {
+  document.documentElement.lang = state.lang;
+  document.querySelectorAll("[data-set-lang]").forEach((btn) => {
+    const active = btn.getAttribute("data-set-lang") === state.lang;
+    btn.classList.toggle("is-active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  const langLabel = document.getElementById("dx-drawer-lang-label");
+  if (langLabel) langLabel.textContent = state.lang === "vi" ? "NGÔN NGỮ" : "LANGUAGE";
+  document.querySelectorAll("#dx-lw-title [data-lw-vi]").forEach((el) => {
+    const nextText = el.getAttribute(state.lang === "vi" ? "data-lw-vi" : "data-lw-en");
+    if (nextText) el.textContent = nextText;
+  });
+  const galleryCta = document.getElementById("dx-work-gallery-cta");
+  if (galleryCta) {
+    galleryCta.textContent =
+      state.lang === "vi" ? "XEM TẤT CẢ GALLERY →" : "VIEW ALL GALLERY →";
+  }
+}
 
 function readJsonStorage(key, fallback) {
   try {
@@ -475,13 +502,25 @@ function hydrateHome() {
   // Home Merch Spotlight
   renderHomeMerchSpotlight(document.getElementById("dx-home-merch"), ctx);
 
-  // Curated Home Work Grid (Ảng 9 frames)
+  // Lanyard-style (03) GALLERY parallax showcase
+  if (cleanupHomeGallery) {
+    cleanupHomeGallery();
+    cleanupHomeGallery = null;
+  }
   const allGallery = data.artist?.workGallery || [];
-  const featuredFrames = allGallery.filter((x) => x.collection === "ang");
-  appendPhotoCards(
-    document.getElementById("dx-work-grid"),
-    featuredFrames.length ? featuredFrames : allGallery.slice(0, 9)
-  );
+  const orderedGallery = [
+    ...allGallery.filter((x) => x.collection === "ang"),
+    ...allGallery.filter((x) => x.collection !== "ang"),
+  ];
+  const workStage = document.getElementById("dx-work-grid");
+  if (workStage) {
+    cleanupHomeGallery = initLanyardWorkGallery(workStage, orderedGallery, {
+      headEl: document.querySelector("#work [data-lw-head]"),
+      ambientSwap: true,
+      maxVisible: 20,
+      onCardClick: openPhotoLightbox,
+    });
+  }
 }
 
 /* ---------- SUBPAGE ROUTING & RENDERING ---------- */
@@ -491,6 +530,10 @@ async function renderSubpage(route) {
   if (cleanupSpatial) {
     cleanupSpatial();
     cleanupSpatial = null;
+  }
+  if (cleanupSubGallery) {
+    cleanupSubGallery();
+    cleanupSubGallery = null;
   }
 
   if (!state.siteData) {
@@ -603,8 +646,8 @@ async function renderSubpage(route) {
         <h2 class="dx-page-title">GALLERY <em class="dx-serif-accent">dũng d.x</em></h2>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="dx-filter-btn ${state.galleryMode === "grid" ? "is-active" : ""}" data-mode="grid">LƯỚI ẢNH</button>
-        <button type="button" class="dx-filter-btn ${state.galleryMode === "canvas" ? "is-active" : ""}" data-mode="canvas">CANVAS 2D (KÉO THẢ)</button>
+        <button type="button" class="dx-filter-btn ${state.galleryMode === "grid" ? "is-active" : ""}" data-mode="grid">SCROLL PARALLAX</button>
+        <button type="button" class="dx-filter-btn ${state.galleryMode === "canvas" ? "is-active" : ""}" data-mode="canvas">CANVAS 2D</button>
       </div>
     `;
     hdr.querySelectorAll("[data-mode]").forEach((b) => {
@@ -660,10 +703,37 @@ async function renderSubpage(route) {
       container.appendChild(vp);
       cleanupSpatial = initSpatialCanvas(vp, stage);
     } else {
-      const grid = document.createElement("div");
-      grid.className = "dx-work-grid";
-      appendPhotoCards(grid, filtered);
-      container.appendChild(grid);
+      const subWrap = document.createElement("div");
+      subWrap.className = "dx-lw-sub-wrap";
+      subWrap.innerHTML = `
+        <div class="dx-lw-head" data-lw-head>
+          <div class="dx-lw-eyebrow">(GALLERY) · ${filtered.length} FRAMES</div>
+          <h3 class="dx-lw-title">
+            <span class="dx-lw-row">
+              <span>${state.lang === "vi" ? "HÌNH ẢNH" : "VISUALS"}</span>
+              <span class="dx-lw-oval"><img src="/assets/gallery/ang-45.jpg" alt="" /></span>
+              <span>DŨNG D.X</span>
+            </span>
+            <span class="dx-lw-row">
+              <span>${state.lang === "vi" ? "KHOẢNH KHẮC" : "MOMENTS"}</span>
+              <span class="dx-lw-oval"><img src="/assets/images/portrait-dx.jpg" alt="" /></span>
+              <span>${state.lang === "vi" ? "ĐÁNG CUỘN" : "TO SCROLL"}</span>
+            </span>
+          </h3>
+        </div>
+        <div class="dx-lw-stage"></div>
+      `;
+      container.appendChild(subWrap);
+      cleanupSubGallery = initLanyardWorkGallery(
+        subWrap.querySelector(".dx-lw-stage"),
+        filtered,
+        {
+          headEl: subWrap.querySelector("[data-lw-head]"),
+          ambientSwap: false,
+          maxVisible: filtered.length,
+          onCardClick: openPhotoLightbox,
+        }
+      );
     }
     return;
   }
@@ -812,11 +882,9 @@ async function renderSubpage(route) {
     });
     container.appendChild(hdr);
 
-    const grid = document.createElement("div");
-    grid.className = "dx-grid-2";
-
     const authCard = document.createElement("div");
     authCard.className = "dx-panel";
+    authCard.style.maxWidth = "480px";
     if (!state.user) {
       authCard.innerHTML = `
         <div class="dx-index" style="margin-bottom:8px;">TÀI KHOẢN</div>
@@ -841,20 +909,7 @@ async function renderSubpage(route) {
       });
     }
 
-    const savedCard = document.createElement("div");
-    savedCard.className = "dx-panel";
-    savedCard.innerHTML = `
-      <div class="dx-index" style="margin-bottom:8px;">ĐÃ LƯU (${state.savedIds.length})</div>
-      <a href="/contents" class="dx-outline-btn" data-route="/contents">MỞ CONTENT</a>
-    `;
-    savedCard.querySelector("[data-route]").addEventListener("click", (e) => {
-      e.preventDefault();
-      navigate("/contents");
-    });
-
-    grid.appendChild(authCard);
-    grid.appendChild(savedCard);
-    container.appendChild(grid);
+    container.appendChild(authCard);
   }
 }
 
@@ -899,10 +954,17 @@ function navigate(route, push = true) {
   updateNavActive(target);
   syncHeaderScroll();
 
+  const cartBtn = document.getElementById("dx-cart-open-btn");
+  if (cartBtn) cartBtn.hidden = !isShopRoute(target);
+
   const homeView = document.getElementById("dx-home-view");
   const subView = document.getElementById("dx-subpage-view");
 
   if (target === "/") {
+    if (cleanupSubGallery) {
+      cleanupSubGallery();
+      cleanupSubGallery = null;
+    }
     if (homeView) {
       homeView.hidden = false;
       homeView.classList.remove("dx-page-enter");
@@ -913,6 +975,10 @@ function navigate(route, push = true) {
     hydrateHome();
     window.scrollTo({ top: 0, behavior: "smooth" });
   } else {
+    if (cleanupHomeGallery) {
+      cleanupHomeGallery();
+      cleanupHomeGallery = null;
+    }
     if (homeView) homeView.hidden = true;
     if (subView) {
       subView.hidden = false;
@@ -974,14 +1040,17 @@ function wireGlobalEvents() {
     });
   });
 
-  document.getElementById("dx-lang-toggle")?.addEventListener("click", () => {
-    state.lang = state.lang === "vi" ? "en" : "vi";
-    writeJsonStorage(LANG_KEY, state.lang);
-    document.documentElement.lang = state.lang;
-    document.getElementById("dx-lang-toggle").textContent = state.lang.toUpperCase();
-    if (state.route === "/") hydrateHome();
-    else renderSubpage(state.route);
-    announce(`Language switched to ${state.lang}`);
+  document.querySelectorAll("[data-set-lang]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextLang = btn.getAttribute("data-set-lang") === "en" ? "en" : "vi";
+      if (state.lang === nextLang) return;
+      state.lang = nextLang;
+      writeJsonStorage(LANG_KEY, state.lang);
+      syncLangUI();
+      if (state.route === "/") hydrateHome();
+      else renderSubpage(state.route);
+      announce(state.lang === "vi" ? "Đã chuyển sang Tiếng Việt" : "Switched to English");
+    });
   });
 
   document.getElementById("dx-menu-open-btn")?.addEventListener("click", openRedDrawer);
@@ -1049,12 +1118,11 @@ function wireGlobalEvents() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  state.lang = readJsonStorage(LANG_KEY, "vi");
+  const savedLang = readJsonStorage(LANG_KEY, "vi");
+  state.lang = savedLang === "en" ? "en" : "vi";
   state.savedIds = readJsonStorage(SAVED_KEY, []);
   state.notifsRead = Boolean(readJsonStorage(NOTIF_READ_KEY, false));
-  document.documentElement.lang = state.lang;
-  const langBtn = document.getElementById("dx-lang-toggle");
-  if (langBtn) langBtn.textContent = state.lang.toUpperCase();
+  syncLangUI();
 
   updateNotifDot();
   wireGlobalEvents();

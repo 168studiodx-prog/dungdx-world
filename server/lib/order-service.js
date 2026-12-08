@@ -20,6 +20,21 @@ export function getProduct(productId) {
   return ARTIST_CONFIG.shop.items.find((item) => item.id === productId) || null;
 }
 
+export function resolveProductColor(product, requestedColor) {
+  if (!Array.isArray(product?.colors) || product.colors.length === 0) {
+    return { id: "", label: null };
+  }
+  const req = String(requestedColor || "").trim().toLowerCase();
+  const match =
+    product.colors.find(
+      (c) =>
+        String(c.id || "").toLowerCase() === req ||
+        String(c.label?.vi || "").toLowerCase() === req ||
+        String(c.label?.en || "").toLowerCase() === req
+    ) || product.colors[0];
+  return { id: match.id, label: match.label };
+}
+
 export function calculatePricing(rawItems, shippingMethod = "standard", promoCode = "") {
   const items = [];
   let subtotalVnd = 0;
@@ -30,6 +45,7 @@ export function calculatePricing(rawItems, shippingMethod = "standard", promoCod
     if (!product || product.inStock === false) continue;
     const qty = Math.max(1, Math.min(20, Number(entry.quantity) || 1));
     const size = product.sizes.includes(entry.size) ? entry.size : product.sizes[0];
+    const colorObj = resolveProductColor(product, entry.color);
     const lineTotal = product.priceVnd * qty;
     subtotalVnd += lineTotal;
     totalQuantity += qty;
@@ -39,6 +55,8 @@ export function calculatePricing(rawItems, shippingMethod = "standard", promoCod
       name: product.name,
       image: product.image,
       size,
+      color: colorObj.id,
+      colorLabel: colorObj.label,
       quantity: qty,
       unitPriceVnd: product.priceVnd,
       lineTotalVnd: lineTotal,

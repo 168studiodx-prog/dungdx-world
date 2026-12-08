@@ -560,8 +560,8 @@ export const ARTIST_CONFIG = {
       id: "notif-launch",
       title: { en: "DŨNG D.X — FIRST DROP", vi: "DŨNG D.X — FIRST DROP" },
       body: {
-        en: "D.x Noir Silk Bandana is available now.",
-        vi: "Khăn lụa D.x Noir đã mở đặt hàng.",
+        en: "D.x Silk Bandana is available now.",
+        vi: "Khăn lụa D.x đã mở đặt hàng.",
       },
       date: "2026-12-04",
       category: { en: "Shop", vi: "Shop" },
@@ -618,11 +618,11 @@ export const ARTIST_CONFIG = {
         sku: "DX-SCARF-01",
         categoryId: "scarf",
         name: {
-          en: "D.X NOIR SILK BANDANA",
-          vi: "KHĂN LỤA D.X NOIR",
+          en: "D.X SILK BANDANA",
+          vi: "KHĂN LỤA D.X",
         },
         category: { en: "Scarf", vi: "Khăn" },
-        priceVnd: 490000,
+        priceVnd: 168000,
         stock: 50,
         image: "/assets/images/product-khan.jpg",
         images: [
@@ -630,12 +630,16 @@ export const ARTIST_CONFIG = {
           "/assets/images/portrait-dx.jpg",
           "/assets/gallery/ang-45.jpg",
         ],
-        sizes: ["65x65 cm", "90x90 cm"],
+        sizes: ["One Size"],
+        colors: [
+          { id: "red", hex: "#FF1212", label: { vi: "Đỏ", en: "Red" } },
+          { id: "pink", hex: "#FF6EA8", label: { vi: "Hồng", en: "Pink" } },
+        ],
         badge: { en: "First Drop", vi: "Phiên bản đầu" },
         inStock: true,
         description: {
-          en: "Matte-black modal silk bandana · 168 Studio.",
-          vi: "Khăn lụa modal đen lì · 168 Studio.",
+          en: "168 Studio modal silk bandana · One Size · Red / Pink.",
+          vi: "Khăn lụa modal 168 Studio · 1 kích thước · 2 màu Đỏ / Hồng.",
         },
         specs: [
           {
@@ -644,11 +648,15 @@ export const ARTIST_CONFIG = {
           },
           {
             label: { vi: "Kích thước", en: "Dimensions" },
-            value: { vi: "65 × 65 cm / 90 × 90 cm", en: "65 × 65 cm / 90 × 90 cm" },
+            value: { vi: "One Size (65 × 65 cm)", en: "One Size (65 × 65 cm)" },
+          },
+          {
+            label: { vi: "Màu sắc", en: "Colors" },
+            value: { vi: "Đỏ / Hồng", en: "Red / Pink" },
           },
           {
             label: { vi: "Đóng gói", en: "Packaging" },
-            value: { vi: "Hộp cứng đen ép kim D.x", en: "Matte black foil D.x box" },
+            value: { vi: "Hộp cứng ép kim D.x", en: "Matte foil D.x box" },
           },
         ],
         care: [

@@ -24,9 +24,17 @@ function buildOrderMessage(order) {
     `Thanh toán: ${order.paymentMethod === "bank_transfer" ? "Chuyển khoản VietQR" : "COD"}`,
     `Vận chuyển: ${order.shippingMethod === "express" ? "Hỏa tốc" : "Tiêu chuẩn"}`,
     `Sản phẩm:`,
-    ...(order.items || []).map(
-      (item) => `  - ${item.name?.vi || item.name?.en || item.productId} (${item.size}) x${item.quantity} = ${formatMoney(item.lineTotalVnd)}`
-    ),
+    ...(order.items || []).map((item) => {
+      const variant = [
+        item.colorLabel?.vi || item.colorLabel?.en || item.color || "",
+        item.size || "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return `  - ${item.name?.vi || item.name?.en || item.productId}${
+        variant ? ` (${variant})` : ""
+      } x${item.quantity} = ${formatMoney(item.lineTotalVnd)}`;
+    }),
     `Tổng cộng: ${formatMoney(order.totalVnd)}`,
   ];
   if (order.note) {

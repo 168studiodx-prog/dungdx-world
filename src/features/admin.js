@@ -164,7 +164,17 @@ export async function renderAdminPage(container, ctx) {
       orders.forEach((o) => {
         const tr = document.createElement("tr");
         const itemsText = (o.items || [])
-          .map((i) => `${loc(i.name, ctx.lang)} (${i.size}) x${i.quantity}`)
+          .map((i) => {
+            const variant = [
+              i.colorLabel ? loc(i.colorLabel, ctx.lang) : i.color || "",
+              i.size || "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            return `${escapeHtml(loc(i.name, ctx.lang))}${
+              variant ? ` (${escapeHtml(variant)})` : ""
+            } x${i.quantity}`;
+          })
           .join("<br/>");
         tr.innerHTML = `
           <td><strong>${escapeHtml(o.orderId)}</strong><div class="dx-mono-muted">${escapeHtml(

@@ -68,9 +68,7 @@
       </nav>
 
       <div class="dx-header-actions">
-        <button id="dx-lang-toggle" type="button" class="dx-lang-btn" aria-label="Chuyển đổi ngôn ngữ">VI</button>
-
-        <button id="dx-cart-open-btn" type="button" class="dx-icon-btn dx-cart-btn" aria-label="Mở giỏ hàng">
+        <button id="dx-cart-open-btn" type="button" class="dx-icon-btn dx-cart-btn" aria-label="Mở giỏ hàng" hidden>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M6 6h15l-1.5 9h-12z"></path>
             <circle cx="9" cy="20" r="1.5"></circle>
@@ -128,6 +126,13 @@
     </nav>
 
     <div class="dx-drawer-meta-wrap">
+      <div class="dx-drawer-lang-row" role="group" aria-label="Ngôn ngữ">
+        <span class="dx-drawer-kicker" id="dx-drawer-lang-label">NGÔN NGỮ</span>
+        <div class="dx-drawer-lang-pills">
+          <button type="button" class="dx-drawer-lang-btn is-active" data-set-lang="vi" aria-pressed="true">Tiếng Việt</button>
+          <button type="button" class="dx-drawer-lang-btn" data-set-lang="en" aria-pressed="false">English</button>
+        </div>
+      </div>
       <div class="dx-drawer-cta-row">
         <button type="button" class="dx-drawer-dark-btn" data-route="/shop">SHOP</button>
         <button type="button" class="dx-drawer-outline-btn" data-route="/my">TÀI KHOẢN</button>
@@ -262,18 +267,28 @@
         </div>
       </section>
 
-      <!-- SECTION 03: GALLERY -->
-      <section id="work" class="dx-section" data-reveal>
-        <div class="dx-container">
-          <div class="dx-section-head">
-            <div>
-              <span class="dx-index">(03)</span>
-              <h2 class="dx-section-title" style="margin-top:8px;">GALLERY <em class="dx-serif-accent">dũng d.x</em></h2>
-            </div>
-            <a href="/gallery" id="dx-work-gallery-cta" class="dx-outline-btn" data-route="/gallery">XEM TẤT CẢ →</a>
-          </div>
+      <!-- SECTION 03: GALLERY (Lanyard Work Scroll Parallax Style) -->
+      <section id="work" class="dx-section dx-lw-section">
+        <div class="dx-lw-head" data-lw-head>
+          <div class="dx-lw-eyebrow" id="dx-lw-eyebrow">(03) GALLERY</div>
+          <h2 class="dx-lw-title" id="dx-lw-title">
+            <span class="dx-lw-row">
+              <span class="dx-lw-word" data-lw-vi="HÌNH ẢNH" data-lw-en="VISUALS">HÌNH ẢNH</span>
+              <span class="dx-lw-oval"><img src="/assets/gallery/ang-45.jpg" alt="" loading="lazy" /></span>
+              <span class="dx-lw-word">DŨNG D.X</span>
+            </span>
+            <span class="dx-lw-row">
+              <span class="dx-lw-word" data-lw-vi="KHOẢNH KHẮC" data-lw-en="MOMENTS">KHOẢNH KHẮC</span>
+              <span class="dx-lw-oval"><img src="/assets/images/portrait-dx.jpg" alt="" loading="lazy" /></span>
+              <span class="dx-lw-word" data-lw-vi="ĐÁNG CUỘN" data-lw-en="TO SCROLL">ĐÁNG CUỘN</span>
+            </span>
+          </h2>
+        </div>
 
-          <div id="dx-work-grid" class="dx-work-grid" aria-live="polite"></div>
+        <div id="dx-work-grid" class="dx-lw-stage" aria-live="polite"></div>
+
+        <div class="dx-lw-foot">
+          <a href="/gallery" id="dx-work-gallery-cta" class="dx-outline-btn" data-route="/gallery">XEM TẤT CẢ GALLERY →</a>
         </div>
       </section>
     </div>

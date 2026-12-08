@@ -7,7 +7,12 @@ import {
   signToken,
   verifyToken,
 } from "../server/lib/api-utils.js";
-import { calculatePricing, createOrder, getProduct } from "../server/lib/order-service.js";
+import {
+  calculatePricing,
+  createOrder,
+  getProduct,
+  resolveProductColor,
+} from "../server/lib/order-service.js";
 import { getOrderById } from "../server/lib/store.js";
 
 const CART_COOKIE = "dx_cart";
@@ -74,25 +79,38 @@ export default async function handler(req, res) {
         return sendJson(res, 400, { ok: false, error: "Sản phẩm tạm hết hàng." });
       }
       const size = product.sizes.includes(body.size) ? body.size : product.sizes[0];
+      const color = resolveProductColor(product, body.color).id;
       const delta = Math.max(1, Math.min(10, Number(body.quantity) || 1));
-      const existing = items.find((i) => i.productId === product.id && i.size === size);
+      const existing = items.find(
+        (i) => i.productId === product.id && i.size === size && String(i.color || "") === color
+      );
       if (existing) {
         existing.quantity = Math.min(20, existing.quantity + delta);
       } else {
-        items.push({ productId: product.id, size, quantity: delta });
+        items.push({ productId: product.id, size, color, quantity: delta });
       }
     } else if (action === "update") {
       const qty = Number(body.quantity);
       const size = String(body.size || "");
+      const color = String(body.color || "");
       if (qty <= 0) {
-        items = items.filter((i) => !(i.productId === body.productId && i.size === size));
+        items = items.filter(
+          (i) =>
+            !(i.productId === body.productId && i.size === size && String(i.color || "") === color)
+        );
       } else {
-        const target = items.find((i) => i.productId === body.productId && i.size === size);
+        const target = items.find(
+          (i) => i.productId === body.productId && i.size === size && String(i.color || "") === color
+        );
         if (target) target.quantity = Math.min(20, Math.max(1, qty));
       }
     } else if (action === "remove") {
       const size = String(body.size || "");
-      items = items.filter((i) => !(i.productId === body.productId && i.size === size));
+      const color = String(body.color || "");
+      items = items.filter(
+        (i) =>
+          !(i.productId === body.productId && i.size === size && String(i.color || "") === color)
+      );
     } else if (action === "clear") {
       items = [];
       promoCode = "";

@@ -25,6 +25,31 @@ export function paymentStatusLabel(status, lang = "vi") {
   return loc(PAY_STATUS_LABELS[status], lang) || status;
 }
 
+function formatItemVariant(item, lang = "vi") {
+  const colorText = item?.colorLabel
+    ? loc(item.colorLabel, lang)
+    : item?.color || "";
+  return [colorText, item?.size || ""].filter(Boolean).join(" · ");
+}
+
+function renderColorPillsHtml(colors, lang = "vi", selectedId = "") {
+  if (!Array.isArray(colors) || colors.length === 0) return "";
+  const activeId = selectedId || colors[0].id;
+  return colors
+    .map(
+      (c) => `
+      <button type="button" class="dx-color-pill ${
+        c.id === activeId ? "is-active" : ""
+      }" data-color="${escapeHtml(c.id)}" aria-pressed="${
+        c.id === activeId ? "true" : "false"
+      }">
+        <span class="dx-color-swatch" style="background:${escapeHtml(c.hex || "#fff")};"></span>
+        <span>${escapeHtml(loc(c.label, lang) || c.id)}</span>
+      </button>`
+    )
+    .join("");
+}
+
 function buildOrderStatusTimeline(order, lang) {
   if (order.status === "cancelled") {
     return `<div class="dx-status-msg is-error">${
@@ -131,7 +156,10 @@ export function renderHomeMerchSpotlight(container, ctx) {
   }
 
   const name = loc(item.name, ctx.lang);
-  let selectedSize = item.sizes[0];
+  const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["One Size"];
+  const colors = Array.isArray(item.colors) ? item.colors : [];
+  let selectedSize = sizes[0];
+  let selectedColor = colors[0]?.id || "";
 
   container.innerHTML = `
     <div class="dx-home-merch-split">
@@ -141,16 +169,31 @@ export function renderHomeMerchSpotlight(container, ctx) {
       <div class="dx-home-merch-info">
         <h3 class="dx-display" style="margin:0;font-size:clamp(1.8rem,3.6vw,3rem);line-height:1;">${escapeHtml(name)}</h3>
         <div class="dx-merch-price" style="font-size:22px;color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
-        <div class="dx-size-pills" id="dx-home-merch-sizes">
-          ${item.sizes
-            .map(
-              (sz, i) =>
-                `<button type="button" class="dx-size-pill ${i === 0 ? "is-active" : ""}" data-size="${escapeHtml(
-                  sz
-                )}">${escapeHtml(sz)}</button>`
-            )
-            .join("")}
-        </div>
+        ${
+          colors.length > 0
+            ? `<div class="dx-color-pills" id="dx-home-merch-colors">${renderColorPillsHtml(
+                colors,
+                ctx.lang,
+                selectedColor
+              )}</div>`
+            : ""
+        }
+        ${
+          sizes.length > 1
+            ? `<div class="dx-size-pills" id="dx-home-merch-sizes">
+                ${sizes
+                  .map(
+                    (sz, i) =>
+                      `<button type="button" class="dx-size-pill ${i === 0 ? "is-active" : ""}" data-size="${escapeHtml(
+                        sz
+                      )}">${escapeHtml(sz)}</button>`
+                  )
+                  .join("")}
+              </div>`
+            : `<div class="dx-mono-muted">${
+                ctx.lang === "vi" ? "Kích thước" : "Size"
+              }: ${escapeHtml(selectedSize)}</div>`
+        }
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
           <button type="button" class="dx-btn-red" id="dx-home-quick-add">
             ${ctx.lang === "vi" ? "MUA NGAY →" : "BUY NOW →"}
@@ -167,6 +210,17 @@ export function renderHomeMerchSpotlight(container, ctx) {
     a.addEventListener("click", (e) => {
       e.preventDefault();
       ctx.navigate(a.getAttribute("data-route"));
+    });
+  });
+
+  container.querySelectorAll("#dx-home-merch-colors .dx-color-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      selectedColor = pill.getAttribute("data-color") || "";
+      container.querySelectorAll("#dx-home-merch-colors .dx-color-pill").forEach((p) => {
+        const active = p === pill;
+        p.classList.toggle("is-active", active);
+        p.setAttribute("aria-pressed", active ? "true" : "false");
+      });
     });
   });
 
@@ -188,10 +242,11 @@ export function renderHomeMerchSpotlight(container, ctx) {
         action: "add",
         productId: item.id,
         size: selectedSize,
+        color: selectedColor,
         quantity: 1,
       });
       quickAdd.disabled = false;
-      ctx.openCartDrawer();
+      ctx.navigate("/checkout");
     });
   }
 }
@@ -263,6 +318,10 @@ export function renderShopCatalog(container, ctx) {
   grid.className = "dx-merch-grid";
   filtered.forEach((item, idx) => {
     const soldOut = item.inStock === false;
+    const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["One Size"];
+    const colors = Array.isArray(item.colors) ? item.colors : [];
+    let selectedSize = sizes[0];
+    let selectedColor = colors[0]?.id || "";
     const card = document.createElement("article");
     card.className = "dx-merch-card";
     card.innerHTML = `
@@ -276,12 +335,25 @@ export function renderShopCatalog(container, ctx) {
       <h3 class="dx-merch-name">${escapeHtml(loc(item.name, ctx.lang))}</h3>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <span class="dx-badge-tag is-red">${escapeHtml(loc(item.badge, ctx.lang))}</span>
-        <span class="dx-badge-tag is-muted">${escapeHtml(loc(item.category, ctx.lang))}</span>
+        <span class="dx-badge-tag is-muted">${escapeHtml(sizes[0])}</span>
       </div>
+      ${
+        colors.length > 0
+          ? `<div class="dx-color-pills is-compact">${renderColorPillsHtml(
+              colors,
+              ctx.lang,
+              selectedColor
+            )}</div>`
+          : ""
+      }
       <div style="display:flex;gap:8px;margin-top:auto;padding-top:10px;border-top:1px solid var(--dx-border);">
-        <select class="dx-select" style="width:auto;padding:8px 10px;" aria-label="Kích thước">
-          ${item.sizes.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("")}
-        </select>
+        ${
+          sizes.length > 1
+            ? `<select class="dx-select" style="width:auto;padding:8px 10px;" aria-label="Kích thước">
+                ${sizes.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("")}
+              </select>`
+            : ""
+        }
         <button type="button" class="dx-btn-primary" style="flex:1;padding:9px 12px;" ${soldOut ? "disabled" : ""}>
           ${soldOut ? "SOLD OUT" : ctx.lang === "vi" ? "THÊM VÀO GIỎ" : "ADD TO CART"}
         </button>
@@ -292,15 +364,32 @@ export function renderShopCatalog(container, ctx) {
       ctx.navigate(`/shop/${item.id}`);
     });
 
+    card.querySelectorAll(".dx-color-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        selectedColor = pill.getAttribute("data-color") || "";
+        card.querySelectorAll(".dx-color-pill").forEach((p) => {
+          const active = p === pill;
+          p.classList.toggle("is-active", active);
+          p.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+      });
+    });
+
     const addBtn = card.querySelector(".dx-btn-primary");
     const sel = card.querySelector("select");
+    if (sel) {
+      sel.addEventListener("change", () => {
+        selectedSize = sel.value;
+      });
+    }
     if (!soldOut && addBtn) {
       addBtn.addEventListener("click", async () => {
         addBtn.disabled = true;
         await ctx.cartAction({
           action: "add",
           productId: item.id,
-          size: sel.value,
+          size: sel ? sel.value : selectedSize,
+          color: selectedColor,
           quantity: 1,
         });
         addBtn.disabled = false;
@@ -332,7 +421,10 @@ export function renderProductDetail(container, productId, ctx) {
   }
 
   const images = Array.isArray(item.images) && item.images.length ? item.images : [item.image];
-  let selectedSize = item.sizes[0];
+  const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["One Size"];
+  const colors = Array.isArray(item.colors) ? item.colors : [];
+  let selectedSize = sizes[0];
+  let selectedColor = colors[0] || null;
   let quantity = 1;
   const soldOut = item.inStock === false;
 
@@ -373,21 +465,40 @@ export function renderProductDetail(container, productId, ctx) {
       <div class="dx-merch-price" style="font-size:26px;color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
       <p class="dx-card-text">${escapeHtml(loc(item.description, ctx.lang))}</p>
 
-      <div>
-        <div class="dx-mono-muted" style="margin-bottom:8px;">${
-          ctx.lang === "vi" ? "CHỌN KÍCH THƯỚC" : "SELECT SIZE"
-        }</div>
-        <div class="dx-size-pills" id="dx-pdp-sizes">
-          ${item.sizes
-            .map(
-              (sz, i) =>
-                `<button type="button" class="dx-size-pill ${i === 0 ? "is-active" : ""}" data-size="${escapeHtml(
-                  sz
-                )}">${escapeHtml(sz)}</button>`
-            )
-            .join("")}
-        </div>
-      </div>
+      ${
+        colors.length > 0
+          ? `<div>
+              <div class="dx-mono-muted" style="margin-bottom:8px;">${
+                ctx.lang === "vi" ? "CHỌN MÀU" : "SELECT COLOR"
+              }</div>
+              <div class="dx-color-pills" id="dx-pdp-colors">
+                ${renderColorPillsHtml(colors, ctx.lang, selectedColor?.id || "")}
+              </div>
+            </div>`
+          : ""
+      }
+
+      ${
+        sizes.length > 1
+          ? `<div>
+              <div class="dx-mono-muted" style="margin-bottom:8px;">${
+                ctx.lang === "vi" ? "CHỌN KÍCH THƯỚC" : "SELECT SIZE"
+              }</div>
+              <div class="dx-size-pills" id="dx-pdp-sizes">
+                ${sizes
+                  .map(
+                    (sz, i) =>
+                      `<button type="button" class="dx-size-pill ${i === 0 ? "is-active" : ""}" data-size="${escapeHtml(
+                        sz
+                      )}">${escapeHtml(sz)}</button>`
+                  )
+                  .join("")}
+              </div>
+            </div>`
+          : `<div class="dx-mono-muted">${
+              ctx.lang === "vi" ? "KÍCH THƯỚC" : "SIZE"
+            }: ${escapeHtml(selectedSize)}</div>`
+      }
 
       <div>
         <div class="dx-mono-muted" style="margin-bottom:8px;">${
@@ -450,7 +561,11 @@ export function renderProductDetail(container, productId, ctx) {
       <div>
         <div class="dx-mono" style="color:var(--dx-text);font-weight:600;">${escapeHtml(
           loc(item.name, ctx.lang)
-        )} · <span id="dx-sticky-meta">${escapeHtml(selectedSize)} · x1</span></div>
+        )} · <span id="dx-sticky-meta">${escapeHtml(
+          [selectedColor ? loc(selectedColor.label, ctx.lang) : "", selectedSize]
+            .filter(Boolean)
+            .join(" · ")
+        )} · x1</span></div>
         <div class="dx-mono" style="color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
       </div>
       <div style="display:flex;gap:10px;">
@@ -477,8 +592,27 @@ export function renderProductDetail(container, productId, ctx) {
 
   const stickyMeta = stickyBar.querySelector("#dx-sticky-meta");
   const syncMeta = () => {
-    if (stickyMeta) stickyMeta.textContent = `${selectedSize} · x${quantity}`;
+    const variant = [
+      selectedColor ? loc(selectedColor.label, ctx.lang) : "",
+      selectedSize,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    if (stickyMeta) stickyMeta.textContent = `${variant} · x${quantity}`;
   };
+
+  layout.querySelectorAll("#dx-pdp-colors .dx-color-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      const id = pill.getAttribute("data-color") || "";
+      selectedColor = colors.find((c) => c.id === id) || selectedColor;
+      layout.querySelectorAll("#dx-pdp-colors .dx-color-pill").forEach((p) => {
+        const active = p === pill;
+        p.classList.toggle("is-active", active);
+        p.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      syncMeta();
+    });
+  });
 
   layout.querySelectorAll("#dx-pdp-sizes .dx-size-pill").forEach((pill) => {
     pill.addEventListener("click", () => {
@@ -508,6 +642,7 @@ export function renderProductDetail(container, productId, ctx) {
       action: "add",
       productId: item.id,
       size: selectedSize,
+      color: selectedColor?.id || "",
       quantity,
     });
     if (goCheckout) {
@@ -585,7 +720,9 @@ export function renderCartDrawerContents(bodyEl, footEl, ctx) {
           <strong style="font-size:13px;color:#fff;">${escapeHtml(loc(item.name, ctx.lang))}</strong>
           <button type="button" class="dx-modal-close" style="width:24px;height:24px;font-size:13px;" aria-label="Xóa sản phẩm">×</button>
         </div>
-        <div class="dx-mono-muted">Size: ${escapeHtml(item.size)} · ${escapeHtml(formatVnd(item.unitPriceVnd))}</div>
+        <div class="dx-mono-muted">${escapeHtml(
+          formatItemVariant(item, ctx.lang)
+        )} · ${escapeHtml(formatVnd(item.unitPriceVnd))}</div>
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
           <div class="dx-qty-ctrl">
             <button type="button" class="dx-qty-btn" data-act="dec">−</button>
@@ -598,13 +735,19 @@ export function renderCartDrawerContents(bodyEl, footEl, ctx) {
     `;
 
     row.querySelector(".dx-modal-close").addEventListener("click", () =>
-      ctx.cartAction({ action: "remove", productId: item.productId, size: item.size })
+      ctx.cartAction({
+        action: "remove",
+        productId: item.productId,
+        size: item.size,
+        color: item.color || "",
+      })
     );
     row.querySelector('[data-act="dec"]').addEventListener("click", () =>
       ctx.cartAction({
         action: "update",
         productId: item.productId,
         size: item.size,
+        color: item.color || "",
         quantity: item.quantity - 1,
       })
     );
@@ -613,6 +756,7 @@ export function renderCartDrawerContents(bodyEl, footEl, ctx) {
         action: "update",
         productId: item.productId,
         size: item.size,
+        color: item.color || "",
         quantity: item.quantity + 1,
       })
     );
@@ -833,7 +977,7 @@ export function renderCheckoutPage(container, ctx) {
           <div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;padding-bottom:10px;border-bottom:1px solid var(--dx-border);">
             <div>
               <strong style="color:#fff;">${escapeHtml(loc(i.name, ctx.lang))}</strong>
-              <div class="dx-mono-muted">${escapeHtml(i.size)} × ${i.quantity}</div>
+              <div class="dx-mono-muted">${escapeHtml(formatItemVariant(i, ctx.lang))} × ${i.quantity}</div>
             </div>
             <span class="dx-mono">${escapeHtml(formatVnd(i.lineTotalVnd))}</span>
           </div>`
@@ -994,7 +1138,7 @@ function renderOrderSuccessView(container, order, vietQr, ctx) {
             .map(
               (i) =>
                 `<div style="font-size:13px;">${escapeHtml(loc(i.name, ctx.lang))} (${escapeHtml(
-                  i.size
+                  formatItemVariant(i, ctx.lang)
                 )}) × ${i.quantity} — <strong>${escapeHtml(formatVnd(i.lineTotalVnd))}</strong></div>`
             )
             .join("")}
@@ -1153,7 +1297,7 @@ export async function renderOrdersPage(container, ctx) {
                   (i) =>
                     `<div style="font-size:13px;">${escapeHtml(
                       loc(i.name, ctx.lang)
-                    )} (${escapeHtml(i.size)}) × ${i.quantity} — <strong>${escapeHtml(
+                    )} (${escapeHtml(formatItemVariant(i, ctx.lang))}) × ${i.quantity} — <strong>${escapeHtml(
                       formatVnd(i.lineTotalVnd)
                     )}</strong></div>`
                 )
