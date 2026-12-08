@@ -12,10 +12,29 @@ import {
   createOrder,
   normalizePhone,
 } from "../server/lib/order-service.js";
-import { getOrderById, updateOrder } from "../server/lib/store.js";
+import { getOrderById, listOrders, updateOrder } from "../server/lib/store.js";
 
 const CART_COOKIE = "dx_cart";
 const ORDERS_COOKIE = "dx_orders";
+const SESSION_COOKIE = "stm_session";
+
+function readSession(req) {
+  const cookies = parseCookies(req);
+  const data = verifyToken(cookies[SESSION_COOKIE]);
+  return data && data.email ? data : null;
+}
+
+function orderBelongsToSession(order, session) {
+  if (!order || !session?.email) return false;
+  const email = String(session.email).trim().toLowerCase();
+  const orderUserEmail = String(order.userEmail || "").trim().toLowerCase();
+  const orderEmail = String(order.email || "").trim().toLowerCase();
+  return (
+    (orderUserEmail && orderUserEmail === email) ||
+    (orderEmail && orderEmail === email) ||
+    Boolean(session.sub && order.userSub && String(order.userSub) === String(session.sub))
+  );
+}
 
 function readCart(req) {
   const cookies = parseCookies(req);
@@ -45,41 +64,32 @@ function contactMatchesOrder(order, contact) {
 
 export default async function handler(req, res) {
   if (req.method === "GET") {
-    const orderId = String(req.query?.orderId || "").trim().toUpperCase();
-    const contact = String(req.query?.contact || "").trim();
-
-    if (orderId) {
-      if (!contact) {
-        return sendJson(res, 400, {
-          ok: false,
-          error: "Vui lòng nhập số điện thoại hoặc email để tra cứu đơn hàng.",
-        });
-      }
-      let order = await getOrderById(orderId);
-      if (!order) {
-        order =
-          readOrdersCookie(req).find(
-            (o) => String(o.orderId).toUpperCase() === orderId
-          ) || null;
-      }
-      if (!order || !contactMatchesOrder(order, contact)) {
-        return sendJson(res, 404, {
-          ok: false,
-          error: "Không tìm thấy đơn hàng khớp với mã đơn và thông tin liên hệ.",
-        });
-      }
-      const vietQr =
-        order.paymentMethod === "bank_transfer" ? buildVietQrInfo(order) : null;
-      return sendJson(res, 200, { ok: true, order, vietQr });
+    const session = readSession(req);
+    if (!session) {
+      return sendJson(res, 200, { ok: true, authenticated: false, orders: [] });
     }
 
-    const cookieOrders = readOrdersCookie(req);
-    const liveOrders = [];
-    for (const co of cookieOrders) {
-      const fresh = await getOrderById(co.orderId);
-      liveOrders.push(fresh || co);
+    const storedOrders = await listOrders();
+    const byId = new Map();
+    for (const order of storedOrders) {
+      if (orderBelongsToSession(order, session)) {
+        byId.set(order.orderId, order);
+      }
     }
-    return sendJson(res, 200, { ok: true, orders: liveOrders });
+    for (const co of readOrdersCookie(req)) {
+      if (co?.orderId && !byId.has(co.orderId) && orderBelongsToSession(co, session)) {
+        byId.set(co.orderId, co);
+      }
+    }
+
+    const orders = Array.from(byId.values())
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .map((order) => ({
+        ...order,
+        vietQr: order.paymentMethod === "bank_transfer" ? buildVietQrInfo(order) : null,
+      }));
+
+    return sendJson(res, 200, { ok: true, authenticated: true, orders });
   }
 
   if (req.method === "POST") {
@@ -101,6 +111,7 @@ export default async function handler(req, res) {
         ? body.promoCode
         : cartState.promoCode;
 
+    const session = readSession(req);
     try {
       const { order, vietQr } = await createOrder({
         rawItems,
@@ -115,6 +126,7 @@ export default async function handler(req, res) {
         shippingMethod: body.shippingMethod || "standard",
         paymentMethod: body.paymentMethod || "cod",
         promoCode,
+        user: session ? { email: session.email, sub: session.sub } : null,
       });
 
       const prevOrders = readOrdersCookie(req).filter(
@@ -168,10 +180,15 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { ok: false, error: "Unsupported action." });
     }
 
+    const session = readSession(req);
     const orderId = String(body.orderId || "").trim().toUpperCase();
     const contact = String(body.contact || "").trim();
     const existing = await getOrderById(orderId);
-    if (!existing || !contactMatchesOrder(existing, contact)) {
+    const allowed =
+      existing &&
+      (orderBelongsToSession(existing, session) ||
+        contactMatchesOrder(existing, contact));
+    if (!allowed) {
       return sendJson(res, 404, {
         ok: false,
         error: "Không tìm thấy đơn hàng hợp lệ.",

@@ -50,11 +50,6 @@ export const api = {
     requestJson("/api/cart", { method: "POST", body: JSON.stringify(payload) }),
   createOrder: (payload) =>
     requestJson("/api/orders", { method: "POST", body: JSON.stringify(payload) }),
-  lookupOrder: (orderId, contact) =>
-    requestJson(
-      `/api/orders?orderId=${encodeURIComponent(orderId)}&contact=${encodeURIComponent(contact)}`,
-      { method: "GET" }
-    ),
   getMyOrders: () => requestJson("/api/orders", { method: "GET" }),
   confirmTransfer: (orderId, contact) =>
     requestJson("/api/orders", {

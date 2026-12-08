@@ -139,6 +139,7 @@ export async function createOrder({
   shippingMethod = "standard",
   paymentMethod = "cod",
   promoCode = "",
+  user = null,
 }) {
   const pricing = calculatePricing(rawItems, shippingMethod, promoCode);
   if (pricing.items.length === 0) {
@@ -188,6 +189,8 @@ export async function createOrder({
     paymentStatus: normalizedPayment === "bank_transfer" ? "unpaid" : "cod_pending",
     customerName,
     email,
+    userEmail: user?.email ? String(user.email).trim().toLowerCase() : "",
+    userSub: user?.sub ? String(user.sub) : "",
     phone,
     phoneNormalized: normalizePhone(phone),
     province,

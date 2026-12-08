@@ -212,7 +212,7 @@ export function renderShopCatalog(container, ctx) {
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
       <a href="/orders" class="dx-outline-btn" data-route="/orders">${
-        ctx.lang === "vi" ? "TRA CỨU ĐƠN" : "TRACK ORDER"
+        ctx.lang === "vi" ? "ĐƠN HÀNG CỦA TÔI" : "MY ORDERS"
       }</a>
       <button type="button" class="dx-btn-red" id="dx-shop-open-cart">${
         ctx.lang === "vi" ? "GIỎ HÀNG" : "CART"
@@ -957,7 +957,9 @@ function renderOrderSuccessView(container, order, vietQr, ctx) {
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
         <button type="button" class="dx-outline-btn" id="dx-print-order">IN HÓA ĐƠN</button>
-        <a href="/orders" class="dx-btn-primary" data-route="/orders">TRA CỨU ĐƠN HÀNG</a>
+        <a href="/orders" class="dx-btn-primary" data-route="/orders">${
+          ctx.lang === "vi" ? "ĐƠN HÀNG CỦA TÔI" : "MY ORDERS"
+        }</a>
       </div>
     </div>
 
@@ -1026,90 +1028,160 @@ export async function renderOrdersPage(container, ctx) {
   hdr.className = "dx-page-header";
   hdr.innerHTML = `
     <div>
-      <div class="dx-section-kicker"><span class="dx-index">(ORDERS)</span><span class="dx-mono-muted">— TRA CỨU &amp; LỊCH SỬ ĐƠN</span></div>
-      <h2 class="dx-page-title">ORDER <em class="dx-serif-accent">tracking</em></h2>
-      <p class="dx-page-subtitle">${
-        ctx.lang === "vi"
-          ? "Nhập mã đơn hàng (VD: DX-261208-XXXX) cùng số điện thoại hoặc email đặt hàng để xem tiến độ."
-          : "Enter your order ID and phone number or email to track shipment status."
-      }</p>
+      <div class="dx-section-kicker"><span class="dx-index">(ORDERS)</span><span class="dx-mono-muted">— ${
+        ctx.lang === "vi" ? "ĐƠN HÀNG CỦA TÔI" : "MY ORDERS"
+      }</span></div>
+      <h2 class="dx-page-title">MY <em class="dx-serif-accent">orders</em></h2>
     </div>
   `;
   container.appendChild(hdr);
 
-  const searchPanel = document.createElement("form");
-  searchPanel.className = "dx-panel";
-  searchPanel.style.marginBottom = "24px";
-  searchPanel.innerHTML = `
-    <div class="dx-grid-2" style="gap:14px;">
-      <div class="dx-field" style="margin-bottom:0;">
-        <label for="lookup-id">Mã đơn hàng *</label>
-        <input id="lookup-id" class="dx-input" required placeholder="DX-261208-XXXX" />
-      </div>
-      <div class="dx-field" style="margin-bottom:0;">
-        <label for="lookup-contact">Số điện thoại hoặc Email *</label>
-        <input id="lookup-contact" class="dx-input" required placeholder="0901234567 hoặc email@..." />
-      </div>
-    </div>
-    <div style="margin-top:14px;display:flex;gap:10px;align-items:center;">
-      <button type="submit" class="dx-btn-red">TRA CỨU ĐƠN HÀNG</button>
-    </div>
-    <div id="lookup-result"></div>
+  if (!ctx.state.user) {
+    const authCard = document.createElement("div");
+    authCard.className = "dx-panel";
+    authCard.style.maxWidth = "460px";
+    authCard.innerHTML = `
+      <div class="dx-index" style="margin-bottom:8px;">${
+        ctx.lang === "vi" ? "ĐĂNG NHẬP" : "SIGN IN"
+      }</div>
+      <h3 class="dx-card-heading" style="margin-bottom:14px;">${
+        ctx.lang === "vi"
+          ? "Đăng nhập Google để xem đơn hàng"
+          : "Sign in with Google to view your orders"
+      }</h3>
+      ${
+        ctx.state.googleConfigured
+          ? `<a href="/api/auth/google?returnTo=/orders" class="dx-btn-primary" style="width:100%;">${
+              ctx.lang === "vi" ? "Tiếp tục với Google" : "Continue with Google"
+            }</a>`
+          : `<div class="dx-status-msg">Google OAuth chưa được cấu hình trên môi trường này.</div>`
+      }
+    `;
+    container.appendChild(authCard);
+    return;
+  }
+
+  const metaBar = document.createElement("div");
+  metaBar.style.cssText =
+    "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px;";
+  metaBar.innerHTML = `
+    <div class="dx-mono-muted">${escapeHtml(ctx.state.user.email)}</div>
+    <a href="/shop" class="dx-outline-btn" data-route="/shop">${
+      ctx.lang === "vi" ? "TIẾP TỤC MUA →" : "SHOP →"
+    }</a>
   `;
-  container.appendChild(searchPanel);
-
-  searchPanel.addEventListener("submit", async (e) => {
+  metaBar.querySelector("[data-route]")?.addEventListener("click", (e) => {
     e.preventDefault();
-    const id = searchPanel.querySelector("#lookup-id").value.trim();
-    const contact = searchPanel.querySelector("#lookup-contact").value.trim();
-    const resBox = searchPanel.querySelector("#lookup-result");
-    resBox.innerHTML = `<div class="dx-status-msg">Đang tìm kiếm...</div>`;
-    try {
-      const data = await api.lookupOrder(id, contact);
-      resBox.innerHTML = "";
-      const card = document.createElement("div");
-      card.style.marginTop = "16px";
-      renderOrderSuccessView(card, data.order, data.vietQr, ctx);
-      resBox.appendChild(card);
-    } catch (err) {
-      resBox.innerHTML = `<div class="dx-status-msg is-error">${escapeHtml(err.message)}</div>`;
-    }
+    ctx.navigate("/shop");
   });
+  container.appendChild(metaBar);
 
-  // Recent orders from this browser
-  const recentPanel = document.createElement("div");
-  recentPanel.className = "dx-panel";
-  recentPanel.innerHTML = `<div class="dx-index" style="margin-bottom:12px;">ĐƠN HÀNG GẦN ĐÂY TRÊN TRÌNH DUYỆT NÀY</div><div id="dx-recent-orders-list">Đang tải...</div>`;
-  container.appendChild(recentPanel);
+  const listWrap = document.createElement("div");
+  listWrap.innerHTML = `<div class="dx-panel"><div class="dx-mono-muted">${
+    ctx.lang === "vi" ? "Đang tải..." : "Loading..."
+  }</div></div>`;
+  container.appendChild(listWrap);
 
   try {
-    const my = await api.getMyOrders();
-    const list = my.orders || ctx.state.orders || [];
-    const listEl = recentPanel.querySelector("#dx-recent-orders-list");
+    const data = await api.getMyOrders();
+    const list = Array.isArray(data.orders) ? data.orders : [];
+    listWrap.innerHTML = "";
+
     if (list.length === 0) {
-      listEl.innerHTML = `<p class="dx-card-text">Chưa có đơn hàng nào được đặt từ trình duyệt này.</p>`;
-    } else {
-      listEl.innerHTML = list
-        .map(
-          (o) => `
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--dx-border);">
+      const empty = document.createElement("div");
+      empty.className = "dx-panel";
+      empty.innerHTML = `
+        <p class="dx-card-text" style="margin-bottom:14px;">${
+          ctx.lang === "vi" ? "Chưa có đơn hàng nào." : "No orders yet."
+        }</p>
+        <a href="/shop" class="dx-btn-red" data-route="/shop">${
+          ctx.lang === "vi" ? "VÀO CỬA HÀNG →" : "GO TO SHOP →"
+        }</a>
+      `;
+      empty.querySelector("[data-route]")?.addEventListener("click", (e) => {
+        e.preventDefault();
+        ctx.navigate("/shop");
+      });
+      listWrap.appendChild(empty);
+      return;
+    }
+
+    for (const order of list) {
+      const card = document.createElement("div");
+      card.className = "dx-panel";
+      card.style.marginBottom = "18px";
+      const renderCard = (o, qr) => {
+        card.innerHTML = `
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:12px;">
             <div>
-              <strong style="color:#fff;">${escapeHtml(o.orderId)}</strong>
-              <div class="dx-mono-muted">${escapeHtml(o.customerName)} · ${escapeHtml(
-            new Date(o.createdAt).toLocaleString("vi-VN")
-          )}</div>
+              <div class="dx-display" style="font-size:24px;color:var(--dx-accent);">${escapeHtml(
+                o.orderId
+              )}</div>
+              <div class="dx-mono-muted">${escapeHtml(
+                new Date(o.createdAt).toLocaleString("vi-VN")
+              )}</div>
             </div>
             <div style="text-align:right;">
-              <span class="dx-badge-tag is-red">${escapeHtml(statusLabel(o.status, ctx.lang))}</span>
-              <div class="dx-mono" style="margin-top:4px;">${escapeHtml(formatVnd(o.totalVnd))}</div>
+              <span class="dx-badge-tag is-red">${escapeHtml(
+                statusLabel(o.status, ctx.lang)
+              )}</span>
+              <div class="dx-mono-muted" style="margin-top:6px;">${escapeHtml(
+                paymentStatusLabel(o.paymentStatus, ctx.lang)
+              )}</div>
             </div>
           </div>
-        `
-        )
-        .join("");
+
+          ${buildOrderStatusTimeline(o, ctx.lang)}
+
+          <div class="dx-grid-2" style="margin-top:14px;">
+            <div>
+              <div class="dx-index" style="margin-bottom:6px;">${
+                ctx.lang === "vi" ? "NGƯỜI NHẬN" : "RECIPIENT"
+              }</div>
+              <p class="dx-card-text">
+                <strong>${escapeHtml(o.customerName)}</strong><br/>
+                ${escapeHtml(o.phone)} · ${escapeHtml(o.email)}<br/>
+                ${escapeHtml(o.address)}${o.province ? `, ${escapeHtml(o.province)}` : ""}
+              </p>
+            </div>
+            <div>
+              <div class="dx-index" style="margin-bottom:6px;">${
+                ctx.lang === "vi" ? "SẢN PHẨM" : "ITEMS"
+              }</div>
+              ${(o.items || [])
+                .map(
+                  (i) =>
+                    `<div style="font-size:13px;">${escapeHtml(
+                      loc(i.name, ctx.lang)
+                    )} (${escapeHtml(i.size)}) × ${i.quantity} — <strong>${escapeHtml(
+                      formatVnd(i.lineTotalVnd)
+                    )}</strong></div>`
+                )
+                .join("")}
+              <div style="margin-top:8px;font-size:16px;font-weight:700;color:var(--dx-accent);">
+                ${ctx.lang === "vi" ? "Tổng:" : "Total:"} ${escapeHtml(
+                  formatVnd(o.totalVnd)
+                )}
+              </div>
+            </div>
+          </div>
+          <div class="dx-order-qr-slot"></div>
+        `;
+        const qrSlot = card.querySelector(".dx-order-qr-slot");
+        if (qrSlot && qr) {
+          const node = renderVietQrSection(o, qr, ctx.lang, (updatedOrder, updatedQr) => {
+            renderCard(updatedOrder, updatedQr);
+          });
+          if (node) qrSlot.appendChild(node);
+        }
+      };
+
+      renderCard(order, order.vietQr || null);
+      listWrap.appendChild(card);
     }
   } catch {
-    recentPanel.querySelector("#dx-recent-orders-list").innerHTML =
-      '<p class="dx-card-text">Không thể tải lịch sử đơn hàng.</p>';
+    listWrap.innerHTML = `<div class="dx-panel"><div class="dx-status-msg is-error">${
+      ctx.lang === "vi" ? "Không thể tải đơn hàng." : "Could not load orders."
+    }</div></div>`;
   }
 }

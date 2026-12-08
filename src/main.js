@@ -804,7 +804,7 @@ async function renderSubpage(route) {
         <div class="dx-section-kicker"><span class="dx-index">(ACCOUNT)</span><span class="dx-mono-muted">— MY WORLD</span></div>
         <h2 class="dx-page-title">MY <em class="dx-serif-accent">account</em></h2>
       </div>
-      <a href="/orders" class="dx-btn-red" data-route="/orders">TRA CỨU ĐƠN HÀNG →</a>
+      <a href="/orders" class="dx-btn-red" data-route="/orders">ĐƠN HÀNG CỦA TÔI →</a>
     `;
     hdr.querySelector("[data-route]")?.addEventListener("click", (e) => {
       e.preventDefault();
@@ -824,7 +824,7 @@ async function renderSubpage(route) {
         ${
           state.googleConfigured
             ? `<a href="/api/auth/google?returnTo=/my" class="dx-btn-primary" style="width:100%;">Tiếp tục với Google</a>`
-            : `<div class="dx-status-msg">Google OAuth chưa cấu hình. Đặt hàng &amp; tra cứu đơn không cần đăng nhập.</div>`
+            : `<div class="dx-status-msg">Google OAuth chưa cấu hình.</div>`
         }
       `;
     } else {
