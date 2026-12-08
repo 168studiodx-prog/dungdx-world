@@ -29,16 +29,16 @@
     }
   ],
   "rewrites": [
-    { "source": "/contents", "destination": "/index.html" },
-    { "source": "/gallery", "destination": "/index.html" },
-    { "source": "/tour", "destination": "/index.html" },
-    { "source": "/shop", "destination": "/index.html" },
-    { "source": "/shop/:id", "destination": "/index.html" },
-    { "source": "/checkout", "destination": "/index.html" },
-    { "source": "/orders", "destination": "/index.html" },
-    { "source": "/about", "destination": "/index.html" },
-    { "source": "/my", "destination": "/index.html" },
-    { "source": "/admin", "destination": "/index.html" },
-    { "source": "/terms/:slug", "destination": "/terms.html?slug=:slug" }
+    { "source": "/contents", "destination": "/" },
+    { "source": "/gallery", "destination": "/" },
+    { "source": "/tour", "destination": "/" },
+    { "source": "/shop", "destination": "/" },
+    { "source": "/shop/:id", "destination": "/" },
+    { "source": "/checkout", "destination": "/" },
+    { "source": "/orders", "destination": "/" },
+    { "source": "/about", "destination": "/" },
+    { "source": "/my", "destination": "/" },
+    { "source": "/admin", "destination": "/" },
+    { "source": "/terms/:slug", "destination": "/terms?slug=:slug" }
   ]
 }
