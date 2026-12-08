@@ -954,7 +954,7 @@ export function renderCheckoutPage(container, ctx) {
           <input id="co-province" class="dx-input" placeholder="${
             isVi ? "TP. Hồ Chí Minh" : "Ho Chi Minh City"
           }" value="${escapeHtml(
-            savedProfile.province || ""
+            ctx.state.user?.province || savedProfile.province || ""
           )}" />
         </div>
         <div class="dx-field">

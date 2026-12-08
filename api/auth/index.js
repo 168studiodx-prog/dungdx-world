@@ -6,6 +6,7 @@ import {
   signToken,
   verifyToken,
 } from "../../server/lib/api-utils.js";
+import { getUserProfile, saveUserProfile } from "../../server/lib/store.js";
 
 const SESSION_COOKIE = "stm_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -26,16 +27,18 @@ export default async function handler(req, res) {
         user: null,
       });
     }
+    const saved = await getUserProfile(session.email).catch(() => null);
     return sendJson(res, 200, {
       ok: true,
       authenticated: true,
       googleConfigured,
       user: {
         email: session.email,
-        displayName: session.displayName,
+        displayName: saved?.displayName || session.displayName,
         avatar: session.avatar || "",
-        phone: session.phone || "",
-        address: session.address || "",
+        phone: saved?.phone ?? session.phone ?? "",
+        province: saved?.province ?? session.province ?? "",
+        address: saved?.address ?? session.address ?? "",
         provider: session.provider || "google",
         signedInAt: session.signedInAt,
       },
@@ -70,9 +73,18 @@ export default async function handler(req, res) {
         return sendJson(res, 401, { ok: false, error: "Vui lòng đăng nhập lại." });
       }
 
-      const displayName = String(body.displayName ?? current.displayName ?? "").trim();
-      const phone = String(body.phone ?? current.phone ?? "").trim();
-      const address = String(body.address ?? current.address ?? "").trim();
+      const displayName = String(body.displayName ?? current.displayName ?? "")
+        .trim()
+        .slice(0, 100);
+      const phone = String(body.phone ?? current.phone ?? "")
+        .trim()
+        .slice(0, 20);
+      const province = String(body.province ?? current.province ?? "")
+        .trim()
+        .slice(0, 100);
+      const address = String(body.address ?? current.address ?? "")
+        .trim()
+        .slice(0, 300);
 
       if (displayName.length < 2) {
         return sendJson(res, 400, { ok: false, error: "Họ và tên phải có ít nhất 2 ký tự." });
@@ -81,12 +93,20 @@ export default async function handler(req, res) {
         return sendJson(res, 400, { ok: false, error: "Số điện thoại không hợp lệ." });
       }
 
+      await saveUserProfile(current.email, {
+        displayName,
+        phone,
+        province,
+        address,
+      });
+
       const updatedUser = {
         sub: current.sub || "",
         email: current.email,
         displayName,
         avatar: current.avatar || "",
         phone,
+        province,
         address,
         provider: current.provider || "google",
         signedInAt: current.signedInAt,

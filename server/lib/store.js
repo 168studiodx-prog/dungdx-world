@@ -18,6 +18,7 @@ const KEYS = {
   orders: "dx_world:orders",
   waitlist: "dx_world:waitlist",
   reactions: "dx_world:reactions",
+  profiles: "dx_world:profiles",
 };
 
 function getLocalStorePath() {
@@ -32,6 +33,7 @@ function emptyStore() {
     orders: [],
     waitlist: [],
     reactions: {},
+    profiles: {},
   };
 }
 
@@ -51,6 +53,10 @@ function readLocalStore() {
       reactions:
         parsed.reactions && typeof parsed.reactions === "object"
           ? parsed.reactions
+          : {},
+      profiles:
+        parsed.profiles && typeof parsed.profiles === "object"
+          ? parsed.profiles
           : {},
     };
   } catch {
@@ -227,5 +233,44 @@ export async function incrementReaction(contentId, emoji) {
     }
     store.reactions[id][key] = (Number(store.reactions[id][key]) || 0) + 1;
     return { ...store.reactions[id] };
+  });
+}
+
+export async function getUserProfile(email) {
+  const key = String(email || "").trim().toLowerCase();
+  if (!key) return null;
+  if (USE_KV) {
+    const all = await kvGetJson(KEYS.profiles, {});
+    return all && typeof all === "object" ? all[key] || null : null;
+  }
+  const all = readLocalStore().profiles;
+  return all[key] || null;
+}
+
+export async function saveUserProfile(email, profile) {
+  const key = String(email || "").trim().toLowerCase();
+  if (!key) return null;
+  const entry = {
+    displayName: String(profile?.displayName || "").trim(),
+    phone: String(profile?.phone || "").trim(),
+    province: String(profile?.province || "").trim(),
+    address: String(profile?.address || "").trim(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (USE_KV) {
+    const all = await kvGetJson(KEYS.profiles, {});
+    const map = all && typeof all === "object" ? all : {};
+    map[key] = entry;
+    await kvSetJson(KEYS.profiles, map);
+    return entry;
+  }
+
+  return withLocalLock((store) => {
+    if (!store.profiles || typeof store.profiles !== "object") {
+      store.profiles = {};
+    }
+    store.profiles[key] = entry;
+    return { ...entry };
   });
 }

@@ -6,6 +6,7 @@ import {
   signToken,
   verifyToken,
 } from "../../server/lib/api-utils.js";
+import { getUserProfile } from "../../server/lib/store.js";
 
 const OAUTH_STATE_COOKIE = "dx_oauth_state";
 const SESSION_COOKIE = "stm_session";
@@ -83,15 +84,21 @@ export default async function handler(req, res) {
     const existingSession = verifyToken(cookies[SESSION_COOKIE]);
     const email = String(profile.email).toLowerCase();
     const sameUser = existingSession && existingSession.email === email;
+    const saved = await getUserProfile(email).catch(() => null);
 
     const now = Date.now();
     const user = {
       sub: profile.sub || "",
       email,
-      displayName: (sameUser && existingSession.displayName) || profile.name || email.split("@")[0],
+      displayName:
+        saved?.displayName ||
+        (sameUser && existingSession.displayName) ||
+        profile.name ||
+        email.split("@")[0],
       avatar: profile.picture || "",
-      phone: (sameUser && existingSession.phone) || "",
-      address: (sameUser && existingSession.address) || "",
+      phone: saved?.phone ?? (sameUser && existingSession.phone) ?? "",
+      province: saved?.province ?? (sameUser && existingSession.province) ?? "",
+      address: saved?.address ?? (sameUser && existingSession.address) ?? "",
       provider: "google",
       signedInAt: new Date(now).toISOString(),
     };
