@@ -65,16 +65,24 @@ function syncLangUI() {
     btn.classList.toggle("is-active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
-  const langLabel = document.getElementById("dx-drawer-lang-label");
-  if (langLabel) langLabel.textContent = state.lang === "vi" ? "NGÔN NGỮ" : "LANGUAGE";
-  document.querySelectorAll("#dx-lw-title [data-lw-vi]").forEach((el) => {
-    const nextText = el.getAttribute(state.lang === "vi" ? "data-lw-vi" : "data-lw-en");
-    if (nextText) el.textContent = nextText;
+  const attrText = state.lang === "vi" ? "data-i18n-vi" : "data-i18n-en";
+  document.querySelectorAll("[data-i18n-vi][data-i18n-en]").forEach((el) => {
+    const val = el.getAttribute(attrText);
+    if (val !== null) el.textContent = val;
   });
-  const galleryCta = document.getElementById("dx-work-gallery-cta");
-  if (galleryCta) {
-    galleryCta.textContent =
-      state.lang === "vi" ? "XEM TẤT CẢ GALLERY →" : "VIEW ALL GALLERY →";
+  const attrHtml = state.lang === "vi" ? "data-i18n-html-vi" : "data-i18n-html-en";
+  document.querySelectorAll("[data-i18n-html-vi][data-i18n-html-en]").forEach((el) => {
+    const val = el.getAttribute(attrHtml);
+    if (val !== null) el.innerHTML = val;
+  });
+  const notifPop = document.getElementById("dx-notif-popover");
+  if (notifPop && !notifPop.hidden) {
+    closeNotifPopover();
+    toggleNotifPopover();
+  }
+  const cartDrawer = document.getElementById("dx-cart-drawer");
+  if (cartDrawer && !cartDrawer.hidden) {
+    updateCartBadge();
   }
 }
 
@@ -205,7 +213,9 @@ function toggleNotifPopover() {
   const notifs = state.siteData?.notifications || [];
   pop.innerHTML = `
     <div class="dx-popover-head">
-      <strong class="dx-mono" style="color:var(--dx-accent);">THÔNG BÁO</strong>
+      <strong class="dx-mono" style="color:var(--dx-accent);">${
+        state.lang === "vi" ? "THÔNG BÁO" : "NOTIFICATIONS"
+      }</strong>
       <button type="button" class="dx-modal-close" style="width:26px;height:26px;font-size:14px;" id="dx-notif-close">×</button>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px;">
@@ -227,7 +237,15 @@ function toggleNotifPopover() {
         .join("")}
     </div>
     <button type="button" id="dx-notif-mark" class="dx-outline-btn" style="width:100%;margin-top:12px;">
-      ${state.notifsRead ? "ĐÃ ĐỌC TẤT CẢ ✓" : "ĐÁNH DẤU ĐÃ ĐỌC"}
+      ${
+        state.notifsRead
+          ? state.lang === "vi"
+            ? "ĐÃ ĐỌC TẤT CẢ ✓"
+            : "ALL READ ✓"
+          : state.lang === "vi"
+          ? "ĐÁNH DẤU ĐÃ ĐỌC"
+          : "MARK ALL READ"
+      }
     </button>
   `;
   pop.querySelector("#dx-notif-close").addEventListener("click", closeNotifPopover);
@@ -235,7 +253,8 @@ function toggleNotifPopover() {
     state.notifsRead = true;
     writeJsonStorage(NOTIF_READ_KEY, true);
     updateNotifDot();
-    pop.querySelector("#dx-notif-mark").textContent = "ĐÃ ĐỌC TẤT CẢ ✓";
+    pop.querySelector("#dx-notif-mark").textContent =
+      state.lang === "vi" ? "ĐÃ ĐỌC TẤT CẢ ✓" : "ALL READ ✓";
   });
 
   pop.hidden = false;
@@ -350,8 +369,12 @@ function openPhotoLightbox(items, startIdx) {
         item.title || ""
       )}</span>
           <div style="display:flex;gap:8px;">
-            <button type="button" class="dx-outline-btn" id="lb-prev">← PREV</button>
-            <button type="button" class="dx-outline-btn" id="lb-next">NEXT →</button>
+            <button type="button" class="dx-outline-btn" id="lb-prev">${
+              state.lang === "vi" ? "← TRƯỚC" : "← PREV"
+            }</button>
+            <button type="button" class="dx-outline-btn" id="lb-next">${
+              state.lang === "vi" ? "TIẾP →" : "NEXT →"
+            }</button>
           </div>
         </div>
       `;
@@ -441,7 +464,7 @@ function hydrateHome() {
       },
       {
         idx: "04",
-        title: "CONTENT",
+        title: state.lang === "vi" ? "NỘI DUNG" : "CONTENT",
         route: "/contents",
         img: "/assets/gallery/dx-01.jpg",
         badge: "168 STUDIO",
@@ -547,10 +570,16 @@ async function renderSubpage(route) {
     hdr.className = "dx-page-header";
     hdr.innerHTML = `
       <div>
-        <span class="dx-index">(CONTENT)</span>
-        <h2 class="dx-page-title" style="margin-top:6px;">CONTENT <em class="dx-serif-accent">hub</em></h2>
+        <span class="dx-index">${state.lang === "vi" ? "(NỘI DUNG)" : "(CONTENT)"}</span>
+        <h2 class="dx-page-title" style="margin-top:6px;">${
+          state.lang === "vi"
+            ? 'NỘI DUNG <em class="dx-serif-accent">hub</em>'
+            : 'CONTENT <em class="dx-serif-accent">hub</em>'
+        }</h2>
       </div>
-      <a href="/gallery" class="dx-outline-btn" data-route="/gallery">GALLERY (${(data.artist?.workGallery || []).length}) →</a>
+      <a href="/gallery" class="dx-outline-btn" data-route="/gallery">${
+        state.lang === "vi" ? "THƯ VIỆN ẢNH" : "GALLERY"
+      } (${(data.artist?.workGallery || []).length}) →</a>
     `;
     hdr.querySelector("[data-route]")?.addEventListener("click", (e) => {
       e.preventDefault();
@@ -605,7 +634,13 @@ async function renderSubpage(route) {
                 state.lang === "vi" ? "XEM" : "VIEW"
               }</button>
               <button type="button" class="dx-outline-btn" data-save-btn>${
-                isSaved ? "★ ĐÃ LƯU" : "☆ LƯU"
+                isSaved
+                  ? state.lang === "vi"
+                    ? "★ ĐÃ LƯU"
+                    : "★ SAVED"
+                  : state.lang === "vi"
+                  ? "☆ LƯU"
+                  : "☆ SAVE"
               }</button>
             </div>
           </div>
@@ -642,12 +677,24 @@ async function renderSubpage(route) {
     hdr.className = "dx-page-header";
     hdr.innerHTML = `
       <div>
-        <div class="dx-section-kicker"><span class="dx-index">(GALLERY)</span><span class="dx-mono-muted">— ${allGallery.length} FRAMES</span></div>
-        <h2 class="dx-page-title">GALLERY <em class="dx-serif-accent">dũng d.x</em></h2>
+        <div class="dx-section-kicker"><span class="dx-index">${
+          state.lang === "vi" ? "(THƯ VIỆN ẢNH)" : "(GALLERY)"
+        }</span><span class="dx-mono-muted">— ${allGallery.length} ${
+      state.lang === "vi" ? "ẢNH" : "FRAMES"
+    }</span></div>
+        <h2 class="dx-page-title">${
+          state.lang === "vi"
+            ? 'THƯ VIỆN <em class="dx-serif-accent">dũng d.x</em>'
+            : 'GALLERY <em class="dx-serif-accent">dũng d.x</em>'
+        }</h2>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="dx-filter-btn ${state.galleryMode === "grid" ? "is-active" : ""}" data-mode="grid">SCROLL PARALLAX</button>
-        <button type="button" class="dx-filter-btn ${state.galleryMode === "canvas" ? "is-active" : ""}" data-mode="canvas">CANVAS 2D</button>
+        <button type="button" class="dx-filter-btn ${state.galleryMode === "grid" ? "is-active" : ""}" data-mode="grid">${
+      state.lang === "vi" ? "CUỘN PARALLAX" : "SCROLL PARALLAX"
+    }</button>
+        <button type="button" class="dx-filter-btn ${state.galleryMode === "canvas" ? "is-active" : ""}" data-mode="canvas">${
+      state.lang === "vi" ? "KHÔNG GIAN 2D" : "2D CANVAS"
+    }</button>
       </div>
     `;
     hdr.querySelectorAll("[data-mode]").forEach((b) => {
@@ -661,9 +708,22 @@ async function renderSubpage(route) {
     const fbar = document.createElement("div");
     fbar.className = "dx-filter-bar";
     [
-      { id: "all", label: `Tất cả (${allGallery.length})` },
-      { id: "dx", label: `Ảnh D.x (${allGallery.filter((x) => x.collection === "dx").length})` },
-      { id: "ang", label: `Ảng (${allGallery.filter((x) => x.collection === "ang").length})` },
+      {
+        id: "all",
+        label: `${state.lang === "vi" ? "Tất cả" : "All"} (${allGallery.length})`,
+      },
+      {
+        id: "dx",
+        label: `${state.lang === "vi" ? "Ảnh D.x" : "D.x Photos"} (${
+          allGallery.filter((x) => x.collection === "dx").length
+        })`,
+      },
+      {
+        id: "ang",
+        label: `${state.lang === "vi" ? "Ảng" : "Ang"} (${
+          allGallery.filter((x) => x.collection === "ang").length
+        })`,
+      },
     ].forEach((c) => {
       const b = document.createElement("button");
       b.type = "button";
@@ -681,8 +741,17 @@ async function renderSubpage(route) {
       const vp = document.createElement("div");
       vp.className = "dx-spatial-viewport";
       vp.tabIndex = 0;
-      vp.setAttribute("aria-label", "Không gian ảnh 2D, kéo chuột hoặc dùng phím mũi tên để khám phá");
-      vp.innerHTML = `<div class="dx-spatial-hud">DRAG TO EXPLORE · PHÍM MŨI TÊN · CLICK ĐỂ PHÓNG TO</div><div class="dx-spatial-stage"></div>`;
+      vp.setAttribute(
+        "aria-label",
+        state.lang === "vi"
+          ? "Không gian ảnh 2D, kéo chuột hoặc dùng phím mũi tên để khám phá"
+          : "2D photo space, drag or use arrow keys to explore"
+      );
+      vp.innerHTML = `<div class="dx-spatial-hud">${
+        state.lang === "vi"
+          ? "KÉO ĐỂ KHÁM PHÁ · PHÍM MŨI TÊN · CLICK ĐỂ PHÓNG TO"
+          : "DRAG TO EXPLORE · ARROW KEYS · CLICK TO ZOOM"
+      }</div><div class="dx-spatial-stage"></div>`;
       const stage = vp.querySelector(".dx-spatial-stage");
       filtered.forEach((item, idx) => {
         const col = idx % 8;
@@ -705,30 +774,13 @@ async function renderSubpage(route) {
     } else {
       const subWrap = document.createElement("div");
       subWrap.className = "dx-lw-sub-wrap";
-      subWrap.innerHTML = `
-        <div class="dx-lw-head" data-lw-head>
-          <div class="dx-lw-eyebrow">(GALLERY) · ${filtered.length} FRAMES</div>
-          <h3 class="dx-lw-title">
-            <span class="dx-lw-row">
-              <span>${state.lang === "vi" ? "HÌNH ẢNH" : "VISUALS"}</span>
-              <span class="dx-lw-oval"><img src="/assets/gallery/ang-45.jpg" alt="" /></span>
-              <span>DŨNG D.X</span>
-            </span>
-            <span class="dx-lw-row">
-              <span>${state.lang === "vi" ? "KHOẢNH KHẮC" : "MOMENTS"}</span>
-              <span class="dx-lw-oval"><img src="/assets/images/portrait-dx.jpg" alt="" /></span>
-              <span>${state.lang === "vi" ? "ĐÁNG CUỘN" : "TO SCROLL"}</span>
-            </span>
-          </h3>
-        </div>
-        <div class="dx-lw-stage"></div>
-      `;
+      subWrap.innerHTML = `<div class="dx-lw-stage"></div>`;
       container.appendChild(subWrap);
       cleanupSubGallery = initLanyardWorkGallery(
         subWrap.querySelector(".dx-lw-stage"),
         filtered,
         {
-          headEl: subWrap.querySelector("[data-lw-head]"),
+          headEl: null,
           ambientSwap: false,
           maxVisible: filtered.length,
           onCardClick: openPhotoLightbox,
@@ -743,7 +795,7 @@ async function renderSubpage(route) {
     hdr.className = "dx-page-header";
     hdr.innerHTML = `
       <div>
-        <span class="dx-index">(ABOUT)</span>
+        <span class="dx-index">${state.lang === "vi" ? "(GIỚI THIỆU)" : "(ABOUT)"}</span>
         <h2 class="dx-page-title" style="margin-top:6px;">DŨNG <em class="dx-serif-accent">d.x</em></h2>
       </div>
     `;
@@ -764,9 +816,11 @@ async function renderSubpage(route) {
           </div>
           <table class="dx-spec-table" style="margin-top:0;">
             <tbody>
-              <tr><th>ARTIST</th><td>Dũng D.x</td></tr>
+              <tr><th>${state.lang === "vi" ? "NGHỆ SĨ" : "ARTIST"}</th><td>Dũng D.x</td></tr>
               <tr><th>STUDIO</th><td>168 Studio</td></tr>
-              <tr><th>CONTACT</th><td>${escapeHtml(data.legal?.contactEmail || "168studiodx@gmail.com")}</td></tr>
+              <tr><th>${state.lang === "vi" ? "LIÊN HỆ" : "CONTACT"}</th><td>${escapeHtml(
+      data.legal?.contactEmail || "168studiodx@gmail.com"
+    )}</td></tr>
             </tbody>
           </table>
         </div>
@@ -794,8 +848,12 @@ async function renderSubpage(route) {
     hdr.className = "dx-page-header";
     hdr.innerHTML = `
       <div>
-        <span class="dx-index">(TOUR)</span>
-        <h2 class="dx-page-title" style="margin-top:6px;">TOUR <em class="dx-serif-accent">dates</em></h2>
+        <span class="dx-index">${state.lang === "vi" ? "(LỊCH DIỄN)" : "(TOUR)"}</span>
+        <h2 class="dx-page-title" style="margin-top:6px;">${
+          state.lang === "vi"
+            ? 'LỊCH <em class="dx-serif-accent">diễn</em>'
+            : 'TOUR <em class="dx-serif-accent">dates</em>'
+        }</h2>
       </div>
     `;
     container.appendChild(hdr);
@@ -827,9 +885,10 @@ async function renderSubpage(route) {
       const stage = document.createElement("div");
       stage.className = "dx-tour-empty-stage";
       stage.innerHTML = `
-        <span class="dx-index">(STATUS)</span>
+        <span class="dx-index">${state.lang === "vi" ? "(TRẠNG THÁI)" : "(STATUS)"}</span>
         <div class="dx-display" style="font-size:clamp(2.2rem,6vw,4.5rem);line-height:0.95;">${escapeHtml(
-          loc(data.tour?.headline, state.lang) || "CHƯA CÓ LỊCH DIỄN"
+          loc(data.tour?.headline, state.lang) ||
+            (state.lang === "vi" ? "CHƯA CÓ LỊCH DIỄN" : "NO TOUR DATES YET")
         )}</div>
       `;
       stage.appendChild(buildWaitlistForm("tour", state.lang === "vi" ? "Nhận thông báo" : "Notify me"));
@@ -871,10 +930,18 @@ async function renderSubpage(route) {
     hdr.className = "dx-page-header";
     hdr.innerHTML = `
       <div>
-        <div class="dx-section-kicker"><span class="dx-index">(ACCOUNT)</span><span class="dx-mono-muted">— MY WORLD</span></div>
-        <h2 class="dx-page-title">MY <em class="dx-serif-accent">account</em></h2>
+        <div class="dx-section-kicker"><span class="dx-index">${
+          state.lang === "vi" ? "(TÀI KHOẢN)" : "(ACCOUNT)"
+        }</span><span class="dx-mono-muted">— MY WORLD</span></div>
+        <h2 class="dx-page-title">${
+          state.lang === "vi"
+            ? 'TÀI KHOẢN <em class="dx-serif-accent">của tôi</em>'
+            : 'MY <em class="dx-serif-accent">account</em>'
+        }</h2>
       </div>
-      <a href="/orders" class="dx-btn-red" data-route="/orders">ĐƠN HÀNG CỦA TÔI →</a>
+      <a href="/orders" class="dx-btn-red" data-route="/orders">${
+        state.lang === "vi" ? "ĐƠN HÀNG CỦA TÔI →" : "MY ORDERS →"
+      }</a>
     `;
     hdr.querySelector("[data-route]")?.addEventListener("click", (e) => {
       e.preventDefault();
@@ -887,20 +954,34 @@ async function renderSubpage(route) {
     authCard.style.maxWidth = "480px";
     if (!state.user) {
       authCard.innerHTML = `
-        <div class="dx-index" style="margin-bottom:8px;">TÀI KHOẢN</div>
-        <h3 class="dx-card-heading" style="margin-bottom:10px;">Google Sign-In</h3>
+        <div class="dx-index" style="margin-bottom:8px;">${
+          state.lang === "vi" ? "TÀI KHOẢN" : "ACCOUNT"
+        }</div>
+        <h3 class="dx-card-heading" style="margin-bottom:10px;">${
+          state.lang === "vi" ? "Đăng nhập Google" : "Google Sign-In"
+        }</h3>
         ${
           state.googleConfigured
-            ? `<a href="/api/auth/google?returnTo=/my" class="dx-btn-primary" style="width:100%;">Tiếp tục với Google</a>`
-            : `<div class="dx-status-msg">Google OAuth chưa cấu hình.</div>`
+            ? `<a href="/api/auth/google?returnTo=/my" class="dx-btn-primary" style="width:100%;">${
+                state.lang === "vi" ? "Tiếp tục với Google" : "Continue with Google"
+              }</a>`
+            : `<div class="dx-status-msg">${
+                state.lang === "vi"
+                  ? "Google OAuth chưa cấu hình."
+                  : "Google OAuth is not configured."
+              }</div>`
         }
       `;
     } else {
       authCard.innerHTML = `
-        <div class="dx-index" style="margin-bottom:8px;">ĐÃ ĐĂNG NHẬP</div>
+        <div class="dx-index" style="margin-bottom:8px;">${
+          state.lang === "vi" ? "ĐÃ ĐĂNG NHẬP" : "SIGNED IN"
+        }</div>
         <h3 class="dx-card-heading">${escapeHtml(state.user.displayName)}</h3>
         <p class="dx-card-text" style="margin-bottom:14px;">${escapeHtml(state.user.email)}</p>
-        <button type="button" id="dx-logout-btn" class="dx-outline-btn">Đăng xuất</button>
+        <button type="button" id="dx-logout-btn" class="dx-outline-btn">${
+          state.lang === "vi" ? "Đăng xuất" : "Sign out"
+        }</button>
       `;
       authCard.querySelector("#dx-logout-btn").addEventListener("click", async () => {
         await api.postAuth({ action: "logout" });
@@ -1022,8 +1103,10 @@ function wireGlobalEvents() {
       if (e.metaKey || e.ctrlKey) return;
       e.preventDefault();
       const slug = el.getAttribute("data-terms");
-      openModal("LEGAL", async (body) => {
-        body.innerHTML = '<p class="dx-card-text">Đang tải...</p>';
+      openModal(state.lang === "vi" ? "PHÁP LÝ" : "LEGAL", async (body) => {
+        body.innerHTML = `<p class="dx-card-text">${
+          state.lang === "vi" ? "Đang tải..." : "Loading..."
+        }</p>`;
         try {
           const res = await api.getTerms(slug);
           document.getElementById("dx-modal-title").textContent = res.document.title;
@@ -1097,10 +1180,16 @@ function wireGlobalEvents() {
     }).catch(() => {});
   });
   document.getElementById("dx-cookie-settings-btn")?.addEventListener("click", () => {
-    openModal("COOKIE SETTINGS", (body) => {
+    openModal(state.lang === "vi" ? "CÀI ĐẶT COOKIE" : "COOKIE SETTINGS", (body) => {
       body.innerHTML = `
-        <p class="dx-card-text" style="margin-bottom:14px;">Cookie thiết yếu luôn được bật để giỏ hàng và phiên làm việc hoạt động ổn định.</p>
-        <button type="button" id="ck-save" class="dx-btn-red">ĐỒNG Ý &amp; ĐÓNG</button>
+        <p class="dx-card-text" style="margin-bottom:14px;">${
+          state.lang === "vi"
+            ? "Cookie thiết yếu luôn được bật để giỏ hàng và phiên làm việc hoạt động ổn định."
+            : "Essential cookies stay enabled so your cart and login session work reliably."
+        }</p>
+        <button type="button" id="ck-save" class="dx-btn-red">${
+          state.lang === "vi" ? "ĐỒNG Ý &amp; ĐÓNG" : "ALLOW &amp; CLOSE"
+        }</button>
       `;
       body.querySelector("#ck-save").addEventListener("click", () => {
         writeJsonStorage(CONSENT_KEY, { necessary: true, analytics: true, updatedAt: new Date().toISOString() });

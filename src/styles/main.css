@@ -2576,7 +2576,7 @@
 /* ---------- LANYARD (01) WORK SCROLL PARALLAX GALLERY ---------- */
 .dx-lw-section {
   position: relative;
-  padding-block: 110px 96px;
+  padding-block: 80px 88px;
   overflow: clip;
 }
 
@@ -2584,7 +2584,7 @@
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
-  padding: 28px 0 64px;
+  padding: 12px 0 64px;
   overflow: clip;
 }
 
@@ -2592,7 +2592,7 @@
   position: relative;
   z-index: 2;
   max-width: var(--dx-max-width);
-  margin: 0 auto 64px;
+  margin: 0 auto 36px;
   padding: 0 20px;
   display: flex;
   flex-direction: column;

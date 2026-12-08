@@ -50,13 +50,33 @@ body {
 }
 
 ::selection {
-  background: var(--dx-accent);
-  color: var(--dx-text);
+  background: transparent;
+  background-color: transparent;
+  color: var(--dx-accent);
+  text-shadow: none;
 }
 
 ::-moz-selection {
-  background: var(--dx-accent);
-  color: var(--dx-text);
+  background: transparent;
+  background-color: transparent;
+  color: var(--dx-accent);
+  text-shadow: none;
+}
+
+.dx-red-drawer ::selection,
+.dx-footer ::selection,
+.dx-btn-red ::selection {
+  background: transparent;
+  background-color: transparent;
+  color: #ffffff;
+}
+
+.dx-red-drawer ::-moz-selection,
+.dx-footer ::-moz-selection,
+.dx-btn-red ::-moz-selection {
+  background: transparent;
+  background-color: transparent;
+  color: #ffffff;
 }
 
 ::-webkit-scrollbar {
