@@ -364,72 +364,6 @@ function buildReactionsBar(contentId) {
   return bar;
 }
 
-function openPhotoLightbox(items, startIdx) {
-  if (!Array.isArray(items) || items.length === 0) return;
-  let cur = Math.max(0, Math.min(startIdx, items.length - 1));
-
-  openModal("ARCHIVE VIEWER", (body) => {
-    const renderFrame = () => {
-      const item = items[cur];
-      document.getElementById("dx-modal-title").textContent = `${
-        item.folder || "ARCHIVE"
-      } · ${String(cur + 1).padStart(2, "0")}/${String(items.length).padStart(2, "0")}`;
-      body.innerHTML = `
-        <img src="${escapeHtml(item.src)}" alt="${escapeHtml(
-        item.title || "Dũng D.x"
-      )}" style="width:100%;max-height:70vh;object-fit:contain;background:#070707;border:1px solid var(--dx-border);border-radius:12px;display:block;margin-bottom:14px;" />
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-          <span class="dx-mono-muted">${escapeHtml(item.folder || "")} — ${escapeHtml(
-        item.title || ""
-      )}</span>
-          <div style="display:flex;gap:8px;">
-            <button type="button" class="dx-outline-btn" id="lb-prev">${
-              state.lang === "vi" ? "← TRƯỚC" : "← PREV"
-            }</button>
-            <button type="button" class="dx-outline-btn" id="lb-next">${
-              state.lang === "vi" ? "TIẾP →" : "NEXT →"
-            }</button>
-          </div>
-        </div>
-      `;
-      body.querySelector("#lb-prev").addEventListener("click", () => {
-        cur = (cur - 1 + items.length) % items.length;
-        renderFrame();
-      });
-      body.querySelector("#lb-next").addEventListener("click", () => {
-        cur = (cur + 1) % items.length;
-        renderFrame();
-      });
-    };
-    renderFrame();
-  });
-}
-
-function appendPhotoCards(gridEl, items) {
-  if (!gridEl) return;
-  gridEl.innerHTML = "";
-  items.forEach((item, idx) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "dx-work-card";
-    btn.setAttribute("data-reveal", "");
-    if (item.width && item.height && item.width > item.height * 1.18) {
-      btn.classList.add("is-wide");
-    }
-    btn.innerHTML = `
-      <div class="dx-work-thumb">
-        <img src="${escapeHtml(item.src)}" alt="${escapeHtml(
-      item.title || "Dũng D.x"
-    )}" loading="lazy" decoding="async" />
-      </div>
-      <span class="dx-work-badge">${String(idx + 1).padStart(2, "0")}</span>
-    `;
-    btn.addEventListener("click", () => openPhotoLightbox(items, idx));
-    gridEl.appendChild(btn);
-  });
-  initScrollReveals(gridEl);
-}
-
 function renderPlatformListenLinks(links) {
   const defs = [
     { key: "appleMusicUrl", label: "Apple Music", icon: "#outlink--applemusic-solid-20" },
@@ -628,7 +562,6 @@ function hydrateHome() {
       headEl: null,
       ambientSwap: true,
       maxVisible: 18,
-      onCardClick: openPhotoLightbox,
     });
   }
 }
@@ -793,7 +726,6 @@ async function renderSubpage(route) {
         headEl: null,
         ambientSwap: true,
         maxVisible: allGallery.length,
-        onCardClick: openPhotoLightbox,
       }
     );
     return;

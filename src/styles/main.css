@@ -186,19 +186,19 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
-  background: rgba(7, 7, 7, 0.65);
+  width: 38px;
+  height: 38px;
+  background: transparent;
   color: var(--dx-text);
-  border: 1px solid var(--dx-border-strong);
+  border: 0;
   border-radius: 9999px;
   cursor: pointer;
   text-decoration: none;
-  transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
+  transition: color 150ms ease, background-color 150ms ease, transform 180ms var(--dx-ease);
 }
 
 .dx-icon-btn:hover {
-  border-color: var(--dx-accent);
+  background: rgba(255, 255, 255, 0.08);
   color: var(--dx-accent);
 }
 
@@ -827,31 +827,31 @@
   display: inline-flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .dx-social-icon-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 40px;
+  height: 40px;
   border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(7, 7, 7, 0.55);
+  border: 0;
+  background: transparent;
   color: var(--dx-text);
-  transition: color 160ms ease, border-color 160ms ease, transform 200ms var(--dx-ease);
+  transition: color 160ms ease, background-color 160ms ease, transform 200ms var(--dx-ease);
 }
 
 .dx-social-icon-link:hover {
   color: var(--dx-accent);
-  border-color: var(--dx-accent);
+  background: rgba(255, 255, 255, 0.08);
   transform: translateY(-2px);
 }
 
 .dx-social-svg {
-  width: 15px;
-  height: 15px;
+  width: 21px;
+  height: 21px;
   display: block;
 }
 
@@ -3595,7 +3595,7 @@
   margin: 0;
   border: 0;
   background: transparent;
-  cursor: pointer;
+  cursor: default;
   overflow: visible;
   display: block;
   perspective: 1150px;
