@@ -96,10 +96,10 @@
   position: relative;
   color: var(--dx-text-muted);
   text-decoration: none;
-  font-family: var(--dx-font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
+  font-family: var(--dx-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 8px 0;
   transition: color 160ms ease;
@@ -239,10 +239,10 @@
   color: var(--dx-accent);
   border: 1px solid var(--dx-accent);
   border-radius: 9999px;
-  font-family: var(--dx-font-mono);
-  font-size: 11px;
+  font-family: var(--dx-font-sans);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
   transition: background-color 160ms ease, color 160ms ease;
@@ -428,15 +428,15 @@
 }
 
 .dx-drawer-lang-btn {
-  padding: 6px 12px;
+  padding: 6px 14px;
   border-radius: 9999px;
   border: 1px solid rgba(7, 7, 7, 0.48);
   background: transparent;
   color: #070707;
-  font-family: var(--dx-font-mono);
-  font-size: 11px;
+  font-family: var(--dx-font-sans);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
 }
@@ -499,10 +499,10 @@
   gap: 8px;
   color: #070707;
   text-decoration: none;
-  font-family: var(--dx-font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-family: var(--dx-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -874,8 +874,17 @@
   .dx-hero-socials {
     flex-wrap: wrap;
   }
+  .dx-hero-mega-row {
+    justify-content: center;
+    gap: 0.08em;
+    align-items: baseline;
+  }
   .dx-mega-word {
-    font-size: clamp(3.4rem, 19vw, 6.2rem);
+    font-size: clamp(4.2rem, 23vw, 6.8rem);
+    line-height: 0.86;
+  }
+  .dx-mega-red {
+    text-align: left;
   }
 }
 
@@ -1440,9 +1449,10 @@
   border: 1px solid var(--dx-border);
   border-radius: 9999px;
   padding: 8px 16px;
-  font-family: var(--dx-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  font-family: var(--dx-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
@@ -1914,21 +1924,40 @@
   border-top: 1px solid var(--dx-border);
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  font-family: var(--dx-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  gap: 8px;
 }
 
-.dx-release-links a {
-  color: var(--dx-text-muted);
+.dx-platform-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dx-platform-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  border: 1px solid var(--dx-border-strong);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--dx-text);
   text-decoration: none;
-  transition: color 150ms ease;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 180ms var(--dx-ease);
 }
 
-.dx-release-links a:hover {
-  color: var(--dx-accent);
+.dx-platform-btn.is-sm {
+  width: 34px;
+  height: 34px;
+}
+
+.dx-platform-btn:hover {
+  background: var(--dx-accent);
+  border-color: var(--dx-accent);
+  color: #ffffff;
+  transform: translateY(-2px);
 }
 
 .dx-release-modal-grid {
@@ -1979,9 +2008,10 @@
   background: transparent;
   border: 0;
   color: var(--dx-text-muted);
-  font-family: var(--dx-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
+  font-family: var(--dx-font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 12px 2px 14px;
   cursor: pointer;
@@ -2071,13 +2101,14 @@
 
 .dx-badge-tag {
   display: inline-block;
-  padding: 3px 8px;
+  padding: 4px 10px;
+  border-radius: 9999px;
   background: var(--dx-text);
   color: var(--dx-bg);
-  font-family: var(--dx-font-mono);
-  font-size: 10px;
+  font-family: var(--dx-font-sans);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
@@ -2156,12 +2187,14 @@
 }
 
 .dx-size-pill {
-  padding: 9px 16px;
+  padding: 8px 16px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--dx-text);
   border: 1px solid var(--dx-border-strong);
-  font-family: var(--dx-font-mono);
+  font-family: var(--dx-font-sans);
   font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
   transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
@@ -2177,6 +2210,8 @@
   display: inline-flex;
   align-items: center;
   border: 1px solid var(--dx-border-strong);
+  border-radius: 9999px;
+  overflow: hidden;
   background: var(--dx-bg);
 }
 
@@ -2356,7 +2391,7 @@
   background: var(--dx-bg);
   color: var(--dx-text);
   border: 1px solid var(--dx-border-strong);
-  border-radius: 0;
+  border-radius: 8px;
   padding: 11px 14px;
   font-family: var(--dx-font-sans);
   font-size: 14px;
@@ -2377,6 +2412,7 @@
   gap: 12px;
   padding: 14px;
   border: 1px solid var(--dx-border-strong);
+  border-radius: 8px;
   background: var(--dx-bg);
   cursor: pointer;
   margin-bottom: 10px;
@@ -2596,11 +2632,11 @@
   .dx-footer-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-}
-
-@media (max-width: 520px) {
-  .dx-footer-grid {
-    grid-template-columns: 1fr;
+  .dx-footer-col:nth-child(2n) {
+    border-right: 0;
+  }
+  .dx-footer-col:nth-child(-n+2) {
+    border-bottom: 1px solid rgba(7, 7, 7, 0.22);
   }
 }
 
@@ -2632,11 +2668,13 @@
 
 .dx-footer-note {
   margin: 0 0 8px;
-  font-family: var(--dx-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.06em;
+  font-family: var(--dx-font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: rgba(7, 7, 7, 0.86);
+  word-break: break-word;
 }
 
 .dx-footer-list {
@@ -2649,10 +2687,10 @@
 }
 
 .dx-footer-list a {
-  font-family: var(--dx-font-mono);
-  font-size: 11px;
+  font-family: var(--dx-font-sans);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #070707;
   text-decoration: none;
@@ -2691,10 +2729,12 @@
   background: #070707;
   color: #ffffff;
   border: 1px solid #070707;
-  padding: 6px 12px;
-  font-family: var(--dx-font-mono);
-  font-size: 10px;
-  letter-spacing: 0.08em;
+  border-radius: 9999px;
+  padding: 7px 14px;
+  font-family: var(--dx-font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -2702,6 +2742,37 @@
 .dx-footer-cookie-btn:hover {
   background: #ffffff;
   color: #070707;
+}
+
+@media (max-width: 640px) {
+  .dx-footer {
+    padding: 40px 0 24px;
+  }
+  .dx-footer-grid {
+    grid-template-columns: 1fr;
+  }
+  .dx-footer-col {
+    padding: 18px 0;
+    border-right: 0 !important;
+    border-bottom: 1px solid rgba(7, 7, 7, 0.22);
+  }
+  .dx-footer-col:last-child {
+    border-bottom: 0;
+  }
+  .dx-footer-col::before {
+    display: none;
+  }
+  .dx-footer-wordmark {
+    font-size: clamp(3.8rem, 21vw, 6.2rem);
+    text-align: center;
+    padding: 18px 0 14px;
+  }
+  .dx-footer-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px 0 0;
+    gap: 12px;
+  }
 }
 
 /* ---------- COOKIE BANNER & TOP BUTTON ---------- */
@@ -2775,19 +2846,21 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 14px;
+  padding: 8px 16px;
+  border-radius: 9999px;
   background: transparent;
   color: var(--dx-text);
   border: 1px solid var(--dx-border-strong);
-  font-family: var(--dx-font-mono);
+  font-family: var(--dx-font-sans);
   font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
   transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
 
 .dx-color-pills.is-compact .dx-color-pill {
-  padding: 6px 11px;
-  font-size: 11px;
+  padding: 6px 12px;
+  font-size: 12px;
 }
 
 .dx-color-pill:hover {

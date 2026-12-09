@@ -264,12 +264,34 @@ function updateNotifDot() {
   if (dot) dot.style.display = state.notifsRead ? "none" : "block";
 }
 
+function renderPlatformButtons(links, size = "md") {
+  const defs = [
+    { key: "appleMusicUrl", label: "Apple Music", icon: "#outlink--applemusic-solid-20", cls: "is-apple" },
+    { key: "spotifyUrl", label: "Spotify", icon: "#outlink--spotify-solid-20", cls: "is-spotify" },
+    { key: "youtubeUrl", label: "YouTube", icon: "#outlink--youtube-solid-20", cls: "is-youtube" },
+  ];
+  const items = defs.filter((d) => links?.[d.key]);
+  if (items.length === 0) return "";
+  const sizeCls = size === "sm" ? "is-sm" : "";
+  return `<div class="dx-platform-row">${items
+    .map(
+      (d) =>
+        `<a href="${escapeHtml(
+          links[d.key]
+        )}" target="_blank" rel="noopener noreferrer" class="dx-platform-btn ${d.cls} ${sizeCls}" aria-label="${
+          d.label
+        }" title="${d.label}"><svg class="dx-social-svg" aria-hidden="true"><use href="${
+          d.icon
+        }"></use></svg></a>`
+    )
+    .join("")}</div>`;
+}
+
 function updateCartBadge() {
-  const badge = document.getElementById("dx-cart-count");
   const qty = state.cart?.totalQuantity || 0;
-  if (badge) {
-    badge.textContent = String(qty);
-    badge.classList.toggle("is-empty", qty === 0);
+  const shopCartBtn = document.getElementById("dx-shop-open-cart");
+  if (shopCartBtn) {
+    shopCartBtn.textContent = `${state.lang === "vi" ? "GIỎ HÀNG" : "CART"} (${qty})`;
   }
   const cartDrawer = document.getElementById("dx-cart-drawer");
   if (cartDrawer && !cartDrawer.hidden) {
@@ -461,35 +483,12 @@ function openReleaseModal(item) {
               ? `<div class="dx-mono-muted">${escapeHtml(item.album)}</div>`
               : ""
           }
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
-            ${
-              item.appleMusicUrl
-                ? `<a href="${escapeHtml(
-                    item.appleMusicUrl
-                  )}" target="_blank" rel="noopener noreferrer" class="dx-btn-red">APPLE MUSIC ↗</a>`
-                : ""
-            }
-            ${
-              item.spotifyUrl
-                ? `<a href="${escapeHtml(
-                    item.spotifyUrl
-                  )}" target="_blank" rel="noopener noreferrer" class="dx-btn-primary">SPOTIFY ↗</a>`
-                : ""
-            }
-            ${
-              item.youtubeUrl
-                ? `<a href="${escapeHtml(
-                    item.youtubeUrl
-                  )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn">YOUTUBE ↗</a>`
-                : ""
-            }
+          <div style="margin-top:8px;">
+            ${renderPlatformButtons(item, "md")}
           </div>
         </div>
       </div>
     `;
-    const rb = buildReactionsBar(item.id);
-    rb.classList.add("is-inline");
-    mBody.appendChild(rb);
   });
 }
 
@@ -602,7 +601,7 @@ function openReleaseModal(item) {
   const workStage = document.getElementById("dx-work-grid");
   if (workStage) {
     cleanupHomeGallery = initLanyardWorkGallery(workStage, orderedGallery, {
-      headEl: document.querySelector("#work [data-lw-head]"),
+      headEl: null,
       ambientSwap: true,
       maxVisible: 20,
       onCardClick: openPhotoLightbox,
@@ -656,28 +655,15 @@ async function renderSubpage(route) {
             : 'MUSIC <em class="dx-serif-accent">&amp; releases</em>'
         }</h2>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        ${
-          socialMap.spotify
-            ? `<a href="${escapeHtml(
-                socialMap.spotify
-              )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn">SPOTIFY ↗</a>`
-            : ""
-        }
-        ${
-          socialMap.applemusic
-            ? `<a href="${escapeHtml(
-                socialMap.applemusic
-              )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn">APPLE MUSIC ↗</a>`
-            : ""
-        }
-        ${
-          socialMap.youtube
-            ? `<a href="${escapeHtml(
-                socialMap.youtube
-              )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn">YOUTUBE ↗</a>`
-            : ""
-        }
+      <div>
+        ${renderPlatformButtons(
+          {
+            appleMusicUrl: socialMap.applemusic,
+            spotifyUrl: socialMap.spotify,
+            youtubeUrl: socialMap.youtube,
+          },
+          "md"
+        )}
       </div>
     `;
     container.appendChild(hdr);
@@ -745,37 +731,14 @@ async function renderSubpage(route) {
             ? `<div class="dx-mono-muted">${escapeHtml(heroItem.album)}</div>`
             : ""
         }
-        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;">
-          ${
-            heroItem.appleMusicUrl
-              ? `<a href="${escapeHtml(
-                  heroItem.appleMusicUrl
-                )}" target="_blank" rel="noopener noreferrer" class="dx-btn-red">APPLE MUSIC ↗</a>`
-              : ""
-          }
-          ${
-            heroItem.spotifyUrl
-              ? `<a href="${escapeHtml(
-                  heroItem.spotifyUrl
-                )}" target="_blank" rel="noopener noreferrer" class="dx-btn-primary">SPOTIFY ↗</a>`
-              : ""
-          }
-          ${
-            heroItem.youtubeUrl
-              ? `<a href="${escapeHtml(
-                  heroItem.youtubeUrl
-                )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn">YOUTUBE ↗</a>`
-              : ""
-          }
+        <div style="margin-top:8px;">
+          ${renderPlatformButtons(heroItem, "md")}
         </div>
       </div>
     `;
     heroCard.querySelector(".dx-release-hero-art").addEventListener("click", () => {
       openReleaseModal(heroItem);
     });
-    const heroReact = buildReactionsBar(heroItem.id);
-    heroReact.classList.add("is-inline");
-    heroCard.querySelector(".dx-release-hero-body").appendChild(heroReact);
     container.appendChild(heroCard);
 
     if (filtered.length > 1) {
@@ -805,27 +768,7 @@ async function renderSubpage(route) {
             <div class="dx-release-artists">${escapeHtml(item.artists || "")}</div>
             ${item.album ? `<div class="dx-release-album">${escapeHtml(item.album)}</div>` : ""}
             <div class="dx-release-links">
-              ${
-                item.appleMusicUrl
-                  ? `<a href="${escapeHtml(
-                      item.appleMusicUrl
-                    )}" target="_blank" rel="noopener noreferrer">Apple Music ↗</a>`
-                  : ""
-              }
-              ${
-                item.spotifyUrl
-                  ? `<a href="${escapeHtml(
-                      item.spotifyUrl
-                    )}" target="_blank" rel="noopener noreferrer">Spotify ↗</a>`
-                  : ""
-              }
-              ${
-                item.youtubeUrl
-                  ? `<a href="${escapeHtml(
-                      item.youtubeUrl
-                    )}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>`
-                  : ""
-              }
+              ${renderPlatformButtons(item, "sm")}
             </div>
           </div>
         `;
@@ -1324,9 +1267,6 @@ function navigate(route, push = true) {
   updateNavActive(target);
   syncHeaderScroll();
 
-  const cartBtn = document.getElementById("dx-cart-open-btn");
-  if (cartBtn) cartBtn.hidden = !isShopRoute(target);
-
   const homeView = document.getElementById("dx-home-view");
   const subView = document.getElementById("dx-subpage-view");
 
@@ -1429,7 +1369,6 @@ function wireGlobalEvents() {
   document.getElementById("dx-drawer-close-btn")?.addEventListener("click", closeRedDrawer);
   document.getElementById("dx-drawer-backdrop")?.addEventListener("click", closeRedDrawer);
 
-  document.getElementById("dx-cart-open-btn")?.addEventListener("click", openCartDrawer);
   document.getElementById("dx-cart-close-btn")?.addEventListener("click", closeCartDrawer);
   document.getElementById("dx-cart-backdrop")?.addEventListener("click", closeCartDrawer);
 

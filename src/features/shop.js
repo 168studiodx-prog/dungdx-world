@@ -450,16 +450,31 @@ export function renderProductDetail(container, productId, ctx) {
   let quantity = 1;
   const soldOut = item.inStock === false;
 
+  const topBar = document.createElement("div");
+  topBar.style.cssText =
+    "display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px;";
+
   const backBtn = document.createElement("a");
   backBtn.href = "/shop";
   backBtn.className = "dx-outline-btn";
-  backBtn.style.marginBottom = "24px";
   backBtn.textContent = ctx.lang === "vi" ? "← QUAY LẠI CỬA HÀNG" : "← BACK TO SHOP";
   backBtn.addEventListener("click", (e) => {
     e.preventDefault();
     ctx.navigate("/shop");
   });
-  container.appendChild(backBtn);
+
+  const cartBtn = document.createElement("button");
+  cartBtn.type = "button";
+  cartBtn.id = "dx-shop-open-cart";
+  cartBtn.className = "dx-btn-red";
+  cartBtn.textContent = `${ctx.lang === "vi" ? "GIỎ HÀNG" : "CART"} (${
+    ctx.state.cart.totalQuantity || 0
+  })`;
+  cartBtn.addEventListener("click", () => ctx.openCartDrawer());
+
+  topBar.appendChild(backBtn);
+  topBar.appendChild(cartBtn);
+  container.appendChild(topBar);
 
   const layout = document.createElement("div");
   layout.className = "dx-pdp-layout";

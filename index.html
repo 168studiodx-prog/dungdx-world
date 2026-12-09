@@ -16,7 +16,7 @@
   <link rel="icon" type="image/svg+xml" href="/assets/images/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@1,6..72,400&family=Oswald:wght@500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@1,6..72,400&family=Oswald:wght@500;600;700&display=swap" />
 </head>
 <body>
   <svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;" xmlns="http://www.w3.org/2000/svg">
@@ -68,16 +68,6 @@
       </nav>
 
       <div class="dx-header-actions">
-        <button id="dx-cart-open-btn" type="button" class="dx-icon-btn dx-cart-btn" aria-label="Mở giỏ hàng" hidden>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M6 6h15l-1.5 9h-12z"></path>
-            <circle cx="9" cy="20" r="1.5"></circle>
-            <circle cx="18" cy="20" r="1.5"></circle>
-            <path d="M6 6L5 3H2"></path>
-          </svg>
-          <span id="dx-cart-count" class="dx-cart-count is-empty">0</span>
-        </button>
-
         <button id="dx-notif-btn" type="button" class="dx-icon-btn" aria-label="Thông báo" aria-expanded="false" aria-controls="dx-notif-popover">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
@@ -264,16 +254,18 @@
       </section>
 
       <!-- SECTION 03: GALLERY (Lanyard Work Scroll Parallax Style) -->
-      <section id="work" class="dx-section dx-lw-section">
-        <div class="dx-lw-head" data-lw-head>
-          <div class="dx-lw-eyebrow" id="dx-lw-eyebrow" data-i18n-vi="(03) THƯ VIỆN ẢNH" data-i18n-en="(03) GALLERY">(03) THƯ VIỆN ẢNH</div>
+      <section id="work" class="dx-section dx-lw-section" data-reveal>
+        <div class="dx-container">
+          <div class="dx-section-head">
+            <div>
+              <span class="dx-index">(03)</span>
+              <h2 class="dx-section-title" style="margin-top:8px;" data-i18n-html-vi='THƯ VIỆN <em class="dx-serif-accent">hình ảnh</em>' data-i18n-html-en='GALLERY <em class="dx-serif-accent">archive</em>'>THƯ VIỆN <em class="dx-serif-accent">hình ảnh</em></h2>
+            </div>
+            <a href="/gallery" id="dx-work-gallery-cta" class="dx-outline-btn" data-route="/gallery" data-i18n-vi="XEM TẤT CẢ →" data-i18n-en="VIEW ALL →">XEM TẤT CẢ →</a>
+          </div>
         </div>
 
         <div id="dx-work-grid" class="dx-lw-stage" aria-live="polite"></div>
-
-        <div class="dx-lw-foot">
-          <a href="/gallery" id="dx-work-gallery-cta" class="dx-outline-btn" data-route="/gallery" data-i18n-vi="XEM TẤT CẢ ẢNH →" data-i18n-en="VIEW ALL GALLERY →">XEM TẤT CẢ ẢNH →</a>
-        </div>
       </section>
     </div>
 
