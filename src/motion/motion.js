@@ -640,12 +640,11 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
 
     function scheduleNextFlip(delayMs) {
       if (destroyed) return;
-      const tid = window.setTimeout(() => {
-        timers.delete(tid);
+      if (swapInterval) window.clearTimeout(swapInterval);
+      swapInterval = window.setTimeout(() => {
+        swapInterval = 0;
         runFlip();
       }, delayMs);
-      timers.add(tid);
-      swapInterval = tid;
     }
 
     function pickNextPoolIndex(currentIdx, visiblePoolIndices) {
