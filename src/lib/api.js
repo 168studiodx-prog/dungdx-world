@@ -24,6 +24,23 @@ export function lockViewportZoom() {
   document.addEventListener("touchstart", preventMultiTouch, { passive: false });
   document.addEventListener("touchmove", preventMultiTouch, { passive: false });
 
+  let lastTouchEnd = 0;
+  document.addEventListener(
+    "touchend",
+    (e) => {
+      const target = e.target;
+      if (target && target.closest && target.closest("a, button, input, select, textarea, label")) {
+        return;
+      }
+      const now = Date.now();
+      if (now - lastTouchEnd <= 320) {
+        e.preventDefault();
+      }
+      lastTouchEnd = now;
+    },
+    { passive: false }
+  );
+
   window.addEventListener(
     "wheel",
     (e) => {

@@ -853,32 +853,23 @@
 .dx-hero-mega-row {
   display: flex;
   align-items: flex-end;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 16px;
   width: 100%;
-  padding-top: 12px;
+  padding-top: 16px;
   border-top: 1px solid var(--dx-border);
   user-select: none;
 }
 
-.dx-mega-word {
-  font-family: var(--dx-font-display);
-  font-weight: 800;
-  font-size: clamp(5rem, 20vw, 18rem);
-  line-height: 0.86;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
+.dx-hero-logo-img {
   display: block;
-}
-
-.dx-mega-white {
-  color: #ffffff;
-  text-shadow: 2px 0 18px rgba(255, 255, 255, 0.18), -2px 0 14px rgba(255, 18, 18, 0.2);
-}
-
-.dx-mega-red {
-  color: var(--dx-accent);
-  text-align: right;
+  width: auto;
+  height: clamp(82px, 14vw, 168px);
+  max-width: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 0 24px rgba(255, 255, 255, 0.14));
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 @media (max-width: 768px) {
@@ -903,33 +894,23 @@
     flex-wrap: wrap;
   }
   .dx-hero-mega-row {
-    justify-content: space-between;
-    align-items: baseline;
+    justify-content: flex-start;
+    align-items: flex-end;
     gap: 0;
-    margin-inline: -24px;
-    width: calc(100% + 48px);
-    padding: 12px 4px 0;
+    width: 100%;
+    padding: 14px 0 0;
   }
-  .dx-mega-word {
-    font-size: clamp(4.8rem, 30vw, 11rem);
-    line-height: 0.86;
-    letter-spacing: 0;
-  }
-  .dx-mega-red {
-    text-align: right;
+  .dx-hero-logo-img {
+    height: clamp(78px, 24vw, 128px);
   }
 }
 
 @media (max-width: 640px) {
   .dx-hero-mega-row {
-    margin-inline: -18px;
-    width: calc(100% + 36px);
-    padding: 12px 4px 0;
+    padding: 14px 0 0;
   }
-  .dx-mega-word {
-    font-size: 30vw;
-    line-height: 0.86;
-    letter-spacing: 0;
+  .dx-hero-logo-img {
+    height: clamp(74px, 24vw, 114px);
   }
 }
 
@@ -2198,6 +2179,30 @@
   }
 }
 
+#dx-home-merch .dx-merch-grid {
+  grid-template-columns: repeat(auto-fill, minmax(180px, 224px));
+  gap: 16px;
+}
+
+#dx-home-merch .dx-merch-card {
+  padding: 10px;
+  gap: 10px;
+}
+
+#dx-home-merch .dx-merch-name {
+  font-size: 14px;
+}
+
+#dx-home-merch .dx-merch-price {
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  #dx-home-merch .dx-merch-grid {
+    grid-template-columns: minmax(150px, 192px);
+  }
+}
+
 .dx-merch-card {
   display: flex;
   flex-direction: column;
@@ -2698,7 +2703,7 @@
   border-radius: var(--dx-radius-sm);
   padding: 11px 14px;
   font-family: var(--dx-font-sans);
-  font-size: 14px;
+  font-size: 16px;
   transition: border-color 150ms ease;
 }
 

@@ -34,6 +34,7 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  touch-action: pan-x pan-y;
 }
 
 html {
