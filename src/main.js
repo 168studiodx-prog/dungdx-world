@@ -436,25 +436,6 @@ function appendPhotoCards(gridEl, items) {
   initScrollReveals(gridEl);
 }
 
-/* ---------- HOME SECTIONS HYDRATION ---------- */
-function hydrateHome() {
-  const data = state.siteData;
-  if (!data) return;
-
-  const videoEl = document.getElementById("dx-hero-video");
-  const reducedMotion =
-    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (videoEl && data.artist?.heroVideoUrl && !reducedMotion) {
-    if (videoEl.getAttribute("src") !== data.artist.heroVideoUrl) {
-      videoEl.src = data.artist.heroVideoUrl;
-      videoEl.addEventListener("canplay", () => {
-        videoEl.classList.add("is-ready");
-        videoEl.play().catch(() => {});
-      });
-      videoEl.load();
-    }
-  }
-
 function openReleaseModal(item) {
   if (!item) return;
   const roleLabel = loc(item.role, state.lang) || (item.category === "release" ? "Released" : "Producer");
@@ -491,6 +472,25 @@ function openReleaseModal(item) {
     `;
   });
 }
+
+/* ---------- HOME SECTIONS HYDRATION ---------- */
+function hydrateHome() {
+  const data = state.siteData;
+  if (!data) return;
+
+  const videoEl = document.getElementById("dx-hero-video");
+  const reducedMotion =
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (videoEl && data.artist?.heroVideoUrl && !reducedMotion) {
+    if (videoEl.getAttribute("src") !== data.artist.heroVideoUrl) {
+      videoEl.src = data.artist.heroVideoUrl;
+      videoEl.addEventListener("canplay", () => {
+        videoEl.classList.add("is-ready");
+        videoEl.play().catch(() => {});
+      });
+      videoEl.load();
+    }
+  }
 
   // Viewfinder Release Showcase (Top 3 Featured/Latest Releases + Xem thêm)
   const vfEl = document.getElementById("dx-vf-release-layout");

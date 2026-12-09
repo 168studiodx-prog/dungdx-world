@@ -2987,7 +2987,8 @@
 .dx-lw-stage {
   position: relative;
   width: 100%;
-  overflow: visible;
+  overflow: clip;
+  padding-top: 8px;
 }
 
 .dx-lw-cols {
