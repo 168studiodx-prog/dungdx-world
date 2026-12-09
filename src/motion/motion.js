@@ -250,8 +250,7 @@ const LW_TRAVEL = {
 function getLwColCount(width) {
   if (width >= 1440) return 5;
   if (width >= 1024) return 4;
-  if (width >= 641) return 3;
-  return 2;
+  return 3;
 }
 
 function clamp(v, min, max) {

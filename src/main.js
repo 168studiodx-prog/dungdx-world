@@ -2,7 +2,6 @@ import "./styles/tokens.css";
 import "./styles/main.css";
 import { api, escapeHtml, loc, lockViewportZoom } from "./lib/api.js";
 import { mountHeroShader } from "./motion/hero-shader.js";
-import { mountLanyardPass } from "./motion/lanyard-pass.js";
 import {
   initHeroParallax,
   initLanyardWorkGallery,
@@ -1302,6 +1301,88 @@ function wireGlobalEvents() {
   window.addEventListener("popstate", () => navigate(window.location.pathname, false));
 }
 
+function initFooterWordmarkFX() {
+  const el = document.querySelector(".dx-footer-wordmark");
+  if (!el || el.dataset.fxReady === "1") return;
+  el.dataset.fxReady = "1";
+
+  const raw = el.textContent || "DŨNG D.X";
+  el.innerHTML = Array.from(raw)
+    .map((ch) =>
+      ch === " "
+        ? `<span class="dx-fw-space" aria-hidden="true">&nbsp;</span>`
+        : `<span class="dx-fw-char" aria-hidden="true">${escapeHtml(ch)}</span>`
+    )
+    .join("");
+
+  const chars = Array.from(el.querySelectorAll(".dx-fw-char"));
+  if (!chars.length) return;
+  const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let clearTimer = 0;
+
+  const applyWave = (clientX) => {
+    el.classList.add("is-interacting");
+    if (reduced) return;
+    chars.forEach((ch) => {
+      const r = ch.getBoundingClientRect();
+      const center = r.left + r.width * 0.5;
+      const dist = Math.abs(clientX - center);
+      const radius = Math.max(120, r.width * 2.2);
+      const t = Math.max(0, 1 - dist / radius);
+      const lift = -(t * t * 14);
+      const scale = 1 + t * 0.08;
+      ch.style.transform = `translate3d(0, ${lift.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+      ch.style.color = t > 0.35 ? "#ffffff" : "";
+    });
+  };
+
+  const resetWave = () => {
+    el.classList.remove("is-interacting");
+    chars.forEach((ch) => {
+      ch.style.transform = "";
+      ch.style.color = "";
+    });
+  };
+
+  el.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;
+    window.clearTimeout(clearTimer);
+    applyWave(e.clientX);
+  });
+
+  el.addEventListener("pointerleave", resetWave);
+
+  el.addEventListener(
+    "touchstart",
+    (e) => {
+      const touch = e.touches && e.touches[0];
+      if (!touch) return;
+      window.clearTimeout(clearTimer);
+      applyWave(touch.clientX);
+    },
+    { passive: true }
+  );
+
+  el.addEventListener(
+    "touchmove",
+    (e) => {
+      const touch = e.touches && e.touches[0];
+      if (!touch) return;
+      window.clearTimeout(clearTimer);
+      applyWave(touch.clientX);
+    },
+    { passive: true }
+  );
+
+  const scheduleReset = () => {
+    window.clearTimeout(clearTimer);
+    clearTimer = window.setTimeout(resetWave, 420);
+  };
+
+  el.addEventListener("touchend", scheduleReset, { passive: true });
+  el.addEventListener("touchcancel", scheduleReset, { passive: true });
+}
+
 document.addEventListener("DOMContentLoaded", async () => {
   lockViewportZoom();
   const savedLang = readJsonStorage(LANG_KEY, "vi");
@@ -1312,18 +1393,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   updateNotifDot();
   wireGlobalEvents();
 
-  // Mount Hero WebGL shader, Lanyard Pass, Parallax & Scroll reveals
+  // Mount Hero WebGL shader, Parallax & Scroll reveals
   const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!reduced) {
     mountHeroShader(document.getElementById("dx-hero-shader"));
   }
-  mountLanyardPass(
-    document.getElementById("dx-lanyard-layer"),
-    document.getElementById("dx-lanyard-canvas"),
-    document.getElementById("dx-lanyard-card")
-  );
   initHeroParallax();
   initScrollReveals(document);
+  initFooterWordmarkFX();
 
   try {
     const [siteRes, authRes, cartRes, reactRes] = await Promise.allSettled([
