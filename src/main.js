@@ -22,7 +22,6 @@ import {
 
 const LANG_KEY = "dx_lang_v1";
 const CONSENT_KEY = "dx_cookie_consent_v1";
-const SAVED_KEY = "dx_saved_content_v1";
 const NOTIF_READ_KEY = "dx_notif_read_v1";
 
 const REACTION_EMOJIS = [
@@ -42,7 +41,6 @@ const state = {
   cart: { items: [], subtotalVnd: 0, totalQuantity: 0 },
   orders: [],
   reactions: {},
-  savedIds: [],
   notifsRead: false,
   contentFilter: "all",
   galleryCollection: "all",
@@ -435,39 +433,95 @@ function hydrateHome() {
     }
   }
 
-  // Viewfinder Release Showcase (Lanyard Services pattern)
+function openReleaseModal(item) {
+  if (!item) return;
+  const roleLabel = loc(item.role, state.lang) || (item.category === "release" ? "Released" : "Producer");
+  const titleText = typeof item.title === "string" ? item.title : loc(item.title, state.lang);
+  openModal(titleText, (mBody) => {
+    mBody.innerHTML = `
+      <div class="dx-release-modal-grid">
+        <div class="dx-release-modal-art">
+          <img src="${escapeHtml(item.image)}" alt="${escapeHtml(titleText)}" />
+        </div>
+        <div class="dx-release-modal-info">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="dx-badge-tag ${
+              item.category === "release" ? "is-red" : "is-muted"
+            }">${escapeHtml(roleLabel)}</span>
+            <span class="dx-mono-muted">${escapeHtml(item.date || "")}</span>
+          </div>
+          <h3 class="dx-display" style="margin:0;font-size:clamp(1.6rem,3.4vw,2.4rem);line-height:1;">${escapeHtml(
+            titleText
+          )}</h3>
+          <div class="dx-card-text" style="color:#fff;font-weight:500;">${escapeHtml(
+            item.artists || ""
+          )}</div>
+          ${
+            item.album
+              ? `<div class="dx-mono-muted">${escapeHtml(item.album)}</div>`
+              : ""
+          }
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;">
+            ${
+              item.appleMusicUrl
+                ? `<a href="${escapeHtml(
+                    item.appleMusicUrl
+                  )}" target="_blank" rel="noopener noreferrer" class="dx-btn-red">APPLE MUSIC ↗</a>`
+                : ""
+            }
+            ${
+              item.spotifyUrl
+                ? `<a href="${escapeHtml(
+                    item.spotifyUrl
+                  )}" target="_blank" rel="noopener noreferrer" class="dx-btn-primary">SPOTIFY ↗</a>`
+                : ""
+            }
+            ${
+              item.youtubeUrl
+                ? `<a href="${escapeHtml(
+                    item.youtubeUrl
+                  )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn">YOUTUBE ↗</a>`
+                : ""
+            }
+          </div>
+        </div>
+      </div>
+    `;
+    const rb = buildReactionsBar(item.id);
+    rb.classList.add("is-inline");
+    mBody.appendChild(rb);
+  });
+}
+
+  // Viewfinder Release Showcase (Top 3 Featured/Latest Releases + Xem thêm)
   const vfEl = document.getElementById("dx-vf-release-layout");
   if (vfEl) {
-    const socials = data.artist?.socials || [];
-    const socialMap = Object.fromEntries(socials.map((s) => [s.id, s.url]));
+    const isVi = state.lang === "vi";
+    const releases = Array.isArray(data.contents) ? data.contents : [];
+    const featured = releases.filter((r) => r.featured);
+    const top3 = (featured.length >= 3 ? featured : releases).slice(0, 3);
+    const moreItem = releases.find((r) => !top3.includes(r)) || releases[3] || releases[0];
+
     const rows = [
-      {
-        idx: "01",
-        title: "YOUTUBE",
-        url: socialMap.youtube,
-        img: "/assets/images/hero-dx.jpg",
-        badge: "VIDEO",
-      },
-      {
-        idx: "02",
-        title: "SPOTIFY",
-        url: socialMap.spotify,
-        img: "/assets/images/portrait-dx.jpg",
-        badge: "STREAMING",
-      },
-      {
-        idx: "03",
-        title: "APPLE MUSIC",
-        url: socialMap.applemusic,
-        img: "/assets/gallery/ang-45.jpg",
-        badge: "LOSSLESS",
-      },
+      ...top3.map((item, i) => ({
+        idx: String(i + 1).padStart(2, "0"),
+        title: typeof item.title === "string" ? item.title : loc(item.title, state.lang),
+        sub: item.artists || "",
+        rightMeta: item.year || (item.date ? item.date.slice(0, 4) : ""),
+        img: item.image,
+        badge: `${loc(item.role, state.lang)} · ${item.year || ""}`.trim(),
+        item,
+      })),
       {
         idx: "04",
-        title: state.lang === "vi" ? "NỘI DUNG" : "CONTENT",
+        title: isVi ? "XEM THÊM" : "VIEW MORE",
+        sub: `${releases.length} ${
+          isVi ? "sản phẩm đã phát hành & sản xuất" : "releases & production credits"
+        }`,
+        rightMeta: "",
         route: "/contents",
-        img: "/assets/gallery/dx-01.jpg",
-        badge: "168 STUDIO",
+        img: moreItem?.image || "/assets/images/portrait-dx.jpg",
+        badge: `${releases.length} ${isVi ? "SẢN PHẨM" : "RELEASES"}`,
       },
     ];
 
@@ -481,16 +535,18 @@ function hydrateHome() {
         </div>
         ${rows
           .map(
-            (r) => `
-          <a href="${escapeHtml(r.url || r.route || "/contents")}" ${
-              r.url ? 'target="_blank" rel="noopener noreferrer"' : `data-route="${escapeHtml(r.route)}"`
+            (r, idx) => `
+          <a href="${escapeHtml(r.route || r.item?.appleMusicUrl || "/contents")}" ${
+              r.route ? `data-route="${escapeHtml(r.route)}"` : `data-release-idx="${idx}"`
             } class="dx-vf-item">
             <div class="dx-vf-item-main">
               <div class="dx-vf-item-title">${escapeHtml(r.title)}</div>
+              ${r.sub ? `<div class="dx-vf-item-sub">${escapeHtml(r.sub)}</div>` : ""}
             </div>
             <div class="dx-vf-item-right">
+              ${r.rightMeta ? `<span class="dx-mono-muted">${escapeHtml(r.rightMeta)}</span>` : ""}
               <span class="dx-vf-item-idx">(${r.idx})</span>
-              <span>${r.url ? "↗" : "→"}</span>
+              <span>→</span>
             </div>
           </a>`
           )
@@ -507,6 +563,7 @@ function hydrateHome() {
               <strong style="font-family:var(--dx-font-display);font-size:24px;text-transform:uppercase;color:#fff;">${escapeHtml(
                 r.title
               )}</strong>
+              ${r.sub ? `<span class="dx-mono-muted">${escapeHtml(r.sub)}</span>` : ""}
             </div>
           </div>`
           )
@@ -517,6 +574,13 @@ function hydrateHome() {
       a.addEventListener("click", (e) => {
         e.preventDefault();
         navigate(a.getAttribute("data-route"));
+      });
+    });
+    vfEl.querySelectorAll("[data-release-idx]").forEach((a) => {
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        const r = rows[Number(a.getAttribute("data-release-idx"))];
+        if (r?.item) openReleaseModal(r.item);
       });
     });
     initViewfinderList(vfEl);
@@ -566,39 +630,72 @@ async function renderSubpage(route) {
   container.innerHTML = "";
 
   if (route === "/contents") {
+    const isVi = state.lang === "vi";
+    const allReleases = Array.isArray(data.contents) ? data.contents : [];
+    if (!["all", "release", "production"].includes(state.contentFilter)) {
+      state.contentFilter = "all";
+    }
+    const releaseCount = allReleases.filter((c) => c.category === "release").length;
+    const prodCount = allReleases.filter((c) => c.category === "production").length;
+    const socials = data.artist?.socials || [];
+    const socialMap = Object.fromEntries(socials.map((s) => [s.id, s.url]));
+
     const hdr = document.createElement("div");
     hdr.className = "dx-page-header";
     hdr.innerHTML = `
       <div>
-        <span class="dx-index">${state.lang === "vi" ? "(NỘI DUNG)" : "(CONTENT)"}</span>
+        <div class="dx-section-kicker">
+          <span class="dx-index">${isVi ? "(ÂM NHẠC)" : "(DISCOGRAPHY)"}</span>
+          <span class="dx-mono-muted">— ${allReleases.length} ${
+      isVi ? "SẢN PHẨM" : "RELEASES"
+    }</span>
+        </div>
         <h2 class="dx-page-title" style="margin-top:6px;">${
-          state.lang === "vi"
-            ? 'NỘI DUNG <em class="dx-serif-accent">hub</em>'
-            : 'CONTENT <em class="dx-serif-accent">hub</em>'
+          isVi
+            ? 'ÂM NHẠC <em class="dx-serif-accent">&amp; sản phẩm</em>'
+            : 'MUSIC <em class="dx-serif-accent">&amp; releases</em>'
         }</h2>
       </div>
-      <a href="/gallery" class="dx-outline-btn" data-route="/gallery">${
-        state.lang === "vi" ? "THƯ VIỆN ẢNH" : "GALLERY"
-      } (${(data.artist?.workGallery || []).length}) →</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${
+          socialMap.spotify
+            ? `<a href="${escapeHtml(
+                socialMap.spotify
+              )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn">SPOTIFY ↗</a>`
+            : ""
+        }
+        ${
+          socialMap.applemusic
+            ? `<a href="${escapeHtml(
+                socialMap.applemusic
+              )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn">APPLE MUSIC ↗</a>`
+            : ""
+        }
+        ${
+          socialMap.youtube
+            ? `<a href="${escapeHtml(
+                socialMap.youtube
+              )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn">YOUTUBE ↗</a>`
+            : ""
+        }
+      </div>
     `;
-    hdr.querySelector("[data-route]")?.addEventListener("click", (e) => {
-      e.preventDefault();
-      navigate("/gallery");
-    });
     container.appendChild(hdr);
 
     const filterBar = document.createElement("div");
     filterBar.className = "dx-filter-bar";
     [
-      { id: "all", vi: "Tất cả", en: "All" },
-      { id: "music", vi: "Âm nhạc", en: "Music" },
-      { id: "video", vi: "Video", en: "Video" },
-      { id: "gallery", vi: "Hình ảnh", en: "Gallery" },
+      { id: "all", label: `${isVi ? "Tất cả" : "All"} (${allReleases.length})` },
+      { id: "release", label: `${isVi ? "Đã phát hành" : "Released"} (${releaseCount})` },
+      {
+        id: "production",
+        label: `${isVi ? "Tham gia sản xuất" : "Production Credits"} (${prodCount})`,
+      },
     ].forEach((cat) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = `dx-filter-btn ${state.contentFilter === cat.id ? "is-active" : ""}`;
-      b.textContent = state.lang === "vi" ? cat.vi : cat.en;
+      b.textContent = cat.label;
       b.addEventListener("click", () => {
         state.contentFilter = cat.id;
         renderSubpage("/contents");
@@ -607,63 +704,141 @@ async function renderSubpage(route) {
     });
     container.appendChild(filterBar);
 
-    const grid = document.createElement("div");
-    grid.className = "dx-grid-3";
-    (data.contents || [])
-      .filter((c) => state.contentFilter === "all" || c.category === state.contentFilter)
-      .forEach((item, idx) => {
-        const isSaved = state.savedIds.includes(item.id);
-        const summary = loc(item.summary, state.lang);
+    const filtered = allReleases.filter(
+      (c) => state.contentFilter === "all" || c.category === state.contentFilter
+    );
+
+    if (filtered.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "dx-panel";
+      empty.innerHTML = `<p class="dx-card-text">${
+        isVi ? "Chưa có sản phẩm trong mục này." : "No releases in this filter."
+      }</p>`;
+      container.appendChild(empty);
+      return;
+    }
+
+    const heroItem = filtered[0];
+    const heroTitle =
+      typeof heroItem.title === "string" ? heroItem.title : loc(heroItem.title, state.lang);
+    const heroRole = loc(heroItem.role, state.lang);
+    const heroCard = document.createElement("section");
+    heroCard.className = "dx-release-hero";
+    heroCard.innerHTML = `
+      <button type="button" class="dx-release-hero-art" aria-label="${escapeHtml(heroTitle)}">
+        <img src="${escapeHtml(heroItem.image)}" alt="${escapeHtml(heroTitle)}" />
+      </button>
+      <div class="dx-release-hero-body">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="dx-badge-tag is-red">${isVi ? "MỚI NHẤT" : "LATEST"}</span>
+          <span class="dx-badge-tag is-muted">${escapeHtml(heroRole)}</span>
+          <span class="dx-mono-muted">${escapeHtml(heroItem.date || "")}</span>
+        </div>
+        <h3 class="dx-display" style="margin:0;font-size:clamp(2rem,4.5vw,3.5rem);line-height:0.96;">${escapeHtml(
+          heroTitle
+        )}</h3>
+        <div style="font-size:16px;font-weight:500;color:#fff;">${escapeHtml(
+          heroItem.artists || ""
+        )}</div>
+        ${
+          heroItem.album
+            ? `<div class="dx-mono-muted">${escapeHtml(heroItem.album)}</div>`
+            : ""
+        }
+        <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:6px;">
+          ${
+            heroItem.appleMusicUrl
+              ? `<a href="${escapeHtml(
+                  heroItem.appleMusicUrl
+                )}" target="_blank" rel="noopener noreferrer" class="dx-btn-red">APPLE MUSIC ↗</a>`
+              : ""
+          }
+          ${
+            heroItem.spotifyUrl
+              ? `<a href="${escapeHtml(
+                  heroItem.spotifyUrl
+                )}" target="_blank" rel="noopener noreferrer" class="dx-btn-primary">SPOTIFY ↗</a>`
+              : ""
+          }
+          ${
+            heroItem.youtubeUrl
+              ? `<a href="${escapeHtml(
+                  heroItem.youtubeUrl
+                )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn">YOUTUBE ↗</a>`
+              : ""
+          }
+        </div>
+      </div>
+    `;
+    heroCard.querySelector(".dx-release-hero-art").addEventListener("click", () => {
+      openReleaseModal(heroItem);
+    });
+    const heroReact = buildReactionsBar(heroItem.id);
+    heroReact.classList.add("is-inline");
+    heroCard.querySelector(".dx-release-hero-body").appendChild(heroReact);
+    container.appendChild(heroCard);
+
+    if (filtered.length > 1) {
+      const grid = document.createElement("div");
+      grid.className = "dx-release-grid";
+      filtered.slice(1).forEach((item, idx) => {
+        const titleText =
+          typeof item.title === "string" ? item.title : loc(item.title, state.lang);
+        const roleLabel = loc(item.role, state.lang);
         const card = document.createElement("article");
-        card.className = "dx-card";
+        card.className = "dx-release-card";
         card.innerHTML = `
-          <div class="dx-thumb-wrap"><img class="dx-card-thumb" src="${escapeHtml(item.image)}" alt="${escapeHtml(
-          loc(item.title, state.lang)
-        )}" /></div>
-          <div class="dx-card-body">
-            <div class="dx-card-meta">
-              <span class="dx-index">(${String(idx + 1).padStart(2, "0")}) · ${escapeHtml(
-          item.category.toUpperCase()
-        )}</span>
-              <span>${escapeHtml(item.date)}</span>
-            </div>
-            <h3 class="dx-card-heading">${escapeHtml(loc(item.title, state.lang))}</h3>
-            ${summary ? `<p class="dx-card-text">${escapeHtml(summary)}</p>` : ""}
-            <div class="dx-card-actions">
-              <button type="button" class="dx-btn-primary" data-view-btn>${
-                state.lang === "vi" ? "XEM" : "VIEW"
-              }</button>
-              <button type="button" class="dx-outline-btn" data-save-btn>${
-                isSaved
-                  ? state.lang === "vi"
-                    ? "★ ĐÃ LƯU"
-                    : "★ SAVED"
-                  : state.lang === "vi"
-                  ? "☆ LƯU"
-                  : "☆ SAVE"
-              }</button>
+          <button type="button" class="dx-release-cover" aria-label="${escapeHtml(titleText)}">
+            <img src="${escapeHtml(item.image)}" alt="${escapeHtml(
+          titleText
+        )}" loading="lazy" decoding="async" />
+            <span class="dx-release-idx">(${String(idx + 2).padStart(2, "0")})</span>
+            <span class="dx-badge-tag ${
+              item.category === "release" ? "is-red" : "is-muted"
+            } dx-release-role">${escapeHtml(roleLabel)}</span>
+          </button>
+          <div class="dx-release-body">
+            <div class="dx-mono-muted">${escapeHtml(item.date || "")}</div>
+            <h3 class="dx-release-title"><button type="button" class="dx-release-title-btn">${escapeHtml(
+              titleText
+            )}</button></h3>
+            <div class="dx-release-artists">${escapeHtml(item.artists || "")}</div>
+            ${item.album ? `<div class="dx-release-album">${escapeHtml(item.album)}</div>` : ""}
+            <div class="dx-release-links">
+              ${
+                item.appleMusicUrl
+                  ? `<a href="${escapeHtml(
+                      item.appleMusicUrl
+                    )}" target="_blank" rel="noopener noreferrer">Apple Music ↗</a>`
+                  : ""
+              }
+              ${
+                item.spotifyUrl
+                  ? `<a href="${escapeHtml(
+                      item.spotifyUrl
+                    )}" target="_blank" rel="noopener noreferrer">Spotify ↗</a>`
+                  : ""
+              }
+              ${
+                item.youtubeUrl
+                  ? `<a href="${escapeHtml(
+                      item.youtubeUrl
+                    )}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>`
+                  : ""
+              }
             </div>
           </div>
         `;
-        card.querySelector("[data-view-btn]").addEventListener("click", () => {
-          openModal(loc(item.title, state.lang), (mBody) => {
-            mBody.innerHTML = `
-              <img src="${escapeHtml(item.image)}" alt="" style="width:100%;border:1px solid var(--dx-border);margin-bottom:14px;" />
-              ${summary ? `<p class="dx-card-text" style="margin-bottom:12px;">${escapeHtml(summary)}</p>` : ""}
-            `;
-            mBody.appendChild(buildReactionsBar(item.id));
-          });
+        card.querySelector(".dx-release-cover").addEventListener("click", () => {
+          openReleaseModal(item);
         });
-        card.querySelector("[data-save-btn]").addEventListener("click", () => {
-          const i = state.savedIds.indexOf(item.id);
-          if (i === -1) state.savedIds.push(item.id);
-          else state.savedIds.splice(i, 1);
-          writeJsonStorage(SAVED_KEY, state.savedIds);
-          renderSubpage("/contents");
+        card.querySelector(".dx-release-title-btn").addEventListener("click", () => {
+          openReleaseModal(item);
         });
         grid.appendChild(card);
       });
-    container.appendChild(grid);
+      container.appendChild(grid);
+    }
     return;
   }
 
@@ -1323,7 +1498,6 @@ function wireGlobalEvents() {
 document.addEventListener("DOMContentLoaded", async () => {
   const savedLang = readJsonStorage(LANG_KEY, "vi");
   state.lang = savedLang === "en" ? "en" : "vi";
-  state.savedIds = readJsonStorage(SAVED_KEY, []);
   state.notifsRead = Boolean(readJsonStorage(NOTIF_READ_KEY, false));
   syncLangUI();
 

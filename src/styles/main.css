@@ -1112,11 +1112,11 @@
 
 .dx-vf-preview-stage {
   position: relative;
-  aspect-ratio: 4 / 5;
-  max-height: 460px;
+  aspect-ratio: 1 / 1;
+  max-height: 400px;
   margin: 0 auto;
   width: 100%;
-  max-width: 380px;
+  max-width: 400px;
 }
 
 .dx-vf-preview-card {
@@ -1728,6 +1728,241 @@
   background: var(--dx-accent);
   border-color: var(--dx-accent);
   color: #ffffff;
+}
+
+.dx-reactions-bar.is-inline {
+  position: static;
+  margin: 12px 0 0;
+  justify-content: flex-start;
+  box-shadow: none;
+}
+
+/* ---------- DISCOGRAPHY / RELEASE ARCHIVE ---------- */
+.dx-release-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+  background: var(--dx-surface);
+  border: 1px solid var(--dx-border-strong);
+  padding: 24px;
+  margin-bottom: 28px;
+}
+
+@media (max-width: 860px) {
+  .dx-release-hero {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 18px;
+  }
+}
+
+.dx-release-hero-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 1px solid var(--dx-border-strong);
+  background: var(--dx-bg);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.dx-release-hero-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 420ms var(--dx-ease);
+}
+
+.dx-release-hero-art:hover img {
+  transform: scale(1.04);
+}
+
+.dx-release-hero-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dx-release-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+}
+
+@media (max-width: 1024px) {
+  .dx-release-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .dx-release-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dx-release-card {
+  display: flex;
+  flex-direction: column;
+  background: var(--dx-surface);
+  border: 1px solid var(--dx-border);
+  overflow: hidden;
+  transition: border-color 260ms var(--dx-ease);
+}
+
+.dx-release-card:hover {
+  border-color: var(--dx-accent);
+}
+
+.dx-release-cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--dx-border);
+  background: var(--dx-bg);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.dx-release-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 420ms var(--dx-ease);
+}
+
+.dx-release-card:hover .dx-release-cover img {
+  transform: scale(1.04);
+}
+
+.dx-release-idx {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 8px;
+  background: rgba(7, 7, 7, 0.85);
+  border: 1px solid var(--dx-border-strong);
+  color: #ffffff;
+  font-family: var(--dx-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.dx-release-role {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  background: rgba(7, 7, 7, 0.88);
+}
+
+.dx-release-role.is-red {
+  background: var(--dx-accent);
+}
+
+.dx-release-body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 6px;
+}
+
+.dx-release-title {
+  margin: 0;
+  line-height: 1.2;
+}
+
+.dx-release-title-btn {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dx-text);
+  font-family: var(--dx-font-display);
+  font-size: 22px;
+  font-weight: 700;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  transition: color 160ms ease;
+}
+
+.dx-release-title-btn:hover {
+  color: var(--dx-accent);
+}
+
+.dx-release-artists {
+  font-size: 13px;
+  color: var(--dx-text-body);
+}
+
+.dx-release-album {
+  font-family: var(--dx-font-mono);
+  font-size: 11px;
+  color: var(--dx-text-muted);
+}
+
+.dx-release-links {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--dx-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-family: var(--dx-font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dx-release-links a {
+  color: var(--dx-text-muted);
+  text-decoration: none;
+  transition: color 150ms ease;
+}
+
+.dx-release-links a:hover {
+  color: var(--dx-accent);
+}
+
+.dx-release-modal-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  margin-bottom: 14px;
+}
+
+@media (max-width: 600px) {
+  .dx-release-modal-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dx-release-modal-art {
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--dx-border-strong);
+  overflow: hidden;
+  background: var(--dx-bg);
+}
+
+.dx-release-modal-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dx-release-modal-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* ---------- SHOP, PRODUCT DETAIL, STICKY BAR, CHECKOUT & ORDERS ---------- */

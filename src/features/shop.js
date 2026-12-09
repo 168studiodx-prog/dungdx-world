@@ -162,7 +162,7 @@ export function renderHomeMerchSpotlight(container, ctx) {
   }
 
   const name = loc(item.name, ctx.lang);
-  const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["One Size"];
+  const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["90x90cm"];
   const colors = Array.isArray(item.colors) ? item.colors : [];
   let selectedSize = sizes[0];
   let selectedColor = colors[0]?.id || "";
@@ -314,14 +314,12 @@ export function renderShopCatalog(container, ctx) {
   if (filtered.length === 0) {
     const empty = document.createElement("div");
     empty.className = "dx-panel";
-    empty.style.maxWidth = "480px";
+    empty.style.maxWidth = "420px";
     empty.innerHTML = `
-      <span class="dx-index">${ctx.lang === "vi" ? "(SẮP RA MẮT)" : "(DROP)"}</span>
-      <h3 class="dx-card-heading" style="margin:8px 0 14px;">${
+      <h3 class="dx-display" style="margin:0;font-size:28px;letter-spacing:0.02em;">${
         ctx.lang === "vi" ? "SẮP RA MẮT" : "COMING SOON"
       }</h3>
     `;
-    empty.appendChild(ctx.buildWaitlistForm("shop", ctx.lang === "vi" ? "Nhận thông báo" : "Notify me"));
     container.appendChild(empty);
     return;
   }
@@ -330,7 +328,7 @@ export function renderShopCatalog(container, ctx) {
   grid.className = "dx-merch-grid";
   filtered.forEach((item, idx) => {
     const soldOut = item.inStock === false;
-    const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["One Size"];
+    const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["90x90cm"];
     const colors = Array.isArray(item.colors) ? item.colors : [];
     let selectedSize = sizes[0];
     let selectedColor = colors[0]?.id || "";
@@ -445,7 +443,7 @@ export function renderProductDetail(container, productId, ctx) {
   }
 
   const images = Array.isArray(item.images) && item.images.length ? item.images : [item.image];
-  const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["One Size"];
+  const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["90x90cm"];
   const colors = Array.isArray(item.colors) ? item.colors : [];
   let selectedSize = sizes[0];
   let selectedColor = colors[0] || null;
