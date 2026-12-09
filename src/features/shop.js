@@ -270,9 +270,7 @@ export function renderShopCatalog(container, ctx) {
     <div>
       <span class="dx-index">${ctx.lang === "vi" ? "(CỬA HÀNG)" : "(SHOP)"}</span>
       <h2 class="dx-page-title" style="margin-top:6px;">${
-        ctx.lang === "vi"
-          ? 'CỬA HÀNG <em class="dx-serif-accent">chính thức</em>'
-          : 'OFFICIAL <em class="dx-serif-accent">shop</em>'
+        ctx.lang === "vi" ? "CỬA HÀNG" : "SHOP"
       }</h2>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">

@@ -31,7 +31,6 @@
   "rewrites": [
     { "source": "/contents", "destination": "/" },
     { "source": "/gallery", "destination": "/" },
-    { "source": "/tour", "destination": "/" },
     { "source": "/shop", "destination": "/" },
     { "source": "/shop/:id", "destination": "/" },
     { "source": "/checkout", "destination": "/" },

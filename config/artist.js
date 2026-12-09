@@ -1,6 +1,6 @@
 /**
  * Central configuration for Dũng D.x's official full-stack website.
- * Update social URLs, release embeds, content items, tour dates, and shop catalog here.
+ * Update social URLs, release embeds, content items, and shop catalog here.
  */
 export const ARTIST_CONFIG = {
   artist: {
@@ -10,9 +10,26 @@ export const ARTIST_CONFIG = {
     tagline: "Dũng D.x's World",
     description: "Dũng D.x — 168 Studio.",
     company: "168 Studio",
+    realName: "Nguyễn Quang Dũng",
+    birthYear: "2000",
+    hometown: { vi: "Hưng Yên", en: "Hung Yen, Vietnam" },
+    roles: {
+      vi: "Producer · Nhạc sĩ · Ca sĩ",
+      en: "Producer · Songwriter · Vocalist",
+    },
     bio: {
-      en: "Dũng D.x — 168 Studio.",
-      vi: "Dũng D.x — 168 Studio.",
+      vi: "Dũng D.x (Nguyễn Quang Dũng, sinh năm 2000 tại Hưng Yên) là nhà sản xuất âm nhạc, nhạc sĩ và ca sĩ thuộc 168 Studio.",
+      en: "Dũng D.x (Nguyễn Quang Dũng, born 2000 in Hung Yen) is a Vietnamese music producer, songwriter, and artist at 168 Studio.",
+    },
+    bioParagraphs: {
+      vi: [
+        "Dũng D.x (tên thật Nguyễn Quang Dũng, sinh năm 2000, quê Hưng Yên) là gương mặt trẻ đứng sau nhiều sản phẩm nổi bật của nhạc Việt. Xuất phát từ phòng thu với vai trò producer, anh từng tham gia sản xuất âm nhạc cho các chương trình lớn như Anh Trai \"Say Hi\", Rap Việt mùa 4, Our Song Việt Nam, nhạc phim Bộ Tứ Báo Thủ cùng nhiều ca khúc hợp tác với RHYDER và CAPTAIN BOY như Chân Thành, I'm Thinking About You, SOS, Người Tình Của Nắng và Ừ Thì Chia Tay.",
+        "Ra mắt ca khúc \"Là Người Việt Nam\" nhân dịp Quốc khánh 2/9, Dũng D.x chính thức bước ra ánh sáng trong vai trò ca sĩ kiêm sáng tác và sản xuất — mang đến góc nhìn chân thành của thế hệ trẻ lớn lên giữa thời bình, tri ân thế hệ đi trước và đối diện những áp lực vô hình trên hành trình khẳng định bản thân.",
+      ],
+      en: [
+        "Dũng D.x (born Nguyễn Quang Dũng in 2000 in Hung Yen) is a Vietnamese producer, songwriter, and vocalist with 168 Studio. Starting behind the studio console, he contributed production work to major music programs and films including Anh Trai \"Say Hi\", Rap Viet Season 4, Our Song Vietnam, and the Bộ Tứ Báo Thủ soundtrack, alongside collaborations with RHYDER and CAPTAIN BOY such as Chân Thành, I'm Thinking About You, SOS, Người Tình Của Nắng, and Ừ Thì Chia Tay.",
+        "With the release of \"Là Người Việt Nam\" for Vietnam's National Day (September 2), Dũng D.x stepped into the spotlight as a performing artist—voicing the quiet struggles, gratitude, and pride of a young generation growing up in peacetime.",
+      ],
     },
     milestones: [],
     featuredRelease: {
@@ -753,18 +770,6 @@ export const ARTIST_CONFIG = {
       category: { en: "Shop", vi: "Shop" },
     },
   ],
-  tour: {
-    status: "upcoming",
-    headline: {
-      en: "NO TOUR DATES YET",
-      vi: "CHƯA CÓ LỊCH DIỄN",
-    },
-    description: {
-      en: "",
-      vi: "",
-    },
-    events: [],
-  },
   shop: {
     status: "open",
     currency: "VND",

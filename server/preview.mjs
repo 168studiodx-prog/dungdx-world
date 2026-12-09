@@ -32,7 +32,6 @@ const SPA_ROUTES = new Set([
   "/",
   "/contents",
   "/gallery",
-  "/tour",
   "/shop",
   "/checkout",
   "/orders",

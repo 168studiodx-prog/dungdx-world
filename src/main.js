@@ -42,7 +42,6 @@ const state = {
   orders: [],
   reactions: {},
   notifsRead: false,
-  contentFilter: "all",
   galleryCollection: "all",
   galleryMode: "grid",
   shopCategory: "all",
@@ -519,9 +518,7 @@ function hydrateHome() {
       {
         idx: "04",
         title: isVi ? "XEM THÊM" : "VIEW MORE",
-        sub: `${releases.length} ${
-          isVi ? "sản phẩm đã phát hành & sản xuất" : "releases & production credits"
-        }`,
+        sub: "",
         rightMeta: "",
         route: "/contents",
         img: moreItem?.image || "/assets/images/portrait-dx.jpg",
@@ -639,11 +636,6 @@ async function renderSubpage(route) {
   if (route === "/contents") {
     const isVi = state.lang === "vi";
     const allReleases = Array.isArray(data.contents) ? data.contents : [];
-    if (!["all", "release", "production"].includes(state.contentFilter)) {
-      state.contentFilter = "all";
-    }
-    const releaseCount = allReleases.filter((c) => c.category === "release").length;
-    const prodCount = allReleases.filter((c) => c.category === "production").length;
     const socials = data.artist?.socials || [];
     const socialMap = Object.fromEntries(socials.map((s) => [s.id, s.url]));
 
@@ -658,9 +650,7 @@ async function renderSubpage(route) {
     }</span>
         </div>
         <h2 class="dx-page-title" style="margin-top:6px;">${
-          isVi
-            ? 'ÂM NHẠC <em class="dx-serif-accent">&amp; sản phẩm</em>'
-            : 'MUSIC <em class="dx-serif-accent">&amp; releases</em>'
+          isVi ? "ÂM NHẠC" : "MUSIC"
         }</h2>
       </div>
       <div>
@@ -676,43 +666,17 @@ async function renderSubpage(route) {
     `;
     container.appendChild(hdr);
 
-    const filterBar = document.createElement("div");
-    filterBar.className = "dx-filter-bar";
-    [
-      { id: "all", label: `${isVi ? "Tất cả" : "All"} (${allReleases.length})` },
-      { id: "release", label: `${isVi ? "Đã phát hành" : "Released"} (${releaseCount})` },
-      {
-        id: "production",
-        label: `${isVi ? "Tham gia sản xuất" : "Production Credits"} (${prodCount})`,
-      },
-    ].forEach((cat) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = `dx-filter-btn ${state.contentFilter === cat.id ? "is-active" : ""}`;
-      b.textContent = cat.label;
-      b.addEventListener("click", () => {
-        state.contentFilter = cat.id;
-        renderSubpage("/contents");
-      });
-      filterBar.appendChild(b);
-    });
-    container.appendChild(filterBar);
-
-    const filtered = allReleases.filter(
-      (c) => state.contentFilter === "all" || c.category === state.contentFilter
-    );
-
-    if (filtered.length === 0) {
+    if (allReleases.length === 0) {
       const empty = document.createElement("div");
       empty.className = "dx-panel";
       empty.innerHTML = `<p class="dx-card-text">${
-        isVi ? "Chưa có sản phẩm trong mục này." : "No releases in this filter."
+        isVi ? "Chưa có sản phẩm trong mục này." : "No releases available yet."
       }</p>`;
       container.appendChild(empty);
       return;
     }
 
-    const heroItem = filtered[0];
+    const heroItem = allReleases[0];
     const heroTitle =
       typeof heroItem.title === "string" ? heroItem.title : loc(heroItem.title, state.lang);
     const heroRole = loc(heroItem.role, state.lang);
@@ -749,10 +713,10 @@ async function renderSubpage(route) {
     });
     container.appendChild(heroCard);
 
-    if (filtered.length > 1) {
+    if (allReleases.length > 1) {
       const grid = document.createElement("div");
       grid.className = "dx-release-grid";
-      filtered.slice(1).forEach((item, idx) => {
+      allReleases.slice(1).forEach((item, idx) => {
         const titleText =
           typeof item.title === "string" ? item.title : loc(item.title, state.lang);
         const roleLabel = loc(item.role, state.lang);
@@ -809,9 +773,7 @@ async function renderSubpage(route) {
       state.lang === "vi" ? "ẢNH" : "FRAMES"
     }</span></div>
         <h2 class="dx-page-title">${
-          state.lang === "vi"
-            ? 'THƯ VIỆN <em class="dx-serif-accent dx-keep-case">Dũng D.x</em>'
-            : 'GALLERY <em class="dx-serif-accent dx-keep-case">Dũng D.x</em>'
+          state.lang === "vi" ? "THƯ VIỆN ẢNH" : "GALLERY"
         }</h2>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -917,17 +879,22 @@ async function renderSubpage(route) {
   }
 
   if (route === "/about") {
+    const isVi = state.lang === "vi";
+    const artist = data.artist || {};
     const hdr = document.createElement("div");
     hdr.className = "dx-page-header";
     hdr.innerHTML = `
       <div>
-        <span class="dx-index">${state.lang === "vi" ? "(GIỚI THIỆU)" : "(ABOUT)"}</span>
+        <span class="dx-index">${isVi ? "(GIỚI THIỆU)" : "(ABOUT)"}</span>
         <h2 class="dx-page-title" style="margin-top:6px;"><span class="dx-keep-case">Dũng D.x</span></h2>
       </div>
     `;
     container.appendChild(hdr);
 
-    const socials = data.artist?.socials || [];
+    const paragraphs = Array.isArray(artist.bioParagraphs?.[state.lang])
+      ? artist.bioParagraphs[state.lang]
+      : [loc(artist.bio, state.lang)].filter(Boolean);
+    const socials = artist.socials || [];
     const spread = document.createElement("div");
     spread.className = "dx-about-spread";
     spread.innerHTML = `
@@ -936,15 +903,30 @@ async function renderSubpage(route) {
       </div>
       <div class="dx-panel" style="justify-content:space-between;gap:24px;">
         <div>
-          <div class="dx-split-badge" style="margin-bottom:24px;">
+          <div class="dx-split-badge" style="margin-bottom:20px;">
             <span class="dx-split-badge-red">168 STUDIO</span>
-            <span class="dx-split-badge-black">HO CHI MINH CITY</span>
+            <span class="dx-split-badge-black">${
+              isVi ? "HƯNG YÊN · TP.HCM" : "HUNG YEN · HCMC"
+            }</span>
+          </div>
+          <div class="dx-about-bio">
+            ${paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}
           </div>
           <table class="dx-spec-table" style="margin-top:0;">
             <tbody>
-              <tr><th>${state.lang === "vi" ? "NGHỆ SĨ" : "ARTIST"}</th><td>Dũng D.x</td></tr>
+              <tr><th>${isVi ? "NGHỆ SĨ" : "ARTIST"}</th><td>Dũng D.x</td></tr>
+              <tr><th>${isVi ? "TÊN THẬT" : "FULL NAME"}</th><td>${escapeHtml(
+      artist.realName || "Nguyễn Quang Dũng"
+    )}</td></tr>
+              <tr><th>${isVi ? "QUÊ QUÁN" : "HOMETOWN"}</th><td>${escapeHtml(
+      loc(artist.hometown, state.lang) || (isVi ? "Hưng Yên" : "Hung Yen, Vietnam")
+    )}</td></tr>
+              <tr><th>${isVi ? "VAI TRÒ" : "ROLE"}</th><td>${escapeHtml(
+      loc(artist.roles, state.lang) ||
+        (isVi ? "Producer · Nhạc sĩ · Ca sĩ" : "Producer · Songwriter · Vocalist")
+    )}</td></tr>
               <tr><th>STUDIO</th><td>168 Studio</td></tr>
-              <tr><th>${state.lang === "vi" ? "LIÊN HỆ" : "CONTACT"}</th><td>${escapeHtml(
+              <tr><th>${isVi ? "LIÊN HỆ" : "CONTACT"}</th><td>${escapeHtml(
       data.legal?.contactEmail || "168studiodx@gmail.com"
     )}</td></tr>
             </tbody>
@@ -965,63 +947,6 @@ async function renderSubpage(route) {
       </div>
     `;
     container.appendChild(spread);
-    container.appendChild(buildReactionsBar("about-artist"));
-    return;
-  }
-
-  if (route === "/tour") {
-    const hdr = document.createElement("div");
-    hdr.className = "dx-page-header";
-    hdr.innerHTML = `
-      <div>
-        <span class="dx-index">${state.lang === "vi" ? "(LỊCH DIỄN)" : "(TOUR)"}</span>
-        <h2 class="dx-page-title" style="margin-top:6px;">${
-          state.lang === "vi"
-            ? 'LỊCH <em class="dx-serif-accent">diễn</em>'
-            : 'TOUR <em class="dx-serif-accent">dates</em>'
-        }</h2>
-      </div>
-    `;
-    container.appendChild(hdr);
-
-    const events = data.tour?.events || [];
-    if (events.length > 0) {
-      const tgrid = document.createElement("div");
-      tgrid.className = "dx-grid-2";
-      tgrid.style.marginBottom = "24px";
-      events.forEach((ev, idx) => {
-        const card = document.createElement("article");
-        card.className = "dx-panel";
-        card.innerHTML = `
-          <div class="dx-card-meta">
-            <span class="dx-index">(${String(idx + 1).padStart(2, "0")}) · ${escapeHtml(
-          loc(ev.status, state.lang)
-        )}</span>
-            <span>${escapeHtml(ev.date)}</span>
-          </div>
-          <h3 class="dx-card-heading" style="margin:10px 0 6px;">${escapeHtml(
-            loc(ev.title, state.lang)
-          )}</h3>
-          <p class="dx-card-text">${escapeHtml(ev.city)} · ${escapeHtml(ev.venue)}</p>
-        `;
-        tgrid.appendChild(card);
-      });
-      container.appendChild(tgrid);
-    } else {
-      const stage = document.createElement("div");
-      stage.className = "dx-tour-empty-stage";
-      stage.innerHTML = `
-        <span class="dx-index">${state.lang === "vi" ? "(TRẠNG THÁI)" : "(STATUS)"}</span>
-        <div class="dx-display" style="font-size:clamp(2.2rem,6vw,4.5rem);line-height:0.95;">${escapeHtml(
-          loc(data.tour?.headline, state.lang) ||
-            (state.lang === "vi" ? "CHƯA CÓ LỊCH DIỄN" : "NO TOUR DATES YET")
-        )}</div>
-      `;
-      stage.appendChild(buildWaitlistForm("tour", state.lang === "vi" ? "Nhận thông báo" : "Notify me"));
-      container.appendChild(stage);
-    }
-
-    container.appendChild(buildReactionsBar("tour-schedule"));
     return;
   }
 
@@ -1058,15 +983,13 @@ async function renderSubpage(route) {
       <div>
         <div class="dx-section-kicker"><span class="dx-index">${
           state.lang === "vi" ? "(TÀI KHOẢN)" : "(ACCOUNT)"
-        }</span><span class="dx-mono-muted">— MY WORLD</span></div>
+        }</span></div>
         <h2 class="dx-page-title">${
-          state.lang === "vi"
-            ? 'TÀI KHOẢN <em class="dx-serif-accent">của tôi</em>'
-            : 'MY <em class="dx-serif-accent">account</em>'
+          state.lang === "vi" ? "TÀI KHOẢN" : "ACCOUNT"
         }</h2>
       </div>
       <a href="/orders" class="dx-btn-red" data-route="/orders">${
-        state.lang === "vi" ? "ĐƠN HÀNG CỦA TÔI →" : "MY ORDERS →"
+        state.lang === "vi" ? "ĐƠN HÀNG →" : "ORDERS →"
       }</a>
     `;
     hdr.querySelector("[data-route]")?.addEventListener("click", (e) => {
@@ -1130,7 +1053,7 @@ async function renderSubpage(route) {
             <p class="dx-card-text" style="margin:0;">${escapeHtml(state.user.email)}</p>
           </div>
         </div>
-        <button type="button" id="dx-logout-btn" class="dx-outline-btn" style="align-self:flex-start;">${
+        <button type="button" id="dx-logout-btn" class="dx-outline-btn" style="align-self:flex-end;margin-left:auto;margin-top:auto;">${
           isVi ? "Đăng xuất" : "Sign out"
         }</button>
       `;
@@ -1140,37 +1063,40 @@ async function renderSubpage(route) {
         renderSubpage("/my");
       });
 
+      const rawAddr = String(state.user.address || "").trim();
+      const rawProv = String(state.user.province || "").trim();
+      const combinedAddress =
+        rawAddr && rawProv && !rawAddr.toLowerCase().includes(rawProv.toLowerCase())
+          ? `${rawAddr}, ${rawProv}`
+          : rawAddr || rawProv;
+
       const profileForm = document.createElement("form");
       profileForm.className = "dx-panel";
       profileForm.innerHTML = `
         <div class="dx-index" style="margin-bottom:14px;">${
           isVi ? "THÔNG TIN CƠ BẢN" : "BASIC INFORMATION"
         }</div>
-        <div class="dx-field">
-          <label for="my-name">${isVi ? "Họ và tên *" : "Full name *"}</label>
-          <input id="my-name" class="dx-input" required minlength="2" maxlength="100" placeholder="${
-            isVi ? "Nguyễn Văn A" : "Full name"
-          }" value="${escapeHtml(state.user.displayName || "")}" />
-        </div>
         <div class="dx-grid-2" style="gap:14px;">
+          <div class="dx-field">
+            <label for="my-name">${isVi ? "Họ và tên *" : "Full name *"}</label>
+            <input id="my-name" class="dx-input" required minlength="2" maxlength="100" placeholder="${
+              isVi ? "Nguyễn Văn A" : "Full name"
+            }" value="${escapeHtml(state.user.displayName || "")}" />
+          </div>
           <div class="dx-field">
             <label for="my-phone">${isVi ? "Số điện thoại" : "Phone number"}</label>
             <input id="my-phone" class="dx-input" type="tel" maxlength="20" placeholder="0901234567" value="${escapeHtml(
               state.user.phone || ""
             )}" />
           </div>
-          <div class="dx-field">
-            <label for="my-province">${isVi ? "Tỉnh / Thành phố" : "Province / City"}</label>
-            <input id="my-province" class="dx-input" maxlength="100" placeholder="${
-              isVi ? "TP. Hồ Chí Minh" : "Ho Chi Minh City"
-            }" value="${escapeHtml(state.user.province || "")}" />
-          </div>
         </div>
         <div class="dx-field">
           <label for="my-address">${isVi ? "Địa chỉ" : "Address"}</label>
-          <input id="my-address" class="dx-input" maxlength="300" placeholder="${
-            isVi ? "Số nhà, đường, phường/xã" : "Street, ward, district"
-          }" value="${escapeHtml(state.user.address || "")}" />
+          <input id="my-address" class="dx-input" maxlength="400" placeholder="${
+            isVi
+              ? "Số nhà, đường, phường/xã, tỉnh/thành phố"
+              : "Street, ward, district, city/province"
+          }" value="${escapeHtml(combinedAddress)}" />
         </div>
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px;">
           <button type="submit" id="my-profile-save" class="dx-btn-red">${
@@ -1186,7 +1112,6 @@ async function renderSubpage(route) {
         const statusEl = profileForm.querySelector("#my-profile-status");
         const displayName = profileForm.querySelector("#my-name").value.trim();
         const phone = profileForm.querySelector("#my-phone").value.trim();
-        const province = profileForm.querySelector("#my-province").value.trim();
         const address = profileForm.querySelector("#my-address").value.trim();
 
         saveBtn.disabled = true;
@@ -1198,7 +1123,7 @@ async function renderSubpage(route) {
             action: "updateProfile",
             displayName,
             phone,
-            province,
+            province: "",
             address,
           });
           state.user = res.user;
@@ -1209,7 +1134,7 @@ async function renderSubpage(route) {
                 name: res.user.displayName,
                 phone: res.user.phone,
                 email: res.user.email,
-                province: res.user.province,
+                province: "",
                 address: res.user.address,
               })
             );
@@ -1238,7 +1163,7 @@ async function renderSubpage(route) {
 function normalizeRoute(path) {
   if (!path || path === "/") return "/";
   if (path.startsWith("/shop/") && path.length > 6) return path;
-  const known = ["/contents", "/gallery", "/about", "/tour", "/shop", "/checkout", "/orders", "/my", "/admin"];
+  const known = ["/contents", "/gallery", "/about", "/shop", "/checkout", "/orders", "/my", "/admin"];
   return known.includes(path) ? path : "/";
 }
 

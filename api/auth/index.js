@@ -84,7 +84,7 @@ export default async function handler(req, res) {
         .slice(0, 100);
       const address = String(body.address ?? current.address ?? "")
         .trim()
-        .slice(0, 300);
+        .slice(0, 400);
 
       if (displayName.length < 2) {
         return sendJson(res, 400, { ok: false, error: "Họ và tên phải có ít nhất 2 ký tự." });
