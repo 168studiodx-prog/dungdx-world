@@ -813,11 +813,10 @@ export const ARTIST_CONFIG = {
         category: { en: "Accessories", vi: "Phụ kiện" },
         priceVnd: 168000,
         stock: 50,
-        image: "/assets/images/product-khan.jpg",
+        image: "/assets/images/product-khan-red-1.jpg",
         images: [
-          "/assets/images/product-khan.jpg",
-          "/assets/images/portrait-dx.jpg",
-          "/assets/gallery/ang-45.jpg",
+          "/assets/images/product-khan-red-1.jpg",
+          "/assets/images/product-khan-red-2.jpg",
         ],
         sizes: ["90x90cm"],
         colors: [
