@@ -12,7 +12,7 @@ import {
   createOrder,
   normalizePhone,
 } from "../server/lib/order-service.js";
-import { getOrderById, listOrders, updateOrder } from "../server/lib/store.js";
+import { getOrderById, getUserProfile, listOrders, updateOrder } from "../server/lib/store.js";
 
 const CART_COOKIE = "dx_cart";
 const ORDERS_COOKIE = "dx_orders";
@@ -112,21 +112,44 @@ export default async function handler(req, res) {
         : cartState.promoCode;
 
     const session = readSession(req);
+    if (!session) {
+      return sendJson(res, 401, {
+        ok: false,
+        error: "Vui lòng đăng nhập tài khoản để đặt hàng.",
+      });
+    }
+
+    const savedProfile = await getUserProfile(session.email).catch(() => null);
+    const lockedEmail = String(session.email || "").trim().toLowerCase();
+    const lockedPhone = String(savedProfile?.phone ?? session.phone ?? "").trim();
+    if (!lockedPhone) {
+      return sendJson(res, 400, {
+        ok: false,
+        error: "Vui lòng cập nhật số điện thoại trong trang Tài khoản trước khi đặt hàng.",
+      });
+    }
+
+    const rawCustomer = body.customer || {
+      name: body.customerName,
+      address: body.address,
+      note: body.note,
+    };
+
     try {
       const { order, vietQr } = await createOrder({
         rawItems,
-        customer: body.customer || {
-          name: body.customerName,
-          email: body.email,
-          phone: body.phone,
-          province: body.province,
-          address: body.address,
-          note: body.note,
+        customer: {
+          name: rawCustomer.name,
+          email: lockedEmail,
+          phone: lockedPhone,
+          province: "",
+          address: rawCustomer.address,
+          note: rawCustomer.note,
         },
         shippingMethod: body.shippingMethod || "standard",
         paymentMethod: body.paymentMethod || "cod",
         promoCode,
-        user: session ? { email: session.email, sub: session.sub } : null,
+        user: { email: session.email, sub: session.sub },
       });
 
       const prevOrders = readOrdersCookie(req).filter(

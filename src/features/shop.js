@@ -767,131 +767,46 @@ export function renderCheckoutPage(container, ctx) {
     }
   })();
 
+  const isVi = ctx.lang === "vi";
   const hdr = document.createElement("div");
   hdr.className = "dx-page-header";
   hdr.innerHTML = `
     <div>
-      <div class="dx-section-kicker"><span class="dx-index">(CHECKOUT)</span><span class="dx-mono-muted">— 168 STUDIO OFFICIAL ORDER</span></div>
-      <h2 class="dx-page-title">${ctx.lang === "vi" ? "ĐẶT HÀNG" : "CHECKOUT"}</h2>
+      <div class="dx-section-kicker"><span class="dx-index">${
+        isVi ? "(ĐẶT HÀNG)" : "(CHECKOUT)"
+      }</span><span class="dx-mono-muted">— 168 STUDIO</span></div>
+      <h2 class="dx-page-title">${isVi ? "ĐẶT HÀNG" : "CHECKOUT"}</h2>
     </div>
+    <a href="/shop" class="dx-outline-btn" data-route="/shop">${
+      isVi ? "← CỬA HÀNG" : "← SHOP"
+    }</a>
   `;
+  hdr.querySelector("[data-route]")?.addEventListener("click", (e) => {
+    e.preventDefault();
+    ctx.navigate("/shop");
+  });
   container.appendChild(hdr);
 
-  const isVi = ctx.lang === "vi";
-  const grid = document.createElement("div");
-  grid.className = "dx-checkout-grid";
-  grid.innerHTML = `
-    <form id="dx-checkout-form" class="dx-panel">
-      <div class="dx-index" style="margin-bottom:14px;">${
-        isVi ? "1. THÔNG TIN NHẬN HÀNG" : "1. SHIPPING DETAILS"
-      }</div>
-      <div class="dx-field">
-        <label for="co-name">${isVi ? "Họ và tên người nhận *" : "Full name *"}</label>
-        <input id="co-name" class="dx-input" required minlength="2" placeholder="${
-          isVi ? "Nguyễn Văn A" : "Full name"
-        }" value="${escapeHtml(
-          ctx.state.user?.displayName || savedProfile.name || ""
-        )}" />
-      </div>
-      <div class="dx-grid-2" style="gap:14px;">
-        <div class="dx-field">
-          <label for="co-phone">${isVi ? "Số điện thoại *" : "Phone number *"}</label>
-          <input id="co-phone" class="dx-input" type="tel" required placeholder="0901234567" value="${escapeHtml(
-            ctx.state.user?.phone || savedProfile.phone || ""
-          )}" />
-        </div>
-        <div class="dx-field">
-          <label for="co-email">${isVi ? "Email nhận xác nhận *" : "Confirmation email *"}</label>
-          <input id="co-email" class="dx-input" type="email" required placeholder="you@example.com" value="${escapeHtml(
-            ctx.state.user?.email || savedProfile.email || ""
-          )}" />
-        </div>
-      </div>
-      <div class="dx-grid-2" style="gap:14px;">
-        <div class="dx-field">
-          <label for="co-province">${isVi ? "Tỉnh / Thành phố" : "Province / City"}</label>
-          <input id="co-province" class="dx-input" placeholder="${
-            isVi ? "TP. Hồ Chí Minh" : "Ho Chi Minh City"
-          }" value="${escapeHtml(
-            ctx.state.user?.province || savedProfile.province || ""
-          )}" />
-        </div>
-        <div class="dx-field">
-          <label for="co-address">${isVi ? "Địa chỉ chi tiết *" : "Street address *"}</label>
-          <input id="co-address" class="dx-input" required minlength="5" placeholder="${
-            isVi ? "Số nhà, đường, phường/xã" : "Street, ward, district"
-          }" value="${escapeHtml(
-            ctx.state.user?.address || savedProfile.address || ""
-          )}" />
-        </div>
-      </div>
-      <div class="dx-field">
-        <label for="co-note">${isVi ? "Ghi chú cho 168 Studio" : "Order note for 168 Studio"}</label>
-        <textarea id="co-note" class="dx-textarea" rows="2" placeholder="${
-          isVi ? "Ví dụ: Giao giờ hành chính..." : "Delivery instructions..."
-        }"></textarea>
-      </div>
-
-      <div class="dx-index" style="margin:18px 0 10px;">${isVi ? "2. VẬN CHUYỂN" : "2. SHIPPING"}</div>
-      <label class="dx-radio-card is-selected" data-ship-card="standard">
-        <div style="display:flex;gap:10px;align-items:flex-start;">
-          <input type="radio" name="shippingMethod" value="standard" checked />
-          <div>
-            <strong>${isVi ? "Tiêu chuẩn (2–4 ngày)" : "Standard (2–4 days)"}</strong>
-            <div class="dx-mono-muted">${
-              isVi ? "Miễn phí từ" : "Free over"
-            } ${escapeHtml(formatVnd(shipCfg.freeThresholdVnd))}</div>
-          </div>
-        </div>
-        <span class="dx-mono">${escapeHtml(formatVnd(shipCfg.standardFeeVnd))}</span>
-      </label>
-      <label class="dx-radio-card" data-ship-card="express">
-        <div style="display:flex;gap:10px;align-items:flex-start;">
-          <input type="radio" name="shippingMethod" value="express" />
-          <div>
-            <strong>${isVi ? "Hỏa tốc (1–2 ngày)" : "Express (1–2 days)"}</strong>
-          </div>
-        </div>
-        <span class="dx-mono">${escapeHtml(formatVnd(shipCfg.expressFeeVnd))}</span>
-      </label>
-
-      <div class="dx-index" style="margin:18px 0 10px;">${isVi ? "3. THANH TOÁN" : "3. PAYMENT"}</div>
-      <label class="dx-radio-card is-selected" data-pay-card="bank_transfer">
-        <div style="display:flex;gap:10px;align-items:flex-start;">
-          <input type="radio" name="paymentMethod" value="bank_transfer" checked />
-          <div>
-            <strong>${isVi ? "Chuyển khoản VietQR" : "VietQR Bank Transfer"}</strong>
-          </div>
-        </div>
-        <span class="dx-badge-tag is-red">QR</span>
-      </label>
-      <label class="dx-radio-card" data-pay-card="cod">
-        <div style="display:flex;gap:10px;align-items:flex-start;">
-          <input type="radio" name="paymentMethod" value="cod" />
-          <div>
-            <strong>${isVi ? "Thanh toán khi nhận hàng (COD)" : "Cash on Delivery (COD)"}</strong>
-          </div>
-        </div>
-      </label>
-
-      <div id="dx-co-status"></div>
-      <button type="submit" id="dx-co-submit" class="dx-btn-red" style="width:100%;margin-top:16px;">
-        ${isVi ? "HOÀN TẤT ĐẶT HÀNG →" : "COMPLETE ORDER →"}
-      </button>
-    </form>
-
-    <aside class="dx-panel">
+  function createSummaryAside() {
+    const aside = document.createElement("aside");
+    aside.className = "dx-panel dx-co-summary";
+    aside.innerHTML = `
       <div class="dx-index" style="margin-bottom:14px;">${
         isVi ? "TÓM TẮT ĐƠN HÀNG" : "ORDER SUMMARY"
       }</div>
-      <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:16px;">
+      <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px;">
         ${cart.items
           .map(
             (i) => `
-          <div style="display:flex;justify-content:space-between;gap:10px;font-size:13px;padding-bottom:10px;border-bottom:1px solid var(--dx-border);">
-            <div>
-              <strong style="color:#fff;">${escapeHtml(loc(i.name, ctx.lang))}</strong>
-              <div class="dx-mono-muted">${escapeHtml(formatItemVariant(i, ctx.lang))} × ${i.quantity}</div>
+          <div class="dx-co-summary-item">
+            <img class="dx-co-summary-thumb" src="${escapeHtml(i.image)}" alt="${escapeHtml(
+              loc(i.name, ctx.lang)
+            )}" />
+            <div style="flex:1;min-width:0;">
+              <strong style="color:#fff;display:block;">${escapeHtml(loc(i.name, ctx.lang))}</strong>
+              <div class="dx-mono-muted">${escapeHtml(formatItemVariant(i, ctx.lang))} × ${
+              i.quantity
+            }</div>
             </div>
             <span class="dx-mono">${escapeHtml(formatVnd(i.lineTotalVnd))}</span>
           </div>`
@@ -902,88 +817,270 @@ export function renderCheckoutPage(container, ctx) {
       <div style="display:flex;gap:8px;margin-bottom:14px;">
         <input id="dx-co-promo" class="dx-input" style="padding:8px 10px;font-size:12px;" placeholder="${
           isVi ? "Mã ưu đãi (DX168 / FREESHIP)" : "Promo code (DX168 / FREESHIP)"
-        }" value="${escapeHtml(
-          promoCode
-        )}" />
+        }" value="${escapeHtml(promoCode)}" />
         <button type="button" id="dx-co-promo-apply" class="dx-outline-btn">${
           isVi ? "Áp dụng" : "Apply"
         }</button>
       </div>
 
       <div id="dx-co-totals" style="display:flex;flex-direction:column;gap:8px;font-size:14px;"></div>
-    </aside>
-  `;
-  container.appendChild(grid);
+    `;
 
-  const totalsEl = grid.querySelector("#dx-co-totals");
-  function renderTotals() {
-    const s = computeLocalSummary();
-    totalsEl.innerHTML = `
-      <div style="display:flex;justify-content:space-between;"><span>${
-        isVi ? "Tạm tính" : "Subtotal"
-      }</span><span>${escapeHtml(
-        formatVnd(s.subtotal)
-      )}</span></div>
-      ${
-        s.discount > 0
-          ? `<div style="display:flex;justify-content:space-between;color:var(--dx-accent);"><span>${
-              isVi ? "Giảm giá" : "Discount"
-            } (${escapeHtml(
-              promoCode.toUpperCase()
-            )})</span><span>-${escapeHtml(formatVnd(s.discount))}</span></div>`
-          : ""
-      }
-      <div style="display:flex;justify-content:space-between;"><span>${
-        isVi ? "Phí vận chuyển" : "Shipping"
-      }</span><span>${
+    const totalsEl = aside.querySelector("#dx-co-totals");
+    function renderTotals() {
+      const s = computeLocalSummary();
+      totalsEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;"><span>${
+          isVi ? "Tạm tính" : "Subtotal"
+        }</span><span>${escapeHtml(formatVnd(s.subtotal))}</span></div>
+        ${
+          s.discount > 0
+            ? `<div style="display:flex;justify-content:space-between;color:var(--dx-accent);"><span>${
+                isVi ? "Giảm giá" : "Discount"
+              } (${escapeHtml(promoCode.toUpperCase())})</span><span>-${escapeHtml(
+                formatVnd(s.discount)
+              )}</span></div>`
+            : ""
+        }
+        <div style="display:flex;justify-content:space-between;"><span>${
+          isVi ? "Phí vận chuyển" : "Shipping"
+        }</span><span>${
         s.shipFee === 0 ? (isVi ? "Miễn phí" : "Free") : escapeHtml(formatVnd(s.shipFee))
       }</span></div>
-      <div style="display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid var(--dx-border-strong);font-size:18px;font-weight:700;color:#fff;">
-        <span>${isVi ? "Tổng thanh toán" : "Total"}</span>
-        <span style="color:var(--dx-accent);">${escapeHtml(formatVnd(s.total))}</span>
-      </div>
-    `;
-  }
-  renderTotals();
+        <div style="display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid var(--dx-border-strong);font-size:18px;font-weight:700;color:#fff;">
+          <span>${isVi ? "Tổng thanh toán" : "Total"}</span>
+          <span style="color:var(--dx-accent);">${escapeHtml(formatVnd(s.total))}</span>
+        </div>
+      `;
+    }
+    renderTotals();
 
-  grid.querySelectorAll('input[name="shippingMethod"]').forEach((r) => {
+    aside.querySelector("#dx-co-promo-apply")?.addEventListener("click", () => {
+      promoCode = aside.querySelector("#dx-co-promo").value.trim().toUpperCase();
+      renderTotals();
+    });
+
+    return { aside, renderTotals };
+  }
+
+  const grid = document.createElement("div");
+  grid.className = "dx-checkout-grid";
+  const { aside: summaryAside, renderTotals } = createSummaryAside();
+
+  if (!ctx.state.user) {
+    const authCard = document.createElement("div");
+    authCard.className = "dx-panel";
+    authCard.innerHTML = `
+      <div class="dx-index" style="margin-bottom:8px;">${
+        isVi ? "1. TÀI KHOẢN ĐẶT HÀNG" : "1. ACCOUNT REQUIRED"
+      }</div>
+      <h3 class="dx-card-heading" style="margin-bottom:8px;">${
+        isVi ? "Đăng nhập để đặt hàng" : "Sign in to place your order"
+      }</h3>
+      <p class="dx-card-text" style="margin-bottom:16px;">${
+        isVi
+          ? "Số điện thoại và email xác nhận được lấy trực tiếp từ thông tin tài khoản của bạn."
+          : "Your phone number and confirmation email are pulled directly from your account profile."
+      }</p>
+      ${
+        ctx.state.googleConfigured
+          ? `<a href="/api/auth/google?returnTo=/checkout" class="dx-btn-red" style="width:100%;">${
+              isVi ? "Tiếp tục với Google" : "Continue with Google"
+            }</a>`
+          : `<div class="dx-status-msg">${
+              isVi ? "Google OAuth chưa cấu hình." : "Google OAuth is not configured."
+            }</div>`
+      }
+    `;
+    grid.appendChild(authCard);
+    grid.appendChild(summaryAside);
+    container.appendChild(grid);
+    return;
+  }
+
+  const lockedPhone = String(ctx.state.user.phone || "").trim();
+  const lockedEmail = String(ctx.state.user.email || "").trim();
+  const prefillName = String(ctx.state.user.displayName || savedProfile.name || "").trim();
+  const rawAddr = String(ctx.state.user.address || savedProfile.address || "").trim();
+  const rawProv = String(ctx.state.user.province || savedProfile.province || "").trim();
+  const prefillAddress =
+    rawAddr && rawProv && !rawAddr.toLowerCase().includes(rawProv.toLowerCase())
+      ? `${rawAddr}, ${rawProv}`
+      : rawAddr || rawProv;
+
+  const lockSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>`;
+
+  const form = document.createElement("form");
+  form.id = "dx-checkout-form";
+  form.className = "dx-panel";
+  form.innerHTML = `
+    <div class="dx-co-account-box">
+      <div class="dx-co-account-head">
+        <span class="dx-index">${isVi ? "1. THÔNG TIN TÀI KHOẢN" : "1. ACCOUNT CONTACT"}</span>
+        <a href="/my" class="dx-co-account-link" data-route="/my">${
+          isVi ? "Đổi ở Tài khoản →" : "Edit in Account →"
+        }</a>
+      </div>
+      <div class="dx-co-locked-grid">
+        <div class="dx-co-locked-field">
+          <div class="dx-co-locked-label">${lockSvg}<span>${
+            isVi ? "SỐ ĐIỆN THOẠI" : "PHONE NUMBER"
+          }</span></div>
+          <div class="dx-co-locked-val ${lockedPhone ? "" : "is-missing"}">${escapeHtml(
+            lockedPhone || (isVi ? "Chưa cập nhật" : "Not set")
+          )}</div>
+        </div>
+        <div class="dx-co-locked-field">
+          <div class="dx-co-locked-label">${lockSvg}<span>EMAIL</span></div>
+          <div class="dx-co-locked-val">${escapeHtml(lockedEmail)}</div>
+        </div>
+      </div>
+      ${
+        !lockedPhone
+          ? `<div class="dx-status-msg is-error" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+              <span>${
+                isVi
+                  ? "Vui lòng cập nhật số điện thoại trong trang Tài khoản để đặt hàng."
+                  : "Please add your phone number in Account settings before ordering."
+              }</span>
+              <a href="/my" class="dx-outline-btn" data-route="/my" style="padding:7px 14px;font-size:11px;">${
+                isVi ? "Cập nhật số điện thoại →" : "Update phone →"
+              }</a>
+            </div>`
+          : ""
+      }
+    </div>
+
+    <div class="dx-co-section-divider"></div>
+
+    <div class="dx-index" style="margin-bottom:14px;">${
+      isVi ? "2. THÔNG TIN NHẬN HÀNG" : "2. DELIVERY DETAILS"
+    }</div>
+    <div class="dx-field">
+      <label for="co-name">${isVi ? "Họ và tên người nhận *" : "Recipient full name *"}</label>
+      <input id="co-name" class="dx-input" required minlength="2" maxlength="100" placeholder="${
+        isVi ? "Nguyễn Văn A" : "Full name"
+      }" value="${escapeHtml(prefillName)}" />
+    </div>
+    <div class="dx-field">
+      <label for="co-address">${isVi ? "Địa chỉ nhận hàng *" : "Delivery address *"}</label>
+      <input id="co-address" class="dx-input" required minlength="5" maxlength="400" placeholder="${
+        isVi
+          ? "Số nhà, đường, phường/xã, tỉnh/thành phố"
+          : "Street, ward, district, city/province"
+      }" value="${escapeHtml(prefillAddress)}" />
+    </div>
+    <div class="dx-field">
+      <label for="co-note">${isVi ? "Ghi chú cho 168 Studio" : "Order note"}</label>
+      <textarea id="co-note" class="dx-textarea" rows="2" maxlength="400" placeholder="${
+        isVi ? "Ví dụ: Giao giờ hành chính..." : "Delivery instructions..."
+      }"></textarea>
+    </div>
+
+    <div class="dx-co-section-divider"></div>
+
+    <div class="dx-index" style="margin-bottom:10px;">${isVi ? "3. VẬN CHUYỂN" : "3. SHIPPING"}</div>
+    <label class="dx-radio-card is-selected" data-ship-card="standard">
+      <div style="display:flex;gap:10px;align-items:flex-start;">
+        <input type="radio" name="shippingMethod" value="standard" checked />
+        <div>
+          <strong>${isVi ? "Tiêu chuẩn (2–4 ngày)" : "Standard (2–4 days)"}</strong>
+          <div class="dx-mono-muted">${
+            isVi ? "Miễn phí từ" : "Free over"
+          } ${escapeHtml(formatVnd(shipCfg.freeThresholdVnd))}</div>
+        </div>
+      </div>
+      <span class="dx-mono">${escapeHtml(formatVnd(shipCfg.standardFeeVnd))}</span>
+    </label>
+    <label class="dx-radio-card" data-ship-card="express">
+      <div style="display:flex;gap:10px;align-items:flex-start;">
+        <input type="radio" name="shippingMethod" value="express" />
+        <div>
+          <strong>${isVi ? "Hỏa tốc (1–2 ngày)" : "Express (1–2 days)"}</strong>
+        </div>
+      </div>
+      <span class="dx-mono">${escapeHtml(formatVnd(shipCfg.expressFeeVnd))}</span>
+    </label>
+
+    <div class="dx-index" style="margin:18px 0 10px;">${isVi ? "4. THANH TOÁN" : "4. PAYMENT"}</div>
+    <label class="dx-radio-card is-selected" data-pay-card="bank_transfer">
+      <div style="display:flex;gap:10px;align-items:flex-start;">
+        <input type="radio" name="paymentMethod" value="bank_transfer" checked />
+        <div>
+          <strong>${isVi ? "Chuyển khoản VietQR" : "VietQR Bank Transfer"}</strong>
+        </div>
+      </div>
+      <span class="dx-badge-tag is-red">QR</span>
+    </label>
+    <label class="dx-radio-card" data-pay-card="cod">
+      <div style="display:flex;gap:10px;align-items:flex-start;">
+        <input type="radio" name="paymentMethod" value="cod" />
+        <div>
+          <strong>${isVi ? "Thanh toán khi nhận hàng (COD)" : "Cash on Delivery (COD)"}</strong>
+        </div>
+      </div>
+    </label>
+
+    <div id="dx-co-status"></div>
+    <button type="submit" id="dx-co-submit" class="dx-btn-red" style="width:100%;margin-top:16px;" ${
+      lockedPhone ? "" : "disabled"
+    }>
+      ${isVi ? "HOÀN TẤT ĐẶT HÀNG →" : "COMPLETE ORDER →"}
+    </button>
+  `;
+
+  form.querySelectorAll("[data-route]").forEach((a) => {
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      ctx.navigate(a.getAttribute("data-route"));
+    });
+  });
+
+  grid.appendChild(form);
+  grid.appendChild(summaryAside);
+  container.appendChild(grid);
+
+  form.querySelectorAll('input[name="shippingMethod"]').forEach((r) => {
     r.addEventListener("change", () => {
       shippingMethod = r.value;
-      grid.querySelectorAll("[data-ship-card]").forEach((c) => {
+      form.querySelectorAll("[data-ship-card]").forEach((c) => {
         c.classList.toggle("is-selected", c.getAttribute("data-ship-card") === shippingMethod);
       });
       renderTotals();
     });
   });
 
-  grid.querySelectorAll('input[name="paymentMethod"]').forEach((r) => {
+  form.querySelectorAll('input[name="paymentMethod"]').forEach((r) => {
     r.addEventListener("change", () => {
       paymentMethod = r.value;
-      grid.querySelectorAll("[data-pay-card]").forEach((c) => {
+      form.querySelectorAll("[data-pay-card]").forEach((c) => {
         c.classList.toggle("is-selected", c.getAttribute("data-pay-card") === paymentMethod);
       });
     });
   });
 
-  grid.querySelector("#dx-co-promo-apply").addEventListener("click", () => {
-    promoCode = grid.querySelector("#dx-co-promo").value.trim().toUpperCase();
-    renderTotals();
-  });
-
-  const form = grid.querySelector("#dx-checkout-form");
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = form.querySelector("#dx-co-submit");
     const statusEl = form.querySelector("#dx-co-status");
+
+    if (!lockedPhone) {
+      statusEl.className = "dx-status-msg is-error";
+      statusEl.textContent = isVi
+        ? "Vui lòng cập nhật số điện thoại trong trang Tài khoản trước khi đặt hàng."
+        : "Please update your phone number in Account settings before placing an order.";
+      return;
+    }
+
     btn.disabled = true;
     statusEl.className = "dx-status-msg";
     statusEl.textContent = isVi ? "Đang tạo đơn hàng..." : "Creating order...";
 
     const customer = {
       name: form.querySelector("#co-name").value.trim(),
-      phone: form.querySelector("#co-phone").value.trim(),
-      email: form.querySelector("#co-email").value.trim(),
-      province: form.querySelector("#co-province").value.trim(),
+      phone: lockedPhone,
+      email: lockedEmail,
+      province: "",
       address: form.querySelector("#co-address").value.trim(),
       note: form.querySelector("#co-note").value.trim(),
     };
@@ -1037,7 +1134,7 @@ function renderOrderSuccessView(container, order, vietQr, ctx) {
           isVi ? "IN HÓA ĐƠN" : "PRINT RECEIPT"
         }</button>
         <a href="/orders" class="dx-btn-primary" data-route="/orders">${
-          isVi ? "ĐƠN HÀNG CỦA TÔI" : "MY ORDERS"
+          isVi ? "ĐƠN HÀNG" : "ORDERS"
         }</a>
       </div>
     </div>
