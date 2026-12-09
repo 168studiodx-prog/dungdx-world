@@ -1029,40 +1029,6 @@ async function renderSubpage(route) {
       container.appendChild(authCard);
     } else {
       const isVi = state.lang === "vi";
-      const grid = document.createElement("div");
-      grid.className = "dx-grid-2";
-
-      const authCard = document.createElement("div");
-      authCard.className = "dx-panel";
-      authCard.innerHTML = `
-        <div class="dx-index" style="margin-bottom:10px;">${
-          isVi ? "ĐÃ ĐĂNG NHẬP" : "SIGNED IN"
-        }</div>
-        <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;">
-          ${
-            state.user.avatar
-              ? `<img src="${escapeHtml(
-                  state.user.avatar
-                )}" alt="" style="width:44px;height:44px;border-radius:9999px;object-fit:cover;border:1px solid var(--dx-accent);" />`
-              : ""
-          }
-          <div>
-            <h3 class="dx-card-heading" id="my-card-name">${escapeHtml(
-              state.user.displayName
-            )}</h3>
-            <p class="dx-card-text" style="margin:0;">${escapeHtml(state.user.email)}</p>
-          </div>
-        </div>
-        <button type="button" id="dx-logout-btn" class="dx-outline-btn" style="align-self:flex-end;margin-left:auto;margin-top:auto;">${
-          isVi ? "Đăng xuất" : "Sign out"
-        }</button>
-      `;
-      authCard.querySelector("#dx-logout-btn").addEventListener("click", async () => {
-        await api.postAuth({ action: "logout" });
-        state.user = null;
-        renderSubpage("/my");
-      });
-
       const rawAddr = String(state.user.address || "").trim();
       const rawProv = String(state.user.province || "").trim();
       const combinedAddress =
@@ -1070,42 +1036,73 @@ async function renderSubpage(route) {
           ? `${rawAddr}, ${rawProv}`
           : rawAddr || rawProv;
 
-      const profileForm = document.createElement("form");
-      profileForm.className = "dx-panel";
-      profileForm.innerHTML = `
-        <div class="dx-index" style="margin-bottom:14px;">${
-          isVi ? "THÔNG TIN CƠ BẢN" : "BASIC INFORMATION"
-        }</div>
-        <div class="dx-grid-2" style="gap:14px;">
-          <div class="dx-field">
-            <label for="my-name">${isVi ? "Họ và tên *" : "Full name *"}</label>
-            <input id="my-name" class="dx-input" required minlength="2" maxlength="100" placeholder="${
-              isVi ? "Nguyễn Văn A" : "Full name"
-            }" value="${escapeHtml(state.user.displayName || "")}" />
+      const card = document.createElement("div");
+      card.className = "dx-panel dx-account-card";
+      card.innerHTML = `
+        <div class="dx-account-head">
+          <div class="dx-account-identity">
+            ${
+              state.user.avatar
+                ? `<img src="${escapeHtml(state.user.avatar)}" alt="" class="dx-account-avatar" />`
+                : ""
+            }
+            <div>
+              <div class="dx-index" style="margin-bottom:4px;">${
+                isVi ? "ĐÃ ĐĂNG NHẬP" : "SIGNED IN"
+              }</div>
+              <h3 class="dx-card-heading" id="my-card-name">${escapeHtml(
+                state.user.displayName
+              )}</h3>
+              <p class="dx-card-text" style="margin:0;">${escapeHtml(state.user.email)}</p>
+            </div>
           </div>
-          <div class="dx-field">
-            <label for="my-phone">${isVi ? "Số điện thoại" : "Phone number"}</label>
-            <input id="my-phone" class="dx-input" type="tel" maxlength="20" placeholder="0901234567" value="${escapeHtml(
-              state.user.phone || ""
-            )}" />
-          </div>
-        </div>
-        <div class="dx-field">
-          <label for="my-address">${isVi ? "Địa chỉ" : "Address"}</label>
-          <input id="my-address" class="dx-input" maxlength="400" placeholder="${
-            isVi
-              ? "Số nhà, đường, phường/xã, tỉnh/thành phố"
-              : "Street, ward, district, city/province"
-          }" value="${escapeHtml(combinedAddress)}" />
-        </div>
-        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px;">
-          <button type="submit" id="my-profile-save" class="dx-btn-red">${
-            isVi ? "LƯU THÔNG TIN" : "SAVE PROFILE"
+          <button type="button" id="dx-logout-btn" class="dx-outline-btn" style="margin-left:auto;">${
+            isVi ? "Đăng xuất" : "Sign out"
           }</button>
-          <div id="my-profile-status" role="status" aria-live="polite"></div>
         </div>
+
+        <form id="dx-profile-form">
+          <div class="dx-index" style="margin-bottom:14px;">${
+            isVi ? "THÔNG TIN CƠ BẢN" : "BASIC INFORMATION"
+          }</div>
+          <div class="dx-grid-2" style="gap:14px;">
+            <div class="dx-field">
+              <label for="my-name">${isVi ? "Họ và tên *" : "Full name *"}</label>
+              <input id="my-name" class="dx-input" required minlength="2" maxlength="100" placeholder="${
+                isVi ? "Nguyễn Văn A" : "Full name"
+              }" value="${escapeHtml(state.user.displayName || "")}" />
+            </div>
+            <div class="dx-field">
+              <label for="my-phone">${isVi ? "Số điện thoại" : "Phone number"}</label>
+              <input id="my-phone" class="dx-input" type="tel" maxlength="20" placeholder="0901234567" value="${escapeHtml(
+                state.user.phone || ""
+              )}" />
+            </div>
+          </div>
+          <div class="dx-field">
+            <label for="my-address">${isVi ? "Địa chỉ" : "Address"}</label>
+            <input id="my-address" class="dx-input" maxlength="400" placeholder="${
+              isVi
+                ? "Số nhà, đường, phường/xã, tỉnh/thành phố"
+                : "Street, ward, district, city/province"
+            }" value="${escapeHtml(combinedAddress)}" />
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px;">
+            <button type="submit" id="my-profile-save" class="dx-btn-red">${
+              isVi ? "LƯU THÔNG TIN" : "SAVE PROFILE"
+            }</button>
+            <div id="my-profile-status" role="status" aria-live="polite"></div>
+          </div>
+        </form>
       `;
 
+      card.querySelector("#dx-logout-btn").addEventListener("click", async () => {
+        await api.postAuth({ action: "logout" });
+        state.user = null;
+        renderSubpage("/my");
+      });
+
+      const profileForm = card.querySelector("#dx-profile-form");
       profileForm.addEventListener("submit", async (e) => {
         e.preventDefault();
         const saveBtn = profileForm.querySelector("#my-profile-save");
@@ -1139,7 +1136,7 @@ async function renderSubpage(route) {
               })
             );
           } catch {}
-          const cardName = authCard.querySelector("#my-card-name");
+          const cardName = card.querySelector("#my-card-name");
           if (cardName) cardName.textContent = res.user.displayName;
           statusEl.className = "dx-status-msg";
           statusEl.textContent = isVi ? "Đã lưu thông tin." : "Profile saved.";
@@ -1152,9 +1149,7 @@ async function renderSubpage(route) {
         }
       });
 
-      grid.appendChild(authCard);
-      grid.appendChild(profileForm);
-      container.appendChild(grid);
+      container.appendChild(card);
     }
   }
 }

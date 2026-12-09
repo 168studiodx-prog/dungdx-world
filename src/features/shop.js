@@ -152,109 +152,45 @@ export function renderVietQrSection(order, vietQr, lang, onUpdated) {
   return wrap;
 }
 
+function createMinimalProductCard(item, ctx) {
+  const name = loc(item.name, ctx.lang);
+  const href = `/shop/${item.id}`;
+  const card = document.createElement("a");
+  card.href = href;
+  card.className = "dx-merch-card";
+  card.setAttribute("data-route", href);
+  card.setAttribute("aria-label", name);
+  card.innerHTML = `
+    <span class="dx-merch-thumb-wrap">
+      <img class="dx-merch-thumb" src="${escapeHtml(item.image)}" alt="${escapeHtml(name)}" loading="lazy" decoding="async" />
+    </span>
+    <div class="dx-merch-card-meta">
+      <h3 class="dx-merch-name dx-keep-case">${escapeHtml(name)}</h3>
+      <div class="dx-merch-price">${escapeHtml(formatVnd(item.priceVnd))}</div>
+    </div>
+  `;
+  card.addEventListener("click", (e) => {
+    e.preventDefault();
+    ctx.navigate(href);
+  });
+  return card;
+}
+
 export function renderHomeMerchSpotlight(container, ctx) {
   if (!container) return;
   const items = ctx.siteData?.shop?.items || [];
-  const item = items[0];
-  if (!item) {
+  if (items.length === 0) {
     container.innerHTML = "";
     return;
   }
 
-  const name = loc(item.name, ctx.lang);
-  const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["90x90cm"];
-  const colors = Array.isArray(item.colors) ? item.colors : [];
-  let selectedSize = sizes[0];
-  let selectedColor = colors[0]?.id || "";
-
-  container.innerHTML = `
-    <div class="dx-home-merch-split">
-      <a href="/shop/${escapeHtml(item.id)}" class="dx-home-merch-media" data-route="/shop/${escapeHtml(item.id)}">
-        <img src="${escapeHtml(item.image)}" alt="${escapeHtml(name)}" />
-      </a>
-      <div class="dx-home-merch-info">
-        <h3 class="dx-display dx-keep-case" style="margin:0;font-size:clamp(1.8rem,3.6vw,3rem);line-height:1;">${escapeHtml(name)}</h3>
-        <div class="dx-merch-price" style="font-size:22px;color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
-        ${
-          colors.length > 0
-            ? `<div class="dx-color-pills" id="dx-home-merch-colors">${renderColorPillsHtml(
-                colors,
-                ctx.lang,
-                selectedColor
-              )}</div>`
-            : ""
-        }
-        ${
-          sizes.length > 1
-            ? `<div class="dx-size-pills" id="dx-home-merch-sizes">
-                ${sizes
-                  .map(
-                    (sz, i) =>
-                      `<button type="button" class="dx-size-pill ${i === 0 ? "is-active" : ""}" data-size="${escapeHtml(
-                        sz
-                      )}">${escapeHtml(sz)}</button>`
-                  )
-                  .join("")}
-              </div>`
-            : `<div class="dx-mono-muted">${
-                ctx.lang === "vi" ? "Kích thước" : "Size"
-              }: ${escapeHtml(selectedSize)}</div>`
-        }
-        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-          <button type="button" class="dx-btn-red" id="dx-home-quick-add">
-            ${ctx.lang === "vi" ? "MUA NGAY →" : "BUY NOW →"}
-          </button>
-          <a href="/shop/${escapeHtml(item.id)}" class="dx-outline-btn" data-route="/shop/${escapeHtml(item.id)}">
-            ${ctx.lang === "vi" ? "CHI TIẾT" : "DETAILS"}
-          </a>
-        </div>
-      </div>
-    </div>
-  `;
-
-  container.querySelectorAll("[data-route]").forEach((a) => {
-    a.addEventListener("click", (e) => {
-      e.preventDefault();
-      ctx.navigate(a.getAttribute("data-route"));
-    });
+  container.innerHTML = "";
+  const grid = document.createElement("div");
+  grid.className = "dx-merch-grid";
+  items.forEach((item) => {
+    grid.appendChild(createMinimalProductCard(item, ctx));
   });
-
-  container.querySelectorAll("#dx-home-merch-colors .dx-color-pill").forEach((pill) => {
-    pill.addEventListener("click", () => {
-      selectedColor = pill.getAttribute("data-color") || "";
-      container.querySelectorAll("#dx-home-merch-colors .dx-color-pill").forEach((p) => {
-        const active = p === pill;
-        p.classList.toggle("is-active", active);
-        p.setAttribute("aria-pressed", active ? "true" : "false");
-      });
-    });
-  });
-
-  container.querySelectorAll("#dx-home-merch-sizes .dx-size-pill").forEach((pill) => {
-    pill.addEventListener("click", () => {
-      selectedSize = pill.getAttribute("data-size");
-      container
-        .querySelectorAll("#dx-home-merch-sizes .dx-size-pill")
-        .forEach((p) => p.classList.remove("is-active"));
-      pill.classList.add("is-active");
-    });
-  });
-
-  const quickAdd = container.querySelector("#dx-home-quick-add");
-  if (quickAdd) {
-    quickAdd.addEventListener("click", async () => {
-      quickAdd.disabled = true;
-      await ctx.cartAction({
-        action: "add",
-        productId: item.id,
-        size: selectedSize,
-        color: selectedColor,
-        quantity: 1,
-      });
-      quickAdd.disabled = false;
-      ctx.navigate("/checkout");
-    });
-  }
+  container.appendChild(grid);
 }
 
 export function renderShopCatalog(container, ctx) {
@@ -275,7 +211,7 @@ export function renderShopCatalog(container, ctx) {
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
       <a href="/orders" class="dx-outline-btn" data-route="/orders">${
-        ctx.lang === "vi" ? "ĐƠN HÀNG CỦA TÔI" : "MY ORDERS"
+        ctx.lang === "vi" ? "ĐƠN HÀNG" : "ORDERS"
       }</a>
       <button type="button" class="dx-btn-red" id="dx-shop-open-cart">${
         ctx.lang === "vi" ? "GIỎ HÀNG" : "CART"
@@ -324,96 +260,8 @@ export function renderShopCatalog(container, ctx) {
 
   const grid = document.createElement("div");
   grid.className = "dx-merch-grid";
-  filtered.forEach((item, idx) => {
-    const soldOut = item.inStock === false;
-    const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["90x90cm"];
-    const colors = Array.isArray(item.colors) ? item.colors : [];
-    let selectedSize = sizes[0];
-    let selectedColor = colors[0]?.id || "";
-    const card = document.createElement("article");
-    card.className = "dx-merch-card";
-    card.innerHTML = `
-      <button type="button" class="dx-merch-thumb-btn" aria-label="${escapeHtml(loc(item.name, ctx.lang))}">
-        <img class="dx-merch-thumb" src="${escapeHtml(item.image)}" alt="${escapeHtml(loc(item.name, ctx.lang))}" />
-      </button>
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span class="dx-mono-muted">(${String(idx + 1).padStart(2, "0")})</span>
-        <span class="dx-merch-price">${escapeHtml(formatVnd(item.priceVnd))}</span>
-      </div>
-      <h3 class="dx-merch-name dx-keep-case">${escapeHtml(loc(item.name, ctx.lang))}</h3>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <span class="dx-badge-tag is-red">${escapeHtml(loc(item.badge, ctx.lang))}</span>
-        <span class="dx-badge-tag is-muted">${escapeHtml(sizes[0])}</span>
-      </div>
-      ${
-        colors.length > 0
-          ? `<div class="dx-color-pills is-compact">${renderColorPillsHtml(
-              colors,
-              ctx.lang,
-              selectedColor
-            )}</div>`
-          : ""
-      }
-      <div style="display:flex;gap:8px;margin-top:auto;padding-top:10px;border-top:1px solid var(--dx-border);">
-        ${
-          sizes.length > 1
-            ? `<select class="dx-select" style="width:auto;padding:8px 10px;" aria-label="Kích thước">
-                ${sizes.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("")}
-              </select>`
-            : ""
-        }
-        <button type="button" class="dx-btn-primary" style="flex:1;padding:9px 12px;" ${soldOut ? "disabled" : ""}>
-          ${
-            soldOut
-              ? ctx.lang === "vi"
-                ? "HẾT HÀNG"
-                : "SOLD OUT"
-              : ctx.lang === "vi"
-              ? "THÊM VÀO GIỎ"
-              : "ADD TO CART"
-          }
-        </button>
-      </div>
-    `;
-
-    card.querySelector(".dx-merch-thumb-btn").addEventListener("click", () => {
-      ctx.navigate(`/shop/${item.id}`);
-    });
-
-    card.querySelectorAll(".dx-color-pill").forEach((pill) => {
-      pill.addEventListener("click", () => {
-        selectedColor = pill.getAttribute("data-color") || "";
-        card.querySelectorAll(".dx-color-pill").forEach((p) => {
-          const active = p === pill;
-          p.classList.toggle("is-active", active);
-          p.setAttribute("aria-pressed", active ? "true" : "false");
-        });
-      });
-    });
-
-    const addBtn = card.querySelector(".dx-btn-primary");
-    const sel = card.querySelector("select");
-    if (sel) {
-      sel.addEventListener("change", () => {
-        selectedSize = sel.value;
-      });
-    }
-    if (!soldOut && addBtn) {
-      addBtn.addEventListener("click", async () => {
-        addBtn.disabled = true;
-        await ctx.cartAction({
-          action: "add",
-          productId: item.id,
-          size: sel ? sel.value : selectedSize,
-          color: selectedColor,
-          quantity: 1,
-        });
-        addBtn.disabled = false;
-        ctx.openCartDrawer();
-      });
-    }
-
-    grid.appendChild(card);
+  filtered.forEach((item) => {
+    grid.appendChild(createMinimalProductCard(item, ctx));
   });
 
   container.appendChild(grid);
