@@ -135,4 +135,27 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  adminGetCatalog: () => requestJson("/api/admin/catalog", { method: "GET" }),
+  adminUpdateCatalog: (payload) =>
+    requestJson("/api/admin/catalog", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  adminGetAudience: () => requestJson("/api/admin/audience", { method: "GET" }),
+  adminDeleteWaitlist: (email, topic) =>
+    requestJson("/api/admin/audience", {
+      method: "DELETE",
+      body: JSON.stringify({ email, topic }),
+    }),
+  adminGetSettings: () => requestJson("/api/admin/settings", { method: "GET" }),
+  adminUpdateSettings: (payload) =>
+    requestJson("/api/admin/settings", {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  adminTestTelegram: () =>
+    requestJson("/api/admin/settings", {
+      method: "POST",
+      body: JSON.stringify({ action: "test_telegram" }),
+    }),
 };

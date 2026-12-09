@@ -23,6 +23,7 @@ const KEYS = {
   reactionsHash: "dx_world:reactions_h",
   profiles: "dx_world:profiles",
   profilesHash: "dx_world:profiles_h",
+  adminOverrides: "dx_world:admin_overrides",
 };
 
 const localRateBuckets = new Map();
@@ -82,6 +83,7 @@ function emptyStore() {
     waitlist: [],
     reactions: {},
     profiles: {},
+    adminOverrides: {},
   };
 }
 
@@ -391,5 +393,75 @@ export async function saveUserProfile(email, profile) {
     }
     store.profiles[key] = entry;
     return { ...entry };
+  });
+}
+
+export async function removeWaitlistEntry(email, topic = "general") {
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const cleanTopic = String(topic || "general").trim();
+  if (!cleanEmail) return false;
+
+  if (USE_KV) {
+    await kvCommand(["HDEL", KEYS.waitlistHash, `${cleanTopic}:${cleanEmail}`]).catch(() => 0);
+    const legacy = await kvGetJson(KEYS.waitlist, []).catch(() => []);
+    if (Array.isArray(legacy) && legacy.length > 0) {
+      const next = legacy.filter(
+        (item) => !(String(item.email || "").toLowerCase() === cleanEmail && (item.topic || "general") === cleanTopic)
+      );
+      if (next.length !== legacy.length) {
+        await kvSetJson(KEYS.waitlist, next).catch(() => {});
+      }
+    }
+    return true;
+  }
+
+  return withLocalLock((store) => {
+    const before = store.waitlist.length;
+    store.waitlist = store.waitlist.filter(
+      (item) => !(String(item.email || "").toLowerCase() === cleanEmail && (item.topic || "general") === cleanTopic)
+    );
+    return store.waitlist.length !== before;
+  });
+}
+
+function normalizeOverrides(raw) {
+  const obj = raw && typeof raw === "object" ? raw : {};
+  return {
+    products: obj.products && typeof obj.products === "object" ? obj.products : {},
+    promoCodes: obj.promoCodes && typeof obj.promoCodes === "object" ? obj.promoCodes : {},
+    shipping: obj.shipping && typeof obj.shipping === "object" ? obj.shipping : null,
+    payment: obj.payment && typeof obj.payment === "object" ? obj.payment : null,
+    notifications: Array.isArray(obj.notifications) ? obj.notifications : null,
+    updatedAt: obj.updatedAt || null,
+  };
+}
+
+export async function getAdminOverrides() {
+  if (USE_KV) {
+    const raw = await kvGetJson(KEYS.adminOverrides, {}).catch(() => ({}));
+    return normalizeOverrides(raw);
+  }
+  return normalizeOverrides(readLocalStore().adminOverrides);
+}
+
+export async function saveAdminOverrides(updater) {
+  if (USE_KV) {
+    const current = await getAdminOverrides();
+    const next = normalizeOverrides({
+      ...updater(current),
+      updatedAt: new Date().toISOString(),
+    });
+    await kvSetJson(KEYS.adminOverrides, next);
+    return next;
+  }
+
+  return withLocalLock((store) => {
+    const current = normalizeOverrides(store.adminOverrides);
+    const next = normalizeOverrides({
+      ...updater(current),
+      updatedAt: new Date().toISOString(),
+    });
+    store.adminOverrides = next;
+    return next;
   });
 }

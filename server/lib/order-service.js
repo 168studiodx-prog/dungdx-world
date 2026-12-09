@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { ARTIST_CONFIG } from "../../config/artist.js";
 import { isValidEmail } from "./api-utils.js";
 import { notifyNewOrder } from "./notify.js";
-import { saveOrder } from "./store.js";
+import { getAdminOverrides, saveAdminOverrides, saveOrder } from "./store.js";
 
 export function normalizePhone(phone) {
   let clean = String(phone || "").replace(/[\s().-]/g, "");
@@ -16,8 +16,84 @@ export function isValidVnPhone(phone) {
   return /^0\d{8,10}$/.test(norm);
 }
 
-export function getProduct(productId) {
-  return ARTIST_CONFIG.shop.items.find((item) => item.id === productId) || null;
+export async function getEffectiveShopConfig() {
+  const overrides = await getAdminOverrides();
+  const baseShop = ARTIST_CONFIG.shop || {};
+  const prodOverrides = overrides.products || {};
+
+  const items = (baseShop.items || []).map((item) => {
+    const ov = prodOverrides[item.id];
+    if (!ov || typeof ov !== "object") return { ...item };
+    const next = { ...item };
+    if (typeof ov.inStock === "boolean") next.inStock = ov.inStock;
+    if (typeof ov.comingSoon === "boolean") next.comingSoon = ov.comingSoon;
+    if (typeof ov.priceVnd === "number" && Number.isFinite(ov.priceVnd) && ov.priceVnd >= 0) {
+      next.priceVnd = Math.round(ov.priceVnd);
+    }
+    if (ov.stock !== undefined && ov.stock !== null && ov.stock !== "") {
+      const stk = Math.max(0, Math.trunc(Number(ov.stock) || 0));
+      next.stock = stk;
+      if (stk <= 0) next.inStock = false;
+    }
+    if (ov.badge && typeof ov.badge === "object") next.badge = ov.badge;
+    return next;
+  });
+
+  const promoCodes = { ...(baseShop.promoCodes || {}) };
+  for (const [rawCode, ov] of Object.entries(overrides.promoCodes || {})) {
+    const code = String(rawCode || "").trim().toUpperCase();
+    if (!code || !ov || typeof ov !== "object") continue;
+    if (ov.deleted) {
+      delete promoCodes[code];
+      continue;
+    }
+    const base = promoCodes[code] || {};
+    promoCodes[code] = {
+      ...base,
+      ...ov,
+      code,
+    };
+  }
+
+  const shipping = {
+    ...(baseShop.shipping || { standardFeeVnd: 30000, freeThresholdVnd: 1000000 }),
+    ...(overrides.shipping || {}),
+  };
+
+  const payment = {
+    ...(baseShop.payment || {}),
+    ...(overrides.payment || {}),
+  };
+  if (overrides.payment && (overrides.payment.bankId || overrides.payment.accountNo)) {
+    payment.bankConfigured = true;
+  }
+
+  return {
+    ...baseShop,
+    items,
+    promoCodes,
+    shipping,
+    payment,
+  };
+}
+
+export async function getEffectiveSiteData() {
+  const [overrides, shop] = await Promise.all([
+    getAdminOverrides(),
+    getEffectiveShopConfig(),
+  ]);
+  const notifications = Array.isArray(overrides.notifications)
+    ? overrides.notifications.filter((n) => n && n.active !== false)
+    : ARTIST_CONFIG.notifications || [];
+  return {
+    ...ARTIST_CONFIG,
+    shop,
+    notifications,
+  };
+}
+
+export function getProduct(productId, shopCfg = ARTIST_CONFIG.shop) {
+  return (shopCfg?.items || []).find((item) => item.id === productId) || null;
 }
 
 export function resolveProductColor(product, requestedColor) {
@@ -35,15 +111,24 @@ export function resolveProductColor(product, requestedColor) {
   return { id: match.id, label: match.label };
 }
 
-export function calculatePricing(rawItems, shippingMethod = "standard", promoCode = "") {
+export function calculatePricing(
+  rawItems,
+  shippingMethod = "standard",
+  promoCode = "",
+  shopCfg = ARTIST_CONFIG.shop
+) {
   const items = [];
   let subtotalVnd = 0;
   let totalQuantity = 0;
 
   for (const entry of Array.isArray(rawItems) ? rawItems : []) {
-    const product = getProduct(entry.productId);
+    const product = getProduct(entry.productId, shopCfg);
     if (!product || product.inStock === false) continue;
-    const qty = Math.max(1, Math.min(20, Number(entry.quantity) || 1));
+    let qty = Math.max(1, Math.min(20, Number(entry.quantity) || 1));
+    if (typeof product.stock === "number" && Number.isFinite(product.stock)) {
+      if (product.stock <= 0) continue;
+      qty = Math.min(qty, product.stock);
+    }
     const size = product.sizes.includes(entry.size) ? entry.size : product.sizes[0];
     const colorObj = resolveProductColor(product, entry.color);
     const lineTotal = product.priceVnd * qty;
@@ -63,7 +148,7 @@ export function calculatePricing(rawItems, shippingMethod = "standard", promoCod
     });
   }
 
-  const shipCfg = ARTIST_CONFIG.shop.shipping || {
+  const shipCfg = shopCfg?.shipping || {
     standardFeeVnd: 30000,
     freeThresholdVnd: 1000000,
   };
@@ -80,13 +165,21 @@ export function calculatePricing(rawItems, shippingMethod = "standard", promoCod
   }
 
   const code = String(promoCode || "").trim().toUpperCase();
-  const promoDef = code ? ARTIST_CONFIG.shop.promoCodes?.[code] : null;
+  const promoDef = code ? shopCfg?.promoCodes?.[code] : null;
   let discountVnd = 0;
   let appliedPromo = null;
 
-  if (promoDef && items.length > 0) {
+  if (
+    promoDef &&
+    promoDef.enabled !== false &&
+    items.length > 0 &&
+    subtotalVnd >= (Number(promoDef.minSubtotalVnd) || 0)
+  ) {
     if (promoDef.type === "percent") {
-      discountVnd = Math.round((subtotalVnd * promoDef.value) / 100);
+      discountVnd = Math.round((subtotalVnd * (Number(promoDef.value) || 0)) / 100);
+      appliedPromo = { code, label: promoDef.label };
+    } else if (promoDef.type === "fixed") {
+      discountVnd = Math.min(subtotalVnd, Math.max(0, Math.round(Number(promoDef.value) || 0)));
       appliedPromo = { code, label: promoDef.label };
     } else if (promoDef.type === "freeship" && normalizedMethod === "standard") {
       shippingFeeVnd = 0;
@@ -109,8 +202,8 @@ export function calculatePricing(rawItems, shippingMethod = "standard", promoCod
   };
 }
 
-export function buildVietQrInfo(order) {
-  const pay = ARTIST_CONFIG.shop.payment || {};
+export function buildVietQrInfo(order, shopCfg = ARTIST_CONFIG.shop) {
+  const pay = shopCfg?.payment || {};
   const bankId = pay.bankId || "MB";
   const accountNo = pay.accountNo || "0168168168";
   const accountName = pay.accountName || "168 STUDIO DUNG DX";
@@ -153,7 +246,8 @@ export async function createOrder({
   promoCode = "",
   user = null,
 }) {
-  const pricing = calculatePricing(rawItems, shippingMethod, promoCode);
+  const shopCfg = await getEffectiveShopConfig();
+  const pricing = calculatePricing(rawItems, shippingMethod, promoCode, shopCfg);
   if (pricing.items.length === 0) {
     const err = new Error("Giỏ hàng của bạn đang trống.");
     err.statusCode = 400;
@@ -227,7 +321,31 @@ export async function createOrder({
   };
 
   await saveOrder(order);
-  const vietQr = normalizedPayment === "bank_transfer" ? buildVietQrInfo(order) : null;
+
+  // Decrement stock if tracked in adminOverrides
+  const trackedItems = pricing.items.filter((it) => {
+    const p = getProduct(it.productId, shopCfg);
+    return typeof p?.stock === "number" && Number.isFinite(p.stock);
+  });
+  if (trackedItems.length > 0) {
+    await saveAdminOverrides((cur) => {
+      const products = { ...(cur.products || {}) };
+      for (const it of trackedItems) {
+        const curProd = products[it.productId] || {};
+        const pCfg = getProduct(it.productId, shopCfg);
+        const curStock = typeof curProd.stock === "number" ? curProd.stock : pCfg?.stock ?? 0;
+        const nextStock = Math.max(0, curStock - it.quantity);
+        products[it.productId] = {
+          ...curProd,
+          stock: nextStock,
+          inStock: nextStock > 0 ? curProd.inStock !== false : false,
+        };
+      }
+      return { ...cur, products };
+    }).catch(() => {});
+  }
+
+  const vietQr = normalizedPayment === "bank_transfer" ? buildVietQrInfo(order, shopCfg) : null;
   await notifyNewOrder(order);
 
   return { order, vietQr };

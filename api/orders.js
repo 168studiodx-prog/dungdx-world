@@ -11,6 +11,7 @@ import {
   buildVietQrInfo,
   calculatePricing,
   createOrder,
+  getEffectiveShopConfig,
   normalizePhone,
 } from "../server/lib/order-service.js";
 import {
@@ -90,11 +91,12 @@ export default async function handler(req, res) {
       }
     }
 
+    const shopCfg = await getEffectiveShopConfig();
     const orders = Array.from(byId.values())
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .map((order) => ({
         ...order,
-        vietQr: order.paymentMethod === "bank_transfer" ? buildVietQrInfo(order) : null,
+        vietQr: order.paymentMethod === "bank_transfer" ? buildVietQrInfo(order, shopCfg) : null,
       }));
 
     return sendJson(res, 200, { ok: true, authenticated: true, orders });
@@ -181,8 +183,9 @@ export default async function handler(req, res) {
         { httpOnly: true, maxAge: 30 * 24 * 60 * 60 }
       );
 
+      const shopCfg = await getEffectiveShopConfig();
       const cookiesToSet = [ordersCookie];
-      let nextCart = calculatePricing(cartState.items, "standard", cartState.promoCode);
+      let nextCart = calculatePricing(cartState.items, "standard", cartState.promoCode, shopCfg);
       if (useCart) {
         const emptyCartCookie = serializeCookie(
           CART_COOKIE,
@@ -190,7 +193,7 @@ export default async function handler(req, res) {
           { httpOnly: true, maxAge: 7 * 24 * 60 * 60 }
         );
         cookiesToSet.unshift(emptyCartCookie);
-        nextCart = calculatePricing([], "standard", "");
+        nextCart = calculatePricing([], "standard", "", shopCfg);
       }
 
       return sendJson(
@@ -270,9 +273,10 @@ export default async function handler(req, res) {
       return o;
     });
 
+    const shopCfg = await getEffectiveShopConfig();
     const vietQr =
       updated && updated.paymentMethod === "bank_transfer"
-        ? buildVietQrInfo(updated)
+        ? buildVietQrInfo(updated, shopCfg)
         : null;
     return sendJson(res, 200, { ok: true, order: updated, vietQr });
   }

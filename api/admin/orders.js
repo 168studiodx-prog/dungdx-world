@@ -1,23 +1,6 @@
-import crypto from "node:crypto";
-import {
-  assertSameOrigin,
-  parseCookies,
-  readJsonBody,
-  sendJson,
-  serializeCookie,
-  signToken,
-  verifyToken,
-} from "../../server/lib/api-utils.js";
-import {
-  checkRateLimit,
-  getClientIp,
-  listOrders,
-  listWaitlist,
-  updateOrder,
-} from "../../server/lib/store.js";
-
-const ADMIN_COOKIE = "dx_admin_session";
-const ADMIN_TTL_MS = 8 * 60 * 60 * 1000;
+import { handleAdminAuthAction, isAdminAuthorized } from "../../server/lib/admin-auth.js";
+import { assertSameOrigin, readJsonBody, sendJson } from "../../server/lib/api-utils.js";
+import { listOrders, listWaitlist, updateOrder } from "../../server/lib/store.js";
 
 const VALID_STATUSES = new Set([
   "pending",
@@ -36,129 +19,79 @@ const VALID_PAYMENT_STATUSES = new Set([
   "refunded",
 ]);
 
-function getExpectedAdminToken() {
-  const configured = (process.env.ADMIN_TOKEN || "").trim();
-  if (configured) return configured;
-  return process.env.VERCEL ? "" : "168168";
-}
-
-function timingSafeEqualStr(a, b) {
-  const bufA = Buffer.from(String(a || ""));
-  const bufB = Buffer.from(String(b || ""));
-  return bufA.length > 0 && bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
-}
-
-function isAuthorized(req) {
-  const cookies = parseCookies(req);
-  const parsed = verifyToken(cookies[ADMIN_COOKIE]);
-  if (parsed && parsed.role === "admin" && Number(parsed.exp) > Date.now()) {
-    return true;
-  }
-
-  const expected = getExpectedAdminToken();
-  if (!expected) return false;
-  const authHeader = String(req.headers?.authorization || "");
-  const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
-  const headerToken = String(req.headers?.["x-admin-token"] || "").trim();
-  const provided = bearer || headerToken;
-  return timingSafeEqualStr(provided, expected);
-}
-
 function computeStats(orders) {
   let totalRevenueVnd = 0;
+  let paidRevenueVnd = 0;
   let pendingCount = 0;
+  let awaitingVerifyCount = 0;
   let confirmedCount = 0;
   let shippingCount = 0;
   let completedCount = 0;
+  let cancelledCount = 0;
+
+  const today = new Date();
+  const dayBuckets = [];
+  const dayMap = new Map();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(today.getTime() - i * 86400000);
+    const key = d.toISOString().slice(0, 10);
+    const label = `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    const entry = { date: key, label, orders: 0, revenueVnd: 0 };
+    dayBuckets.push(entry);
+    dayMap.set(key, entry);
+  }
+
   for (const o of orders) {
+    const amount = Number(o.totalVnd) || 0;
     if (o.status !== "cancelled") {
-      totalRevenueVnd += Number(o.totalVnd) || 0;
+      totalRevenueVnd += amount;
+      if (o.paymentStatus === "paid" || o.status === "completed") {
+        paidRevenueVnd += amount;
+      }
+      const dayKey = String(o.createdAt || "").slice(0, 10);
+      const bucket = dayMap.get(dayKey);
+      if (bucket) {
+        bucket.orders += 1;
+        bucket.revenueVnd += amount;
+      }
+    }
+
+    if (o.paymentStatus === "awaiting_verification" && o.status !== "cancelled") {
+      awaitingVerifyCount++;
     }
     if (o.status === "pending") pendingCount++;
     else if (o.status === "confirmed" || o.status === "paid") confirmedCount++;
     else if (o.status === "shipping") shippingCount++;
     else if (o.status === "completed") completedCount++;
+    else if (o.status === "cancelled") cancelledCount++;
   }
+
   return {
     totalOrders: orders.length,
     totalRevenueVnd,
+    paidRevenueVnd,
     pendingCount,
+    awaitingVerifyCount,
     confirmedCount,
     shippingCount,
     completedCount,
+    cancelledCount,
+    dailySeries: dayBuckets,
   };
 }
 
 export default async function handler(req, res) {
   if (req.method === "POST") {
-    if (!assertSameOrigin(req)) {
-      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
-    }
     let body;
     try {
       body = await readJsonBody(req);
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message });
     }
-
-    if (body.action === "logout") {
-      const clearHeader = serializeCookie(ADMIN_COOKIE, "", {
-        httpOnly: true,
-        sameSite: "Strict",
-        maxAge: 0,
-      });
-      return sendJson(
-        res,
-        200,
-        { ok: true, authenticated: false },
-        { "Set-Cookie": clearHeader }
-      );
-    }
-
-    if (body.action === "login") {
-      const rl = await checkRateLimit(`admin_login:${getClientIp(req)}`, 5, 900);
-      if (!rl.allowed) {
-        return sendJson(res, 429, {
-          ok: false,
-          error: "Thử sai quá nhiều lần. Vui lòng thử lại sau 15 phút.",
-        });
-      }
-      const expected = getExpectedAdminToken();
-      const provided = String(body.token || "").trim();
-      if (!expected || !timingSafeEqualStr(provided, expected)) {
-        return sendJson(res, 401, {
-          ok: false,
-          error: "Mã truy cập Studio Admin không hợp lệ.",
-        });
-      }
-      const token = signToken({
-        role: "admin",
-        iat: Date.now(),
-        exp: Date.now() + ADMIN_TTL_MS,
-      });
-      if (!token) {
-        return sendJson(res, 500, {
-          ok: false,
-          error: "Chưa cấu hình khóa phiên Studio Admin trên server.",
-        });
-      }
-      const cookieHeader = serializeCookie(ADMIN_COOKIE, token, {
-        httpOnly: true,
-        sameSite: "Strict",
-        maxAge: Math.floor(ADMIN_TTL_MS / 1000),
-      });
-      return sendJson(
-        res,
-        200,
-        { ok: true, authenticated: true },
-        { "Set-Cookie": cookieHeader }
-      );
-    }
-
-    return sendJson(res, 400, { ok: false, error: "Unsupported admin action." });
+    return handleAdminAuthAction(req, res, body);
   }
 
-  if (!isAuthorized(req)) {
+  if (!isAdminAuthorized(req)) {
     return sendJson(res, 401, {
       ok: false,
       error: "Mã truy cập Studio Admin không hợp lệ.",
@@ -204,18 +137,28 @@ export default async function handler(req, res) {
     const nowIso = new Date().toISOString();
     const updated = await updateOrder(orderId, (order) => {
       const prevStatus = order.status;
+      const prevPayment = order.paymentStatus;
       if (nextStatus) order.status = nextStatus;
       if (nextPayment) order.paymentStatus = nextPayment;
+      if (typeof body.trackingCode === "string") {
+        order.trackingCode = body.trackingCode.trim().slice(0, 80);
+      }
       if (typeof body.adminNote === "string") {
         order.adminNote = body.adminNote.trim().slice(0, 400);
       }
       order.updatedAt = nowIso;
       order.statusHistory = Array.isArray(order.statusHistory) ? order.statusHistory : [];
-      if (nextStatus && nextStatus !== prevStatus) {
+      const changedStatus = nextStatus && nextStatus !== prevStatus;
+      const changedPay = nextPayment && nextPayment !== prevPayment;
+      if (changedStatus || changedPay) {
+        const parts = [];
+        if (changedStatus) parts.push(`Trạng thái: ${nextStatus}`);
+        if (changedPay) parts.push(`Thanh toán: ${nextPayment}`);
+        if (order.trackingCode) parts.push(`Mã vận đơn: ${order.trackingCode}`);
         order.statusHistory.push({
-          status: nextStatus,
+          status: order.status,
           at: nowIso,
-          note: order.adminNote || `Studio cập nhật trạng thái: ${nextStatus}`,
+          note: order.adminNote || parts.join(" · "),
         });
       }
       return order;

@@ -10,6 +10,7 @@ import {
 } from "../server/lib/api-utils.js";
 import {
   calculatePricing,
+  getEffectiveShopConfig,
   getProduct,
   resolveProductColor,
 } from "../server/lib/order-service.js";
@@ -50,10 +51,12 @@ async function syncOrdersFromStore(cookieOrders) {
 }
 
 export default async function handler(req, res) {
+  const shopCfg = await getEffectiveShopConfig();
+
   if (req.method === "GET") {
     const rawItems = readCart(req);
     const promoCode = readPromo(req);
-    const cart = calculatePricing(rawItems, "standard", promoCode);
+    const cart = calculatePricing(rawItems, "standard", promoCode, shopCfg);
     const orders = await syncOrdersFromStore(readOrdersCookie(req));
     return sendJson(res, 200, { ok: true, cart, orders });
   }
@@ -74,7 +77,7 @@ export default async function handler(req, res) {
     let promoCode = readPromo(req);
 
     if (action === "add") {
-      const product = getProduct(body.productId);
+      const product = getProduct(body.productId, shopCfg);
       if (!product) {
         return sendJson(res, 404, { ok: false, error: "Không tìm thấy sản phẩm." });
       }
@@ -146,7 +149,7 @@ export default async function handler(req, res) {
       200,
       {
         ok: true,
-        cart: calculatePricing(items, "standard", promoCode),
+        cart: calculatePricing(items, "standard", promoCode, shopCfg),
         orders: await syncOrdersFromStore(readOrdersCookie(req)),
       },
       { "Set-Cookie": cartCookie }
