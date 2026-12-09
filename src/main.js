@@ -869,7 +869,7 @@ async function renderSubpage(route) {
         filtered,
         {
           headEl: null,
-          ambientSwap: false,
+          ambientSwap: true,
           maxVisible: filtered.length,
           onCardClick: openPhotoLightbox,
         }

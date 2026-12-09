@@ -3213,19 +3213,17 @@
   width: 100%;
   padding: 0;
   margin: 0;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: var(--dx-radius-md);
-  background: #121212;
+  border: 0;
+  background: transparent;
   cursor: pointer;
-  overflow: hidden;
+  overflow: visible;
   display: block;
+  perspective: 1150px;
   opacity: 0;
   transform: translate3d(0, 34px, 0);
   transition:
     opacity 0.7s var(--dx-ease) var(--lw-delay, 0ms),
-    transform 0.85s var(--dx-ease) var(--lw-delay, 0ms),
-    border-color 260ms ease,
-    box-shadow 260ms ease;
+    transform 0.85s var(--dx-ease) var(--lw-delay, 0ms);
 }
 
 .dx-lw-card.is-inview {
@@ -3236,14 +3234,53 @@
 .dx-lw-card-inner {
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: #121212;
-  clip-path: inset(14% 0 0 0 round var(--dx-radius-md));
-  transition: clip-path 0.85s cubic-bezier(0.22, 1, 0.36, 1) var(--lw-delay, 0ms);
+  transform-style: preserve-3d;
 }
 
-.dx-lw-card.is-inview .dx-lw-card-inner {
-  clip-path: inset(0% 0 0 0 round var(--dx-radius-md));
+.dx-lw-flipper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.dx-lw-card[data-flip-axis="x"].is-flipped .dx-lw-flipper {
+  transform: rotateX(-180deg);
+}
+
+.dx-lw-card[data-flip-axis="y"].is-flipped .dx-lw-flipper {
+  transform: rotateY(180deg);
+}
+
+.dx-lw-face {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--dx-radius-md);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #121212;
+  overflow: hidden;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: border-color 260ms ease, box-shadow 260ms ease;
+}
+
+.dx-lw-face-front {
+  transform: rotateX(0deg);
+}
+
+.dx-lw-card[data-flip-axis="x"] .dx-lw-face-back {
+  transform: rotateX(180deg);
+}
+
+.dx-lw-card[data-flip-axis="y"] .dx-lw-face-back {
+  transform: rotateY(180deg);
+}
+
+.dx-lw-card.is-flipping .dx-lw-face {
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.55);
+  border-color: rgba(255, 18, 18, 0.32);
 }
 
 .dx-lw-card-zoom {
@@ -3288,7 +3325,7 @@
 }
 
 @media (hover: hover) {
-  .dx-lw-card.is-inview:hover {
+  .dx-lw-card.is-inview:hover .dx-lw-face {
     border-color: rgba(255, 18, 18, 0.6);
     box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
   }
@@ -3313,7 +3350,7 @@
   transition: opacity 0.55s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.dx-lw-card.is-inview:not(.is-swapping) .dx-lw-curtain {
+.dx-lw-card.is-inview .dx-lw-curtain {
   opacity: 0;
 }
 
@@ -3333,14 +3370,8 @@
   .dx-lw-stage {
     padding: 24px 0 60px;
   }
-  .dx-lw-card {
+  .dx-lw-face {
     border-radius: var(--dx-radius-sm);
-  }
-  .dx-lw-card-inner {
-    clip-path: inset(14% 0 0 0 round var(--dx-radius-sm));
-  }
-  .dx-lw-card.is-inview .dx-lw-card-inner {
-    clip-path: inset(0% 0 0 0 round var(--dx-radius-sm));
   }
 }
 
@@ -3350,6 +3381,8 @@
   .dx-lw-oval,
   .dx-lw-card,
   .dx-lw-card-inner,
+  .dx-lw-flipper,
+  .dx-lw-face,
   .dx-lw-card-zoom,
   .dx-lw-card-zoom img,
   .dx-lw-curtain {

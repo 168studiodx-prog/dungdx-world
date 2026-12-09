@@ -560,22 +560,38 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
       const colIdx = idx % colCount;
       const rowIdx = Math.floor(idx / colCount);
       const ratio = LW_ASPECT_CYCLE[(colIdx * 2 + rowIdx) % LW_ASPECT_CYCLE.length];
+      const flipAxis = (colIdx + rowIdx) % 3 === 1 ? "y" : "x";
       const alt = (item.title || "Dũng D.x").replace(/"/g, "&quot;");
+      const frameNum = String(idx + 1).padStart(2, "0");
 
       const card = document.createElement("button");
       card.type = "button";
       card.className = "dx-lw-card";
       card.style.aspectRatio = ratio;
       card.style.setProperty("--lw-delay", `${(colIdx % 5) * 65}ms`);
+      card.setAttribute("data-flip-axis", flipAxis);
       card.dataset.poolIndex = String(idx);
+      card.dataset.flipped = "0";
+      card.dataset.lastFlipAt = "0";
       card.setAttribute("aria-label", item.title || item.folder || `Frame ${idx + 1}`);
       card.innerHTML = `
         <div class="dx-lw-card-inner">
-          <div class="dx-lw-card-zoom">
-            <img src="${item.src}" alt="${alt}" loading="lazy" decoding="async" />
+          <div class="dx-lw-flipper">
+            <div class="dx-lw-face dx-lw-face-front">
+              <div class="dx-lw-card-zoom">
+                <img src="${item.src}" alt="${alt}" loading="lazy" decoding="async" />
+              </div>
+              <div class="dx-lw-curtain" aria-hidden="true"></div>
+              <span class="dx-lw-idx" aria-hidden="true">${frameNum}</span>
+            </div>
+            <div class="dx-lw-face dx-lw-face-back">
+              <div class="dx-lw-card-zoom">
+                <img src="${item.src}" alt="" loading="lazy" decoding="async" />
+              </div>
+              <div class="dx-lw-curtain" aria-hidden="true"></div>
+              <span class="dx-lw-idx" aria-hidden="true">${frameNum}</span>
+            </div>
           </div>
-          <div class="dx-lw-curtain" aria-hidden="true"></div>
-          <span class="dx-lw-idx" aria-hidden="true">${String(idx + 1).padStart(2, "0")}</span>
         </div>
       `;
       card.addEventListener("click", () => {
@@ -619,65 +635,143 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
     }
   }
 
-  function startAmbientSwap() {
-    if (!ambientSwap || reducedMotion || pool.length <= maxVisible) return;
-    swapInterval = window.setInterval(() => {
-      if (destroyed || cardNodes.length === 0) return;
+  function startLiveTileFlip() {
+    if (!ambientSwap || reducedMotion || pool.length <= 1) return;
+
+    function scheduleNextFlip(delayMs) {
+      if (destroyed) return;
+      const tid = window.setTimeout(() => {
+        timers.delete(tid);
+        runFlip();
+      }, delayMs);
+      timers.add(tid);
+      swapInterval = tid;
+    }
+
+    function pickNextPoolIndex(currentIdx, visiblePoolIndices) {
+      const assignedIndices = new Set(cardNodes.map((c) => Number(c.dataset.poolIndex)));
+      const unusedIndices = [];
+      for (let i = 0; i < pool.length; i++) {
+        if (!assignedIndices.has(i)) unusedIndices.push(i);
+      }
+      if (unusedIndices.length > 0) {
+        return unusedIndices[Math.floor(Math.random() * unusedIndices.length)];
+      }
+
+      const offscreenIndices = [];
+      for (let i = 0; i < pool.length; i++) {
+        if (i !== currentIdx && !visiblePoolIndices.has(i)) offscreenIndices.push(i);
+      }
+      if (offscreenIndices.length > 0) {
+        return offscreenIndices[Math.floor(Math.random() * offscreenIndices.length)];
+      }
+
+      const fallbackIndices = [];
+      for (let i = 0; i < pool.length; i++) {
+        if (i !== currentIdx) fallbackIndices.push(i);
+      }
+      if (fallbackIndices.length === 0) return -1;
+      return fallbackIndices[Math.floor(Math.random() * fallbackIndices.length)];
+    }
+
+    function runFlip() {
+      if (destroyed) return;
+      const nextDelay = 1800 + Math.floor(Math.random() * 1400);
+      if (document.hidden || cardNodes.length === 0) {
+        scheduleNextFlip(nextDelay);
+        return;
+      }
+
       const stageRect = rootEl.getBoundingClientRect();
       const vh = window.innerHeight || 800;
-      if (stageRect.bottom < 0 || stageRect.top > vh) return;
+      if (stageRect.bottom < 0 || stageRect.top > vh) {
+        scheduleNextFlip(nextDelay);
+        return;
+      }
 
       const visibleCards = cardNodes.filter((card) => {
-        if (!card.classList.contains("is-inview") || card.classList.contains("is-swapping")) {
+        if (!card.classList.contains("is-inview") || card.classList.contains("is-flipping")) {
           return false;
         }
+        if (card.matches(":hover")) return false;
         const r = card.getBoundingClientRect();
         return r.bottom > 40 && r.top < vh - 40;
       });
-      if (visibleCards.length === 0) return;
-
-      const usedIndices = new Set(cardNodes.map((c) => Number(c.dataset.poolIndex)));
-      const unusedIndices = [];
-      for (let i = 0; i < pool.length; i++) {
-        if (!usedIndices.has(i)) unusedIndices.push(i);
+      if (visibleCards.length === 0) {
+        scheduleNextFlip(nextDelay);
+        return;
       }
-      if (unusedIndices.length === 0) return;
 
-      const targetCard = visibleCards[Math.floor(Math.random() * visibleCards.length)];
-      const nextIdx = unusedIndices[Math.floor(Math.random() * unusedIndices.length)];
-      const nextItem = pool[nextIdx];
-      const img = targetCard.querySelector("img");
-      if (!img || !nextItem) return;
+      const now = Date.now();
+      const restedCards = visibleCards.filter(
+        (card) => now - (Number(card.dataset.lastFlipAt) || 0) >= 6000
+      );
+      const candidates = restedCards.length > 0 ? restedCards : visibleCards;
+      const targetCard = candidates[Math.floor(Math.random() * candidates.length)];
 
-      targetCard.classList.add("is-swapping");
-      const t1 = window.setTimeout(() => {
-        timers.delete(t1);
-        if (destroyed) return;
+      const currentIdx = Number(targetCard.dataset.poolIndex) || 0;
+      const visiblePoolIndices = new Set(
+        visibleCards.map((c) => Number(c.dataset.poolIndex) || 0)
+      );
+      const nextIdx = pickNextPoolIndex(currentIdx, visiblePoolIndices);
+      const nextItem = nextIdx >= 0 ? pool[nextIdx] : null;
+      if (!nextItem) {
+        scheduleNextFlip(nextDelay);
+        return;
+      }
+
+      const isFlipped = targetCard.classList.contains("is-flipped");
+      const hiddenFace = targetCard.querySelector(
+        isFlipped ? ".dx-lw-face-front" : ".dx-lw-face-back"
+      );
+      const hiddenImg = hiddenFace?.querySelector("img");
+      const hiddenBadge = hiddenFace?.querySelector(".dx-lw-idx");
+      if (!hiddenImg) {
+        scheduleNextFlip(nextDelay);
+        return;
+      }
+
+      targetCard.classList.add("is-flipping");
+      hiddenImg.alt = nextItem.title || "Dũng D.x";
+      hiddenImg.src = nextItem.src;
+      if (hiddenBadge) hiddenBadge.textContent = String(nextIdx + 1).padStart(2, "0");
+
+      let settled = false;
+      const triggerFlip = () => {
+        if (settled || destroyed || !targetCard.isConnected) return;
+        settled = true;
         targetCard.dataset.poolIndex = String(nextIdx);
-        img.src = nextItem.src;
-        img.alt = nextItem.title || "Dũng D.x";
+        targetCard.dataset.flipped = isFlipped ? "0" : "1";
+        targetCard.dataset.lastFlipAt = String(Date.now());
+        targetCard.setAttribute(
+          "aria-label",
+          nextItem.title || nextItem.folder || `Frame ${nextIdx + 1}`
+        );
+        targetCard.classList.toggle("is-flipped", !isFlipped);
 
-        let settled = false;
-        const finishSwap = () => {
-          if (settled || destroyed) return;
-          settled = true;
-          targetCard.classList.remove("is-swapping");
-        };
+        const doneTid = window.setTimeout(() => {
+          timers.delete(doneTid);
+          targetCard.classList.remove("is-flipping");
+        }, 920);
+        timers.add(doneTid);
+      };
 
-        if (typeof img.decode === "function") {
-          img.decode().then(finishSwap).catch(finishSwap);
-        } else {
-          img.addEventListener("load", finishSwap, { once: true });
-          img.addEventListener("error", finishSwap, { once: true });
-        }
-        const fallback = window.setTimeout(() => {
-          timers.delete(fallback);
-          finishSwap();
-        }, 550);
-        timers.add(fallback);
-      }, 380);
-      timers.add(t1);
-    }, 3400);
+      if (typeof hiddenImg.decode === "function") {
+        hiddenImg.decode().then(triggerFlip).catch(triggerFlip);
+      } else {
+        hiddenImg.addEventListener("load", triggerFlip, { once: true });
+        hiddenImg.addEventListener("error", triggerFlip, { once: true });
+      }
+      const decodeFallback = window.setTimeout(() => {
+        timers.delete(decodeFallback);
+        triggerFlip();
+      }, 700);
+      timers.add(decodeFallback);
+
+      scheduleNextFlip(nextDelay);
+    }
+
+    scheduleNextFlip(1400);
   }
 
   function onResize() {
@@ -692,7 +786,7 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
 
   setupHeadObserver();
   buildGrid(currentCols);
-  startAmbientSwap();
+  startLiveTileFlip();
 
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onResize, { passive: true });
@@ -700,7 +794,7 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
   return () => {
     destroyed = true;
     if (parallaxRaf) window.cancelAnimationFrame(parallaxRaf);
-    if (swapInterval) window.clearInterval(swapInterval);
+    if (swapInterval) window.clearTimeout(swapInterval);
     clearTimers();
     headObs?.disconnect();
     cardObs?.disconnect();
