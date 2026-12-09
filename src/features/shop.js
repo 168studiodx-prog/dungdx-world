@@ -345,30 +345,13 @@ export function renderProductDetail(container, productId, ctx) {
     <div class="dx-panel dx-pdp-info-card">
       <div class="dx-pdp-head">
         <div class="dx-pdp-meta-row">
-          <span class="dx-pdp-stock-pill ${soldOut ? "is-out" : ""}">
-            <span class="dx-pdp-stock-dot" aria-hidden="true"></span>
-            ${
-              soldOut
-                ? isVi
-                  ? "HẾT HÀNG"
-                  : "OUT OF STOCK"
-                : isVi
-                ? "CÒN HÀNG"
-                : "IN STOCK"
-            }
-          </span>
-          <span class="dx-mono-muted">${escapeHtml(
+          <span class="dx-index">${escapeHtml(
             [categoryText, selectedSize].filter(Boolean).join(" · ")
           )}</span>
         </div>
 
         <h2 class="dx-page-title dx-keep-case dx-pdp-title">${escapeHtml(loc(item.name, ctx.lang))}</h2>
         <div class="dx-pdp-price">${escapeHtml(formatVnd(item.priceVnd))}</div>
-        ${
-          loc(item.description, ctx.lang)
-            ? `<p class="dx-card-text dx-pdp-desc">${escapeHtml(loc(item.description, ctx.lang))}</p>`
-            : ""
-        }
       </div>
 
       <div class="dx-pdp-controls">

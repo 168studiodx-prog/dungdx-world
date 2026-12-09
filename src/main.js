@@ -431,33 +431,55 @@ function appendPhotoCards(gridEl, items) {
   initScrollReveals(gridEl);
 }
 
+function renderPlatformListenLinks(links) {
+  const defs = [
+    { key: "appleMusicUrl", label: "Apple Music", icon: "#outlink--applemusic-solid-20" },
+    { key: "spotifyUrl", label: "Spotify", icon: "#outlink--spotify-solid-20" },
+    { key: "youtubeUrl", label: "YouTube", icon: "#outlink--youtube-solid-20" },
+  ];
+  const items = defs.filter((d) => links?.[d.key]);
+  if (items.length === 0) return "";
+  return `<div class="dx-release-modal-links">${items
+    .map(
+      (d) =>
+        `<a href="${escapeHtml(
+          links[d.key]
+        )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn dx-listen-pill"><svg class="dx-social-svg" aria-hidden="true"><use href="${
+          d.icon
+        }"></use></svg><span>${d.label}</span></a>`
+    )
+    .join("")}</div>`;
+}
+
 function openReleaseModal(item) {
   if (!item) return;
+  const isVi = state.lang === "vi";
   const titleText = typeof item.title === "string" ? item.title : loc(item.title, state.lang);
-  openModal(titleText, (mBody) => {
+  openModal(isVi ? "ÂM NHẠC" : "MUSIC", (mBody) => {
     mBody.innerHTML = `
       <div class="dx-release-modal-grid">
         <div class="dx-release-modal-art">
           <img src="${escapeHtml(item.image)}" alt="${escapeHtml(titleText)}" />
         </div>
         <div class="dx-release-modal-info">
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            ${item.album ? `<span class="dx-badge-tag is-muted">${escapeHtml(item.album)}</span>` : ""}
-            <span class="dx-mono-muted">${escapeHtml(item.date || item.year || "")}</span>
-          </div>
-          <h3 class="dx-display" style="margin:0;font-size:clamp(1.6rem,3.4vw,2.4rem);line-height:1;">${escapeHtml(
-            titleText
-          )}</h3>
-          <div class="dx-card-text" style="color:#fff;font-weight:500;">${escapeHtml(
-            item.artists || ""
-          )}</div>
           ${
-            item.album
-              ? `<div class="dx-mono-muted">${escapeHtml(item.album)}</div>`
+            item.date || item.year
+              ? `<div class="dx-mono-muted">${escapeHtml(item.date || item.year)}</div>`
               : ""
           }
-          <div style="margin-top:8px;">
-            ${renderPlatformButtons(item, "md")}
+          <h3 class="dx-release-modal-title dx-keep-case">${escapeHtml(titleText)}</h3>
+          ${
+            item.artists
+              ? `<div class="dx-release-modal-artist">${escapeHtml(item.artists)}</div>`
+              : ""
+          }
+          ${
+            item.album
+              ? `<div class="dx-release-modal-album">${escapeHtml(item.album)}</div>`
+              : ""
+          }
+          <div class="dx-release-modal-actions">
+            ${renderPlatformListenLinks(item)}
           </div>
         </div>
       </div>
@@ -639,9 +661,6 @@ async function renderSubpage(route) {
       <div>
         <div class="dx-section-kicker">
           <span class="dx-index">${isVi ? "(ÂM NHẠC)" : "(DISCOGRAPHY)"}</span>
-          <span class="dx-mono-muted">— ${allReleases.length} ${
-      isVi ? "SẢN PHẨM" : "RELEASES"
-    }</span>
         </div>
         <h2 class="dx-page-title" style="margin-top:6px;">${
           isVi ? "ÂM NHẠC" : "MUSIC"
