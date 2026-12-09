@@ -38,6 +38,12 @@
     display: flex;
     justify-content: space-between;
   }
+  .dx-header.is-home .dx-wordmark {
+    display: none;
+  }
+  .dx-header.is-home .dx-header-actions {
+    margin-left: auto;
+  }
 }
 
 @media (max-width: 640px) {
@@ -45,6 +51,12 @@
     padding: 0 16px;
     height: 64px;
   }
+}
+
+.dx-header.is-home .dx-wordmark {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .dx-wordmark {
@@ -1205,14 +1217,14 @@
   flex-direction: column;
   justify-content: flex-end;
   opacity: 0;
-  transform: rotate(-4deg) scale(0.95);
-  transition: opacity 400ms var(--dx-ease), transform 450ms var(--dx-ease);
+  transform: rotate(var(--vf-tilt-idle, -4deg)) scale(0.94);
+  transition: opacity 400ms var(--dx-ease), transform 480ms var(--dx-ease);
   pointer-events: none;
 }
 
 .dx-vf-preview-card.is-active {
   opacity: 1;
-  transform: rotate(2deg) scale(1);
+  transform: rotate(var(--vf-tilt, 2deg)) scale(1);
   pointer-events: auto;
   z-index: 2;
   border-color: var(--dx-accent);
@@ -1384,79 +1396,6 @@
 
 .dx-work-card:hover .dx-work-badge {
   opacity: 1;
-}
-
-/* 2D Spatial Canvas View (Lanyard /work inspiration) */
-.dx-spatial-viewport {
-  position: relative;
-  width: 100%;
-  height: 70vh;
-  min-height: 460px;
-  overflow: hidden;
-  border: 1px solid var(--dx-border-strong);
-  border-radius: var(--dx-radius-lg);
-  background: radial-gradient(circle at 50% 45%, rgba(255, 18, 18, 0.12) 0%, #070707 70%);
-  cursor: grab;
-  user-select: none;
-  touch-action: none;
-}
-
-.dx-spatial-viewport:active {
-  cursor: grabbing;
-}
-
-.dx-spatial-hud {
-  position: absolute;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 5;
-  padding: 7px 14px;
-  background: rgba(7, 7, 7, 0.85);
-  border: 1px solid var(--dx-border-strong);
-  border-radius: 9999px;
-  font-family: var(--dx-font-mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--dx-text);
-  pointer-events: none;
-}
-
-.dx-spatial-stage {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 2400px;
-  height: 1500px;
-  will-change: transform;
-}
-
-.dx-spatial-card {
-  position: absolute;
-  width: 220px;
-  background: var(--dx-surface);
-  border: 1px solid var(--dx-border-strong);
-  border-radius: var(--dx-radius-sm);
-  padding: 0;
-  cursor: pointer;
-  overflow: hidden;
-  transition: border-color 200ms ease, box-shadow 200ms ease;
-}
-
-.dx-spatial-card:hover {
-  border-color: var(--dx-accent);
-  box-shadow: -3px 0 0 rgba(255, 18, 18, 0.55), 3px 0 0 rgba(255, 255, 255, 0.28);
-  z-index: 4;
-}
-
-.dx-spatial-card img {
-  width: 100%;
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  object-position: center 22%;
-  display: block;
-  pointer-events: none;
 }
 
 /* ---------- SUBPAGE SHELL, CARDS, FILTERS ---------- */

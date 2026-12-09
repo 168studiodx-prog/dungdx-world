@@ -7,7 +7,6 @@ import {
   initHeroParallax,
   initLanyardWorkGallery,
   initScrollReveals,
-  initSpatialCanvas,
   initViewfinderList,
 } from "./motion/motion.js";
 import {
@@ -41,12 +40,9 @@ const state = {
   orders: [],
   reactions: {},
   notifsRead: false,
-  galleryCollection: "all",
-  galleryMode: "grid",
   shopCategory: "all",
 };
 
-let cleanupSpatial = null;
 let cleanupViewfinder = null;
 let cleanupHomeGallery = null;
 let cleanupSubGallery = null;
@@ -554,9 +550,13 @@ function hydrateHome() {
       </div>
       <div class="dx-vf-preview-stage" aria-hidden="true">
         ${rows
-          .map(
-            (r, idx) => `
-          <div class="dx-vf-preview-card ${idx === 0 ? "is-active" : ""}">
+          .map((r, idx) => {
+            const activeTilts = ["-3.2deg", "2.8deg", "-2.1deg", "3.6deg"];
+            const idleTilts = ["4.5deg", "-5deg", "3.8deg", "-4.5deg"];
+            const activeTilt = activeTilts[idx % activeTilts.length];
+            const idleTilt = idleTilts[idx % idleTilts.length];
+            return `
+          <div class="dx-vf-preview-card ${idx === 0 ? "is-active" : ""}" style="--vf-tilt:${activeTilt};--vf-tilt-idle:${idleTilt};">
             <img src="${escapeHtml(r.img)}" alt="" />
             <div class="dx-vf-preview-overlay">
               <span class="dx-index">${escapeHtml(r.badge)}</span>
@@ -565,8 +565,8 @@ function hydrateHome() {
               )}</strong>
               ${r.sub ? `<span class="dx-mono-muted">${escapeHtml(r.sub)}</span>` : ""}
             </div>
-          </div>`
-          )
+          </div>`;
+          })
           .join("")}
       </div>
     `;
@@ -617,10 +617,6 @@ function hydrateHome() {
 async function renderSubpage(route) {
   const container = document.getElementById("dx-subpage-view");
   if (!container) return;
-  if (cleanupSpatial) {
-    cleanupSpatial();
-    cleanupSpatial = null;
-  }
   if (cleanupSubGallery) {
     cleanupSubGallery();
     cleanupSubGallery = null;
@@ -758,9 +754,6 @@ async function renderSubpage(route) {
 
   if (route === "/gallery") {
     const allGallery = data.artist?.workGallery || [];
-    const filtered = allGallery.filter(
-      (x) => state.galleryCollection === "all" || x.collection === state.galleryCollection
-    );
 
     const hdr = document.createElement("div");
     hdr.className = "dx-page-header";
@@ -775,105 +768,23 @@ async function renderSubpage(route) {
           state.lang === "vi" ? "THƯ VIỆN ẢNH" : "GALLERY"
         }</h2>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="dx-filter-btn ${state.galleryMode === "grid" ? "is-active" : ""}" data-mode="grid">${
-      state.lang === "vi" ? "CUỘN PARALLAX" : "SCROLL PARALLAX"
-    }</button>
-        <button type="button" class="dx-filter-btn ${state.galleryMode === "canvas" ? "is-active" : ""}" data-mode="canvas">${
-      state.lang === "vi" ? "KHÔNG GIAN 2D" : "2D CANVAS"
-    }</button>
-      </div>
     `;
-    hdr.querySelectorAll("[data-mode]").forEach((b) => {
-      b.addEventListener("click", () => {
-        state.galleryMode = b.getAttribute("data-mode");
-        renderSubpage("/gallery");
-      });
-    });
     container.appendChild(hdr);
 
-    const fbar = document.createElement("div");
-    fbar.className = "dx-filter-bar";
-    [
+    const subWrap = document.createElement("div");
+    subWrap.className = "dx-lw-sub-wrap";
+    subWrap.innerHTML = `<div class="dx-lw-stage"></div>`;
+    container.appendChild(subWrap);
+    cleanupSubGallery = initLanyardWorkGallery(
+      subWrap.querySelector(".dx-lw-stage"),
+      allGallery,
       {
-        id: "all",
-        label: `${state.lang === "vi" ? "Tất cả" : "All"} (${allGallery.length})`,
-      },
-      {
-        id: "dx",
-        label: `${state.lang === "vi" ? "Ảnh D.x" : "D.x Photos"} (${
-          allGallery.filter((x) => x.collection === "dx").length
-        })`,
-      },
-      {
-        id: "ang",
-        label: `${state.lang === "vi" ? "Ảng" : "Ang"} (${
-          allGallery.filter((x) => x.collection === "ang").length
-        })`,
-      },
-    ].forEach((c) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = `dx-filter-btn ${state.galleryCollection === c.id ? "is-active" : ""}`;
-      b.textContent = c.label;
-      b.addEventListener("click", () => {
-        state.galleryCollection = c.id;
-        renderSubpage("/gallery");
-      });
-      fbar.appendChild(b);
-    });
-    container.appendChild(fbar);
-
-    if (state.galleryMode === "canvas") {
-      const vp = document.createElement("div");
-      vp.className = "dx-spatial-viewport";
-      vp.tabIndex = 0;
-      vp.setAttribute(
-        "aria-label",
-        state.lang === "vi"
-          ? "Không gian ảnh 2D, kéo chuột hoặc dùng phím mũi tên để khám phá"
-          : "2D photo space, drag or use arrow keys to explore"
-      );
-      vp.innerHTML = `<div class="dx-spatial-hud">${
-        state.lang === "vi"
-          ? "KÉO ĐỂ KHÁM PHÁ · PHÍM MŨI TÊN · CLICK ĐỂ PHÓNG TO"
-          : "DRAG TO EXPLORE · ARROW KEYS · CLICK TO ZOOM"
-      }</div><div class="dx-spatial-stage"></div>`;
-      const stage = vp.querySelector(".dx-spatial-stage");
-      filtered.forEach((item, idx) => {
-        const col = idx % 8;
-        const row = Math.floor(idx / 8);
-        const left = 60 + col * 280 + (row % 2) * 80;
-        const top = 50 + row * 290 + (col % 3) * 35;
-        const card = document.createElement("button");
-        card.type = "button";
-        card.className = "dx-spatial-card";
-        card.style.left = `${left}px`;
-        card.style.top = `${top}px`;
-        card.innerHTML = `<img src="${escapeHtml(item.src)}" alt="${escapeHtml(
-          item.title || ""
-        )}" loading="lazy" />`;
-        card.addEventListener("click", () => openPhotoLightbox(filtered, idx));
-        stage.appendChild(card);
-      });
-      container.appendChild(vp);
-      cleanupSpatial = initSpatialCanvas(vp, stage);
-    } else {
-      const subWrap = document.createElement("div");
-      subWrap.className = "dx-lw-sub-wrap";
-      subWrap.innerHTML = `<div class="dx-lw-stage"></div>`;
-      container.appendChild(subWrap);
-      cleanupSubGallery = initLanyardWorkGallery(
-        subWrap.querySelector(".dx-lw-stage"),
-        filtered,
-        {
-          headEl: null,
-          ambientSwap: true,
-          maxVisible: filtered.length,
-          onCardClick: openPhotoLightbox,
-        }
-      );
-    }
+        headEl: null,
+        ambientSwap: true,
+        maxVisible: allGallery.length,
+        onCardClick: openPhotoLightbox,
+      }
+    );
     return;
   }
 
@@ -1189,8 +1100,16 @@ function updateNavActive(route) {
 function syncHeaderScroll() {
   const header = document.getElementById("dx-header");
   const topBtn = document.getElementById("dx-top-btn");
-  const scrolled = window.scrollY > 24 || state.route !== "/";
+  const isHome = state.route === "/";
+  const scrolled = window.scrollY > 24 || !isHome;
+  header?.classList.toggle("is-home", isHome);
   header?.classList.toggle("is-scrolled", scrolled);
+  const wordmark = header?.querySelector(".dx-wordmark");
+  if (wordmark) {
+    wordmark.setAttribute("aria-hidden", isHome ? "true" : "false");
+    if (isHome) wordmark.setAttribute("tabindex", "-1");
+    else wordmark.removeAttribute("tabindex");
+  }
   topBtn?.classList.toggle("is-visible", window.scrollY > 360);
 }
 
