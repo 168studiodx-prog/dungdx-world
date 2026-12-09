@@ -1100,16 +1100,8 @@ function updateNavActive(route) {
 function syncHeaderScroll() {
   const header = document.getElementById("dx-header");
   const topBtn = document.getElementById("dx-top-btn");
-  const isHome = state.route === "/";
-  const scrolled = window.scrollY > 24 || !isHome;
-  header?.classList.toggle("is-home", isHome);
+  const scrolled = window.scrollY > 24 || state.route !== "/";
   header?.classList.toggle("is-scrolled", scrolled);
-  const wordmark = header?.querySelector(".dx-wordmark");
-  if (wordmark) {
-    wordmark.setAttribute("aria-hidden", isHome ? "true" : "false");
-    if (isHome) wordmark.setAttribute("tabindex", "-1");
-    else wordmark.removeAttribute("tabindex");
-  }
   topBtn?.classList.toggle("is-visible", window.scrollY > 360);
 }
 
