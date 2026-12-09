@@ -767,7 +767,7 @@ export const ARTIST_CONFIG = {
         vi: "Khăn lụa D.x đã mở đặt hàng.",
       },
       date: "2026-12-04",
-      category: { en: "Shop", vi: "Shop" },
+      category: { en: "Fashion", vi: "Thời trang" },
     },
   ],
   shop: {

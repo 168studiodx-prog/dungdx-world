@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "node server/preview.mjs",
-    "check": "node --check vite.config.js config/artist.js server/api-middleware.mjs server/preview.mjs server/lib/api-utils.js server/lib/store.js server/lib/notify.js server/lib/order-service.js api/health.js api/consent.js api/site-data.js api/auth/index.js api/auth/google.js api/auth/callback.js api/cart.js api/orders.js api/admin/orders.js api/reactions.js api/waitlist.js api/terms.js src/lib/api.js src/motion/hero-shader.js src/motion/lanyard-pass.js src/motion/motion.js src/features/shop.js src/features/admin.js src/main.js src/terms.js"
+    "check": "node --check vite.config.js config/artist.js server/api-middleware.mjs server/preview.mjs server/lib/api-utils.js server/lib/store.js server/lib/notify.js server/lib/order-service.js api/health.js api/consent.js api/site-data.js api/auth/index.js api/auth/google.js api/auth/callback.js api/cart.js api/orders.js api/admin/orders.js api/reactions.js api/waitlist.js api/terms.js src/lib/api.js src/motion/hero-shader.js src/motion/lanyard-pass.js src/motion/motion.js src/features/shop.js src/features/admin.js src/main.js src/terms.js src/admin.js"
   },
   "devDependencies": {
     "vite": "^8.4.2"

@@ -204,9 +204,9 @@ export function renderShopCatalog(container, ctx) {
   hdr.className = "dx-page-header";
   hdr.innerHTML = `
     <div>
-      <span class="dx-index">${ctx.lang === "vi" ? "(CỬA HÀNG)" : "(SHOP)"}</span>
+      <span class="dx-index">${ctx.lang === "vi" ? "(THỜI TRANG)" : "(FASHION)"}</span>
       <h2 class="dx-page-title" style="margin-top:6px;">${
-        ctx.lang === "vi" ? "CỬA HÀNG" : "SHOP"
+        ctx.lang === "vi" ? "THỜI TRANG" : "FASHION"
       }</h2>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
@@ -277,7 +277,7 @@ export function renderProductDetail(container, productId, ctx) {
           ctx.lang === "vi" ? "Không tìm thấy sản phẩm." : "Product not found."
         }</p>
         <a href="/shop" class="dx-btn-primary" data-route="/shop">${
-          ctx.lang === "vi" ? "Quay lại cửa hàng" : "Back to shop"
+          ctx.lang === "vi" ? "Quay lại Thời trang" : "Back to Fashion"
         }</a>
       </div>
     `;
@@ -303,7 +303,7 @@ export function renderProductDetail(container, productId, ctx) {
   const backBtn = document.createElement("a");
   backBtn.href = "/shop";
   backBtn.className = "dx-outline-btn";
-  backBtn.textContent = ctx.lang === "vi" ? "← QUAY LẠI CỬA HÀNG" : "← BACK TO SHOP";
+  backBtn.textContent = ctx.lang === "vi" ? "← QUAY LẠI THỜI TRANG" : "← BACK TO FASHION";
   backBtn.addEventListener("click", (e) => {
     e.preventDefault();
     ctx.navigate("/shop");
@@ -722,7 +722,7 @@ export function renderCheckoutPage(container, ctx) {
           ctx.lang === "vi" ? "Giỏ hàng của bạn đang trống." : "Your cart is empty."
         }</p>
         <a href="/shop" class="dx-btn-red" data-route="/shop">${
-          ctx.lang === "vi" ? "QUAY LẠI CỬA HÀNG" : "BACK TO SHOP"
+          ctx.lang === "vi" ? "QUAY LẠI THỜI TRANG" : "BACK TO FASHION"
         }</a>
       </div>
     `;
@@ -778,7 +778,7 @@ export function renderCheckoutPage(container, ctx) {
       <h2 class="dx-page-title">${isVi ? "ĐẶT HÀNG" : "CHECKOUT"}</h2>
     </div>
     <a href="/shop" class="dx-outline-btn" data-route="/shop">${
-      isVi ? "← CỬA HÀNG" : "← SHOP"
+      isVi ? "← THỜI TRANG" : "← FASHION"
     }</a>
   `;
   hdr.querySelector("[data-route]")?.addEventListener("click", (e) => {
@@ -1208,13 +1208,9 @@ export async function renderOrdersPage(container, ctx) {
   hdr.className = "dx-page-header";
   hdr.innerHTML = `
     <div>
-      <div class="dx-section-kicker"><span class="dx-index">(ORDERS)</span><span class="dx-mono-muted">— ${
-        ctx.lang === "vi" ? "ĐƠN HÀNG CỦA TÔI" : "MY ORDERS"
-      }</span></div>
+      <div class="dx-section-kicker"><span class="dx-index">(ORDERS)</span></div>
       <h2 class="dx-page-title">${
-        ctx.lang === "vi"
-          ? 'ĐƠN HÀNG <em class="dx-serif-accent">của tôi</em>'
-          : 'MY <em class="dx-serif-accent">orders</em>'
+        ctx.lang === "vi" ? "ĐƠN HÀNG" : "ORDERS"
       }</h2>
     </div>
   `;
@@ -1283,7 +1279,7 @@ export async function renderOrdersPage(container, ctx) {
           ctx.lang === "vi" ? "Chưa có đơn hàng nào." : "No orders yet."
         }</p>
         <a href="/shop" class="dx-btn-red" data-route="/shop">${
-          ctx.lang === "vi" ? "VÀO CỬA HÀNG →" : "GO TO SHOP →"
+          ctx.lang === "vi" ? "VÀO THỜI TRANG →" : "GO TO FASHION →"
         }</a>
       `;
       empty.querySelector("[data-route]")?.addEventListener("click", (e) => {

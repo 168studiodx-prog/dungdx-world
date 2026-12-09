@@ -37,7 +37,6 @@ const SPA_ROUTES = new Set([
   "/orders",
   "/about",
   "/my",
-  "/admin",
 ]);
 
 function serveStaticFile(req, res, filePath) {
@@ -89,6 +88,8 @@ const server = http.createServer(async (req, res) => {
   let targetRel = pathname;
   if (SPA_ROUTES.has(pathname) || pathname.startsWith("/shop/")) {
     targetRel = "/index.html";
+  } else if (pathname === "/admin" || pathname === "/admin/") {
+    targetRel = "/admin.html";
   } else if (pathname.startsWith("/terms/")) {
     targetRel = "/terms.html";
   }

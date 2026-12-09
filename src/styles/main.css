@@ -383,7 +383,7 @@
   text-decoration: none;
   color: #070707;
   font-family: var(--dx-font-sans);
-  font-size: clamp(1.9rem, 3.6vw, 2.85rem);
+  font-size: clamp(1.65rem, 3.6vw, 2.85rem);
   font-weight: 400;
   letter-spacing: -0.025em;
   line-height: 1.08;
@@ -994,6 +994,17 @@
   border-bottom: 1px solid var(--dx-border);
 }
 
+@media (max-width: 640px) {
+  .dx-section {
+    padding-block: 64px;
+  }
+  .dx-section-head {
+    gap: 14px;
+    padding-bottom: 18px;
+    margin-bottom: 24px;
+  }
+}
+
 .dx-section-kicker {
   display: flex;
   align-items: center;
@@ -1576,6 +1587,17 @@
   padding: 24px;
 }
 
+@media (max-width: 640px) {
+  .dx-page-header {
+    gap: 14px;
+    margin-bottom: 24px;
+    padding-bottom: 18px;
+  }
+  .dx-panel {
+    padding: 18px;
+  }
+}
+
 .dx-thumb-wrap {
   overflow: hidden;
   background: var(--dx-bg);
@@ -1778,6 +1800,12 @@
 @media (max-width: 768px) {
   .dx-stats-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dx-stat-cell:nth-child(2n) {
+    border-right: 0;
+  }
+  .dx-stat-cell:nth-child(-n+2) {
+    border-bottom: 1px solid var(--dx-border);
   }
 }
 
@@ -2268,6 +2296,12 @@
   }
 }
 
+@media (max-width: 640px) {
+  .dx-pdp-layout {
+    padding-bottom: 136px;
+  }
+}
+
 .dx-pdp-gallery {
   display: flex;
   flex-direction: column;
@@ -2416,6 +2450,9 @@
 }
 
 @media (max-width: 640px) {
+  .dx-sticky-buy-bar {
+    padding: 10px 16px;
+  }
   .dx-sticky-buy-inner {
     flex-direction: column;
     align-items: stretch;
@@ -2450,6 +2487,11 @@
     bottom: 8px;
     width: calc(100vw - 16px);
     border-radius: 20px;
+  }
+  .dx-cart-head,
+  .dx-cart-body,
+  .dx-cart-foot {
+    padding-inline: 16px;
   }
 }
 
@@ -2710,6 +2752,9 @@
   .dx-vietqr-box {
     grid-template-columns: 1fr;
   }
+  .dx-vietqr-img {
+    margin: 0 auto;
+  }
 }
 
 .dx-vietqr-img {
@@ -2797,6 +2842,22 @@
 
 .dx-popover[hidden] {
   display: none !important;
+}
+
+@media (max-width: 640px) {
+  .dx-popover {
+    top: 70px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  .dx-modal-backdrop {
+    padding: 12px;
+  }
+  .dx-modal {
+    padding: 18px;
+    border-radius: 20px;
+  }
 }
 
 .dx-popover-head {

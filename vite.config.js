@@ -18,6 +18,8 @@ function dxFullstackDevPlugin() {
         }
         if (pathname.startsWith("/terms/")) {
           req.url = "/terms.html";
+        } else if (pathname === "/admin" || pathname === "/admin/") {
+          req.url = "/admin.html";
         }
         next();
       });
@@ -39,6 +41,7 @@ export default defineConfig({
       input: {
         main: path.resolve(__dirname, "index.html"),
         terms: path.resolve(__dirname, "terms.html"),
+        admin: path.resolve(__dirname, "admin.html"),
       },
     },
   },

@@ -37,7 +37,7 @@
     { "source": "/orders", "destination": "/" },
     { "source": "/about", "destination": "/" },
     { "source": "/my", "destination": "/" },
-    { "source": "/admin", "destination": "/" },
+    { "source": "/admin/", "destination": "/admin" },
     { "source": "/terms/:slug", "destination": "/terms?slug=:slug" }
   ]
 }

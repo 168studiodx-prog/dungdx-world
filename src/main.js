@@ -1,6 +1,5 @@
 import "./styles/tokens.css";
 import "./styles/main.css";
-import { renderAdminPage } from "./features/admin.js";
 import { api, escapeHtml, loc } from "./lib/api.js";
 import { mountHeroShader } from "./motion/hero-shader.js";
 import { mountLanyardPass } from "./motion/lanyard-pass.js";
@@ -971,11 +970,6 @@ async function renderSubpage(route) {
     return;
   }
 
-  if (route === "/admin") {
-    await renderAdminPage(container, ctx);
-    return;
-  }
-
   if (route === "/my") {
     const hdr = document.createElement("div");
     hdr.className = "dx-page-header";
@@ -1158,7 +1152,7 @@ async function renderSubpage(route) {
 function normalizeRoute(path) {
   if (!path || path === "/") return "/";
   if (path.startsWith("/shop/") && path.length > 6) return path;
-  const known = ["/contents", "/gallery", "/about", "/shop", "/checkout", "/orders", "/my", "/admin"];
+  const known = ["/contents", "/gallery", "/about", "/shop", "/checkout", "/orders", "/my"];
   return known.includes(path) ? path : "/";
 }
 
