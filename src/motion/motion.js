@@ -452,7 +452,10 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
       grid.appendChild(col);
     }
 
-    const visibleItems = pool.slice(0, maxVisible);
+    const rawCap = Math.min(pool.length, maxVisible);
+    const balancedCount =
+      rawCap >= colCount ? Math.floor(rawCap / colCount) * colCount : rawCap;
+    const visibleItems = pool.slice(0, balancedCount);
     visibleItems.forEach((item, idx) => {
       const colIdx = idx % colCount;
       const rowIdx = Math.floor(idx / colCount);
@@ -460,7 +463,6 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
       const flipAxis = (colIdx + rowIdx) % 3 === 1 ? "y" : "x";
       const safeSrc = escapeHtml(item.src || "");
       const alt = escapeHtml(item.title || "Dũng D.x");
-      const frameNum = escapeHtml(String(idx + 1).padStart(2, "0"));
 
       const card = document.createElement("button");
       card.type = "button";
@@ -480,14 +482,12 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
                 <img src="${safeSrc}" alt="${alt}" loading="lazy" decoding="async" />
               </div>
               <div class="dx-lw-curtain" aria-hidden="true"></div>
-              <span class="dx-lw-idx" aria-hidden="true">${frameNum}</span>
             </div>
             <div class="dx-lw-face dx-lw-face-back">
               <div class="dx-lw-card-zoom">
                 <img src="${safeSrc}" alt="" loading="lazy" decoding="async" />
               </div>
               <div class="dx-lw-curtain" aria-hidden="true"></div>
-              <span class="dx-lw-idx" aria-hidden="true">${frameNum}</span>
             </div>
           </div>
         </div>
@@ -622,7 +622,6 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
         isFlipped ? ".dx-lw-face-front" : ".dx-lw-face-back"
       );
       const hiddenImg = hiddenFace?.querySelector("img");
-      const hiddenBadge = hiddenFace?.querySelector(".dx-lw-idx");
       if (!hiddenImg) {
         scheduleNextFlip(nextDelay);
         return;
@@ -631,7 +630,6 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
       targetCard.classList.add("is-flipping");
       hiddenImg.alt = nextItem.title || "Dũng D.x";
       hiddenImg.src = nextItem.src;
-      if (hiddenBadge) hiddenBadge.textContent = String(nextIdx + 1).padStart(2, "0");
 
       let settled = false;
       const triggerFlip = () => {

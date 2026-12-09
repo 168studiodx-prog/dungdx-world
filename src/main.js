@@ -433,7 +433,6 @@ function appendPhotoCards(gridEl, items) {
 
 function openReleaseModal(item) {
   if (!item) return;
-  const roleLabel = loc(item.role, state.lang) || (item.category === "release" ? "Released" : "Producer");
   const titleText = typeof item.title === "string" ? item.title : loc(item.title, state.lang);
   openModal(titleText, (mBody) => {
     mBody.innerHTML = `
@@ -443,10 +442,8 @@ function openReleaseModal(item) {
         </div>
         <div class="dx-release-modal-info">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <span class="dx-badge-tag ${
-              item.category === "release" ? "is-red" : "is-muted"
-            }">${escapeHtml(roleLabel)}</span>
-            <span class="dx-mono-muted">${escapeHtml(item.date || "")}</span>
+            ${item.album ? `<span class="dx-badge-tag is-muted">${escapeHtml(item.album)}</span>` : ""}
+            <span class="dx-mono-muted">${escapeHtml(item.date || item.year || "")}</span>
           </div>
           <h3 class="dx-display" style="margin:0;font-size:clamp(1.6rem,3.4vw,2.4rem);line-height:1;">${escapeHtml(
             titleText
@@ -507,7 +504,9 @@ function hydrateHome() {
         sub: item.artists || "",
         rightMeta: item.year || (item.date ? item.date.slice(0, 4) : ""),
         img: item.image,
-        badge: `${loc(item.role, state.lang)} · ${item.year || ""}`.trim(),
+        badge: [item.album || "", item.year || (item.date ? item.date.slice(0, 4) : "")]
+          .filter(Boolean)
+          .join(" · "),
         item,
       })),
       {
@@ -607,7 +606,7 @@ function hydrateHome() {
     cleanupHomeGallery = initLanyardWorkGallery(workStage, orderedGallery, {
       headEl: null,
       ambientSwap: true,
-      maxVisible: 20,
+      maxVisible: 18,
       onCardClick: openPhotoLightbox,
     });
   }
@@ -674,7 +673,6 @@ async function renderSubpage(route) {
     const heroItem = allReleases[0];
     const heroTitle =
       typeof heroItem.title === "string" ? heroItem.title : loc(heroItem.title, state.lang);
-    const heroRole = loc(heroItem.role, state.lang);
     const heroCard = document.createElement("section");
     heroCard.className = "dx-release-hero";
     heroCard.innerHTML = `
@@ -684,7 +682,6 @@ async function renderSubpage(route) {
       <div class="dx-release-hero-body">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="dx-badge-tag is-red">${isVi ? "MỚI NHẤT" : "LATEST"}</span>
-          <span class="dx-badge-tag is-muted">${escapeHtml(heroRole)}</span>
           <span class="dx-mono-muted">${escapeHtml(heroItem.date || "")}</span>
         </div>
         <h3 class="dx-display" style="margin:0;font-size:clamp(2rem,4.5vw,3.5rem);line-height:0.96;">${escapeHtml(
@@ -714,7 +711,6 @@ async function renderSubpage(route) {
       allReleases.slice(1).forEach((item, idx) => {
         const titleText =
           typeof item.title === "string" ? item.title : loc(item.title, state.lang);
-        const roleLabel = loc(item.role, state.lang);
         const card = document.createElement("article");
         card.className = "dx-release-card";
         card.innerHTML = `
@@ -723,9 +719,6 @@ async function renderSubpage(route) {
           titleText
         )}" loading="lazy" decoding="async" />
             <span class="dx-release-idx">(${String(idx + 2).padStart(2, "0")})</span>
-            <span class="dx-badge-tag ${
-              item.category === "release" ? "is-red" : "is-muted"
-            } dx-release-role">${escapeHtml(roleLabel)}</span>
           </button>
           <div class="dx-release-body">
             <div class="dx-mono-muted">${escapeHtml(item.date || "")}</div>

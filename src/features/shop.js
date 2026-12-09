@@ -322,6 +322,9 @@ export function renderProductDetail(container, productId, ctx) {
   topBar.appendChild(cartBtn);
   container.appendChild(topBar);
 
+  const isVi = ctx.lang === "vi";
+  const categoryText = loc(item.category, ctx.lang);
+
   const layout = document.createElement("div");
   layout.className = "dx-pdp-layout";
   layout.innerHTML = `
@@ -339,137 +342,108 @@ export function renderProductDetail(container, productId, ctx) {
       </div>
     </div>
 
-    <div style="display:flex;flex-direction:column;gap:18px;">
-      <div>
-        <span class="dx-mono-muted">${
-          soldOut
-            ? ctx.lang === "vi"
-              ? "Hết hàng"
-              : "Out of stock"
-            : ctx.lang === "vi"
-            ? "Còn hàng"
-            : "In stock"
-        }</span>
+    <div class="dx-panel dx-pdp-info-card">
+      <div class="dx-pdp-head">
+        <div class="dx-pdp-meta-row">
+          <span class="dx-pdp-stock-pill ${soldOut ? "is-out" : ""}">
+            <span class="dx-pdp-stock-dot" aria-hidden="true"></span>
+            ${
+              soldOut
+                ? isVi
+                  ? "HẾT HÀNG"
+                  : "OUT OF STOCK"
+                : isVi
+                ? "CÒN HÀNG"
+                : "IN STOCK"
+            }
+          </span>
+          <span class="dx-mono-muted">${escapeHtml(
+            [categoryText, selectedSize].filter(Boolean).join(" · ")
+          )}</span>
+        </div>
+
+        <h2 class="dx-page-title dx-keep-case dx-pdp-title">${escapeHtml(loc(item.name, ctx.lang))}</h2>
+        <div class="dx-pdp-price">${escapeHtml(formatVnd(item.priceVnd))}</div>
+        ${
+          loc(item.description, ctx.lang)
+            ? `<p class="dx-card-text dx-pdp-desc">${escapeHtml(loc(item.description, ctx.lang))}</p>`
+            : ""
+        }
       </div>
 
-      <h2 class="dx-page-title dx-keep-case" style="margin:0;">${escapeHtml(loc(item.name, ctx.lang))}</h2>
-      <div class="dx-merch-price" style="font-size:26px;color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
-      <p class="dx-card-text">${escapeHtml(loc(item.description, ctx.lang))}</p>
+      <div class="dx-pdp-controls">
+        ${
+          colors.length > 0
+            ? `<div class="dx-pdp-opt-block">
+                <div class="dx-pdp-opt-label">${isVi ? "MÀU SẮC" : "COLOR"}</div>
+                <div class="dx-color-pills" id="dx-pdp-colors">
+                  ${renderColorPillsHtml(colors, ctx.lang, selectedColor?.id || "")}
+                </div>
+              </div>`
+            : ""
+        }
 
-      ${
-        colors.length > 0
-          ? `<div>
-              <div class="dx-mono-muted" style="margin-bottom:8px;">${
-                ctx.lang === "vi" ? "CHỌN MÀU" : "SELECT COLOR"
-              }</div>
-              <div class="dx-color-pills" id="dx-pdp-colors">
-                ${renderColorPillsHtml(colors, ctx.lang, selectedColor?.id || "")}
-              </div>
-            </div>`
-          : ""
-      }
+        ${
+          sizes.length > 1
+            ? `<div class="dx-pdp-opt-block">
+                <div class="dx-pdp-opt-label">${isVi ? "KÍCH THƯỚC" : "SIZE"}</div>
+                <div class="dx-size-pills" id="dx-pdp-sizes">
+                  ${sizes
+                    .map(
+                      (sz, i) =>
+                        `<button type="button" class="dx-size-pill ${i === 0 ? "is-active" : ""}" data-size="${escapeHtml(
+                          sz
+                        )}">${escapeHtml(sz)}</button>`
+                    )
+                    .join("")}
+                </div>
+              </div>`
+            : ""
+        }
 
-      ${
-        sizes.length > 1
-          ? `<div>
-              <div class="dx-mono-muted" style="margin-bottom:8px;">${
-                ctx.lang === "vi" ? "CHỌN KÍCH THƯỚC" : "SELECT SIZE"
-              }</div>
-              <div class="dx-size-pills" id="dx-pdp-sizes">
-                ${sizes
-                  .map(
-                    (sz, i) =>
-                      `<button type="button" class="dx-size-pill ${i === 0 ? "is-active" : ""}" data-size="${escapeHtml(
-                        sz
-                      )}">${escapeHtml(sz)}</button>`
-                  )
-                  .join("")}
-              </div>
-            </div>`
-          : `<div class="dx-mono-muted">${
-              ctx.lang === "vi" ? "KÍCH THƯỚC" : "SIZE"
-            }: ${escapeHtml(selectedSize)}</div>`
-      }
-
-      <div>
-        <div class="dx-mono-muted" style="margin-bottom:8px;">${
-          ctx.lang === "vi" ? "SỐ LƯỢNG" : "QUANTITY"
-        }</div>
-        <div class="dx-qty-ctrl">
-          <button type="button" class="dx-qty-btn" id="dx-pdp-minus" aria-label="Giảm số lượng">−</button>
-          <span class="dx-qty-val" id="dx-pdp-qty">1</span>
-          <button type="button" class="dx-qty-btn" id="dx-pdp-plus" aria-label="Tăng số lượng">+</button>
+        <div class="dx-pdp-opt-block">
+          <div class="dx-pdp-opt-label">${isVi ? "SỐ LƯỢNG" : "QUANTITY"}</div>
+          <div class="dx-qty-ctrl">
+            <button type="button" class="dx-qty-btn" id="dx-pdp-minus" aria-label="Giảm số lượng">−</button>
+            <span class="dx-qty-val" id="dx-pdp-qty">1</span>
+            <button type="button" class="dx-qty-btn" id="dx-pdp-plus" aria-label="Tăng số lượng">+</button>
+          </div>
         </div>
       </div>
 
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button type="button" class="dx-btn-red" id="dx-pdp-buy-now" style="flex:1;" ${soldOut ? "disabled" : ""}>
-          ${ctx.lang === "vi" ? "MUA NGAY →" : "BUY NOW →"}
+      <div class="dx-pdp-actions">
+        <button type="button" class="dx-btn-red" id="dx-pdp-buy-now" ${soldOut ? "disabled" : ""}>
+          ${isVi ? "MUA NGAY →" : "BUY NOW →"}
         </button>
-        <button type="button" class="dx-btn-primary" id="dx-pdp-add" style="flex:1;" ${soldOut ? "disabled" : ""}>
-          ${ctx.lang === "vi" ? "THÊM VÀO GIỎ" : "ADD TO CART"}
+        <button type="button" class="dx-outline-btn" id="dx-pdp-add" ${soldOut ? "disabled" : ""}>
+          ${isVi ? "THÊM VÀO GIỎ" : "ADD TO CART"}
         </button>
       </div>
 
-      <div class="dx-panel" style="padding:18px;">
-        <div class="dx-index" style="margin-bottom:6px;">${
-          ctx.lang === "vi" ? "THÔNG SỐ SẢN PHẨM" : "SPECIFICATIONS"
-        }</div>
-        <table class="dx-spec-table">
-          <tbody>
-            ${(item.specs || [])
-              .map(
-                (sp) =>
-                  `<tr><th>${escapeHtml(loc(sp.label, ctx.lang))}</th><td>${escapeHtml(
-                    loc(sp.value, ctx.lang)
-                  )}</td></tr>`
-              )
-              .join("")}
-          </tbody>
-        </table>
-      </div>
-
-      <div class="dx-panel" style="padding:18px;">
-        <div class="dx-index" style="margin-bottom:8px;">${
-          ctx.lang === "vi" ? "HƯỚNG DẪN BẢO QUẢN & GIAO HÀNG" : "CARE & SHIPPING"
-        }</div>
-        <ul style="margin:0 0 12px;padding-left:18px;font-size:13px;color:var(--dx-text-body);">
-          ${(item.care || []).map((c) => `<li>${escapeHtml(loc(c, ctx.lang))}</li>`).join("")}
-        </ul>
-        <p class="dx-card-text" style="font-size:13px;">${escapeHtml(
-          loc(item.shippingPolicy, ctx.lang)
-        )}</p>
-      </div>
+      ${
+        Array.isArray(item.specs) && item.specs.length > 0
+          ? `<div class="dx-pdp-specs">
+              <div class="dx-index" style="margin-bottom:8px;">${
+                isVi ? "THÔNG SỐ SẢN PHẨM" : "SPECIFICATIONS"
+              }</div>
+              <table class="dx-spec-table">
+                <tbody>
+                  ${item.specs
+                    .map(
+                      (sp) =>
+                        `<tr><th>${escapeHtml(loc(sp.label, ctx.lang))}</th><td>${escapeHtml(
+                          loc(sp.value, ctx.lang)
+                        )}</td></tr>`
+                    )
+                    .join("")}
+                </tbody>
+              </table>
+            </div>`
+          : ""
+      }
     </div>
   `;
   container.appendChild(layout);
-
-  // Sticky Bottom Purchase Bar (sontungmtp.world signature shop UX)
-  const stickyBar = document.createElement("div");
-  stickyBar.className = "dx-sticky-buy-bar";
-  stickyBar.innerHTML = `
-    <div class="dx-sticky-buy-inner">
-      <div>
-        <div class="dx-mono" style="color:var(--dx-text);font-weight:600;">${escapeHtml(
-          loc(item.name, ctx.lang)
-        )} · <span id="dx-sticky-meta">${escapeHtml(
-          [selectedColor ? loc(selectedColor.label, ctx.lang) : "", selectedSize]
-            .filter(Boolean)
-            .join(" · ")
-        )} · x1</span></div>
-        <div class="dx-mono" style="color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
-      </div>
-      <div style="display:flex;gap:10px;">
-        <button type="button" class="dx-outline-btn" id="dx-sticky-add" ${soldOut ? "disabled" : ""}>
-          ${ctx.lang === "vi" ? "+ GIỎ HÀNG" : "+ CART"}
-        </button>
-        <button type="button" class="dx-btn-red" id="dx-sticky-buy" ${soldOut ? "disabled" : ""}>
-          ${ctx.lang === "vi" ? "ĐẶT HÀNG NGAY →" : "ORDER NOW →"}
-        </button>
-      </div>
-    </div>
-  `;
-  container.appendChild(stickyBar);
 
   // Event bindings
   const mainImg = layout.querySelector("#dx-pdp-main");
@@ -481,17 +455,6 @@ export function renderProductDetail(container, productId, ctx) {
     });
   });
 
-  const stickyMeta = stickyBar.querySelector("#dx-sticky-meta");
-  const syncMeta = () => {
-    const variant = [
-      selectedColor ? loc(selectedColor.label, ctx.lang) : "",
-      selectedSize,
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    if (stickyMeta) stickyMeta.textContent = `${variant} · x${quantity}`;
-  };
-
   layout.querySelectorAll("#dx-pdp-colors .dx-color-pill").forEach((pill) => {
     pill.addEventListener("click", () => {
       const id = pill.getAttribute("data-color") || "";
@@ -501,7 +464,6 @@ export function renderProductDetail(container, productId, ctx) {
         p.classList.toggle("is-active", active);
         p.setAttribute("aria-pressed", active ? "true" : "false");
       });
-      syncMeta();
     });
   });
 
@@ -512,7 +474,6 @@ export function renderProductDetail(container, productId, ctx) {
         .querySelectorAll("#dx-pdp-sizes .dx-size-pill")
         .forEach((p) => p.classList.remove("is-active"));
       pill.classList.add("is-active");
-      syncMeta();
     });
   });
 
@@ -520,12 +481,10 @@ export function renderProductDetail(container, productId, ctx) {
   layout.querySelector("#dx-pdp-minus").addEventListener("click", () => {
     quantity = Math.max(1, quantity - 1);
     qtyEl.textContent = String(quantity);
-    syncMeta();
   });
   layout.querySelector("#dx-pdp-plus").addEventListener("click", () => {
     quantity = Math.min(10, quantity + 1);
     qtyEl.textContent = String(quantity);
-    syncMeta();
   });
 
   async function handleAdd(goCheckout) {
@@ -545,8 +504,6 @@ export function renderProductDetail(container, productId, ctx) {
 
   layout.querySelector("#dx-pdp-add")?.addEventListener("click", () => handleAdd(false));
   layout.querySelector("#dx-pdp-buy-now")?.addEventListener("click", () => handleAdd(true));
-  stickyBar.querySelector("#dx-sticky-add")?.addEventListener("click", () => handleAdd(false));
-  stickyBar.querySelector("#dx-sticky-buy")?.addEventListener("click", () => handleAdd(true));
 }
 
 export function renderCartDrawerContents(bodyEl, footEl, ctx) {
