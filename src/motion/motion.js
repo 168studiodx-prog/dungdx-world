@@ -75,6 +75,7 @@ export function initHeroParallax() {
 
   function onMove(e) {
     if (mqReduce && mqReduce.matches) return;
+    if (e.pointerType && e.pointerType !== "mouse") return;
     const rect = hero.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
     targetMx = (e.clientX - rect.left) / rect.width - 0.5;
@@ -100,23 +101,34 @@ export function initHeroParallax() {
   };
 }
 
-export function initViewfinderList(container) {
-  if (!container) return;
+export function initViewfinderList(container, options = {}) {
+  if (!container) return () => {};
   const list = container.querySelector(".dx-vf-list");
   const brackets = container.querySelector(".dx-vf-brackets");
   const items = Array.from(container.querySelectorAll(".dx-vf-item"));
   const cards = Array.from(container.querySelectorAll(".dx-vf-preview-card"));
-  if (!list || !brackets || items.length === 0) return;
+  if (!list || !brackets || items.length === 0) return () => {};
+
+  const { autoAdvanceMs = 0, cycleCount = 3 } = options;
+  const maxCycle = Math.max(0, Math.min(cycleCount, items.length));
+
+  let activeIdx = 0;
+  let paused = false;
+  let disposed = false;
+  let timerId = 0;
+  let rafId = 0;
 
   function activate(index) {
+    const safeIdx = Math.max(0, Math.min(index, items.length - 1));
+    activeIdx = safeIdx;
     items.forEach((item, idx) => {
-      item.classList.toggle("is-active", idx === index);
+      item.classList.toggle("is-active", idx === safeIdx);
     });
     cards.forEach((card, idx) => {
-      card.classList.toggle("is-active", idx === index);
+      card.classList.toggle("is-active", idx === safeIdx);
     });
-    const active = items[index];
-    if (active) {
+    const active = items[safeIdx];
+    if (active && active.offsetHeight > 0) {
       brackets.style.top = `${active.offsetTop}px`;
       brackets.style.left = "0px";
       brackets.style.width = `${active.offsetWidth}px`;
@@ -125,16 +137,96 @@ export function initViewfinderList(container) {
     }
   }
 
+  function clearTimer() {
+    if (timerId) {
+      window.clearTimeout(timerId);
+      timerId = 0;
+    }
+  }
+
+  function scheduleNext() {
+    clearTimer();
+    if (disposed || paused || autoAdvanceMs <= 0 || maxCycle <= 1) return;
+    timerId = window.setTimeout(() => {
+      if (disposed || !container.isConnected) return;
+      if (document.hidden || container.offsetParent === null) {
+        scheduleNext();
+        return;
+      }
+      const nextIdx = activeIdx >= 0 && activeIdx < maxCycle - 1 ? activeIdx + 1 : 0;
+      activate(nextIdx);
+      scheduleNext();
+    }, autoAdvanceMs);
+  }
+
+  const itemListeners = [];
   items.forEach((item, idx) => {
-    item.addEventListener("mouseenter", () => activate(idx));
-    item.addEventListener("focus", () => activate(idx));
+    const onActivate = () => {
+      activate(idx);
+      if (!paused) scheduleNext();
+    };
+    item.addEventListener("mouseenter", onActivate);
+    item.addEventListener("focus", onActivate);
+    itemListeners.push({ item, onActivate });
   });
 
-  window.requestAnimationFrame(() => activate(0));
-  window.addEventListener("resize", () => {
-    const activeIdx = items.findIndex((i) => i.classList.contains("is-active"));
-    activate(activeIdx >= 0 ? activeIdx : 0);
+  function onContainerEnter() {
+    paused = true;
+    clearTimer();
+  }
+
+  function onContainerLeave() {
+    paused = false;
+    scheduleNext();
+  }
+
+  function onContainerFocusIn() {
+    paused = true;
+    clearTimer();
+  }
+
+  function onContainerFocusOut(e) {
+    if (!container.contains(e.relatedTarget)) {
+      paused = false;
+      scheduleNext();
+    }
+  }
+
+  function onResize() {
+    if (!disposed) activate(activeIdx);
+  }
+
+  container.addEventListener("mouseenter", onContainerEnter);
+  container.addEventListener("mouseleave", onContainerLeave);
+  container.addEventListener("focusin", onContainerFocusIn);
+  container.addEventListener("focusout", onContainerFocusOut);
+  window.addEventListener("resize", onResize);
+
+  document.fonts?.ready?.then(() => {
+    if (!disposed) activate(activeIdx);
   });
+
+  rafId = window.requestAnimationFrame(() => {
+    if (!disposed) {
+      activate(0);
+      scheduleNext();
+    }
+  });
+
+  return () => {
+    disposed = true;
+    clearTimer();
+    if (rafId) window.cancelAnimationFrame(rafId);
+    itemListeners.forEach(({ item, onActivate }) => {
+      item.removeEventListener("mouseenter", onActivate);
+      item.removeEventListener("focus", onActivate);
+    });
+    container.removeEventListener("mouseenter", onContainerEnter);
+    container.removeEventListener("mouseleave", onContainerLeave);
+    container.removeEventListener("focusin", onContainerFocusIn);
+    container.removeEventListener("focusout", onContainerFocusOut);
+    window.removeEventListener("resize", onResize);
+  };
 }
 
 export function initSpatialCanvas(viewport, stage) {

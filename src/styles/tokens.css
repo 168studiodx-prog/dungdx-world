@@ -8,17 +8,17 @@
   --dx-border-strong: rgba(255, 255, 255, 0.24);
 
   --dx-text: #ffffff;
-  --dx-text-body: rgba(255, 255, 255, 0.8);
-  --dx-text-muted: rgba(255, 255, 255, 0.56);
+  --dx-text-body: rgba(255, 255, 255, 0.72);
+  --dx-text-muted: rgba(255, 255, 255, 0.5);
 
   --dx-accent: #ff1212;
   --dx-accent-deep: #990000;
   --dx-accent-glow: rgba(255, 18, 18, 0.28);
 
-  --dx-font-display: "Oswald", "Anton", sans-serif;
-  --dx-font-sans: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --dx-font-serif: "Newsreader", Georgia, serif;
-  --dx-font-mono: "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --dx-font-display: "Big Shoulders Display", sans-serif;
+  --dx-font-sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --dx-font-serif: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --dx-font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --dx-ease: cubic-bezier(0.16, 1, 0.3, 1);
   --dx-max-width: 1400px;
@@ -40,6 +40,7 @@ html {
   background-color: var(--dx-bg);
   color: var(--dx-text);
   font-family: var(--dx-font-sans);
+  font-feature-settings: "cv03" 1, "cv04" 1, "cv09" 1, "cv11" 1;
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -50,8 +51,9 @@ body {
   background-color: var(--dx-bg);
   color: var(--dx-text-body);
   font-family: var(--dx-font-sans);
-  font-weight: 400;
-  line-height: 1.6;
+  font-feature-settings: "cv03" 1, "cv04" 1, "cv09" 1, "cv11" 1;
+  font-weight: 300;
+  line-height: 1.5;
   overflow-x: hidden;
 }
 
@@ -161,45 +163,47 @@ textarea:focus-visible,
 }
 
 .dx-mono {
-  font-family: var(--dx-font-sans);
+  font-family: var(--dx-font-mono);
   font-size: 12px;
-  font-weight: 500;
-  line-height: 1.4;
+  font-weight: 400;
+  line-height: 1.25;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .dx-mono-muted {
-  font-family: var(--dx-font-sans);
+  font-family: var(--dx-font-mono);
   font-size: 12px;
-  font-weight: 500;
-  line-height: 1.4;
+  font-weight: 400;
+  line-height: 1.25;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--dx-text-muted);
 }
 
 .dx-index {
-  font-family: var(--dx-font-sans);
-  font-size: 12px;
-  font-weight: 600;
+  font-family: var(--dx-font-mono);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.1;
   letter-spacing: 0.04em;
   color: var(--dx-accent);
   text-transform: uppercase;
 }
 
 .dx-serif-accent {
-  font-family: var(--dx-font-serif);
-  font-style: italic;
-  font-weight: 400;
-  text-transform: none;
-  letter-spacing: -0.01em;
+  font-family: var(--dx-font-display);
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: rgba(255, 255, 255, 0.44);
 }
 
 .dx-display {
   font-family: var(--dx-font-display);
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 0.94;
   text-transform: uppercase;
   color: var(--dx-text);
 }
@@ -219,9 +223,9 @@ textarea:focus-visible,
   border-radius: 9999px;
   padding: 10px 20px;
   font-family: var(--dx-font-sans);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
@@ -252,9 +256,9 @@ textarea:focus-visible,
   border-radius: 9999px;
   padding: 10px 20px;
   font-family: var(--dx-font-sans);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
@@ -283,9 +287,9 @@ textarea:focus-visible,
   border-radius: 9999px;
   padding: 10px 20px;
   font-family: var(--dx-font-sans);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
@@ -308,9 +312,9 @@ textarea:focus-visible,
   border-radius: 9999px;
   padding: 10px 20px;
   font-family: var(--dx-font-sans);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;

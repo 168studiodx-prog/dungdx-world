@@ -49,6 +49,7 @@ const state = {
 };
 
 let cleanupSpatial = null;
+let cleanupViewfinder = null;
 let cleanupHomeGallery = null;
 let cleanupSubGallery = null;
 
@@ -493,6 +494,10 @@ function hydrateHome() {
   }
 
   // Viewfinder Release Showcase (Top 3 Featured/Latest Releases + Xem thêm)
+  if (cleanupViewfinder) {
+    cleanupViewfinder();
+    cleanupViewfinder = null;
+  }
   const vfEl = document.getElementById("dx-vf-release-layout");
   if (vfEl) {
     const isVi = state.lang === "vi";
@@ -559,7 +564,7 @@ function hydrateHome() {
             <img src="${escapeHtml(r.img)}" alt="" />
             <div class="dx-vf-preview-overlay">
               <span class="dx-index">${escapeHtml(r.badge)}</span>
-              <strong class="dx-keep-case" style="font-family:var(--dx-font-display);font-size:24px;color:#fff;">${escapeHtml(
+              <strong class="dx-keep-case" style="font-family:var(--dx-font-sans);font-size:22px;font-weight:500;letter-spacing:-0.02em;line-height:1.15;color:#fff;">${escapeHtml(
                 r.title
               )}</strong>
               ${r.sub ? `<span class="dx-mono-muted">${escapeHtml(r.sub)}</span>` : ""}
@@ -582,7 +587,10 @@ function hydrateHome() {
         if (r?.item) openReleaseModal(r.item);
       });
     });
-    initViewfinderList(vfEl);
+    cleanupViewfinder = initViewfinderList(vfEl, {
+      autoAdvanceMs: 3000,
+      cycleCount: Math.min(3, top3.length),
+    });
   }
 
   // Home Merch Spotlight
@@ -802,8 +810,8 @@ async function renderSubpage(route) {
     }</span></div>
         <h2 class="dx-page-title">${
           state.lang === "vi"
-            ? 'THƯ VIỆN <em class="dx-serif-accent">Dũng D.x</em>'
-            : 'GALLERY <em class="dx-serif-accent">Dũng D.x</em>'
+            ? 'THƯ VIỆN <em class="dx-serif-accent dx-keep-case">Dũng D.x</em>'
+            : 'GALLERY <em class="dx-serif-accent dx-keep-case">Dũng D.x</em>'
         }</h2>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -1285,6 +1293,10 @@ function navigate(route, push = true) {
     hydrateHome();
     window.scrollTo({ top: 0, behavior: "smooth" });
   } else {
+    if (cleanupViewfinder) {
+      cleanupViewfinder();
+      cleanupViewfinder = null;
+    }
     if (cleanupHomeGallery) {
       cleanupHomeGallery();
       cleanupHomeGallery = null;
