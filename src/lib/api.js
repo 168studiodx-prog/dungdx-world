@@ -19,6 +19,7 @@ export function loc(val, lang = "vi") {
 
 async function requestJson(url, options = {}) {
   const res = await fetch(url, {
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
       ...(options.headers || {}),
@@ -69,15 +70,20 @@ export const api = {
     }),
   getTerms: (slug) =>
     requestJson(`/api/terms?slug=${encodeURIComponent(slug)}`, { method: "GET" }),
-  adminGetOrders: (token) =>
+  adminLogin: (token) =>
     requestJson("/api/admin/orders", {
-      method: "GET",
-      headers: { "x-admin-token": token },
+      method: "POST",
+      body: JSON.stringify({ action: "login", token }),
     }),
-  adminUpdateOrder: (token, payload) =>
+  adminLogout: () =>
+    requestJson("/api/admin/orders", {
+      method: "POST",
+      body: JSON.stringify({ action: "logout" }),
+    }),
+  adminGetOrders: () => requestJson("/api/admin/orders", { method: "GET" }),
+  adminUpdateOrder: (payload) =>
     requestJson("/api/admin/orders", {
       method: "PATCH",
-      headers: { "x-admin-token": token },
       body: JSON.stringify(payload),
     }),
 };

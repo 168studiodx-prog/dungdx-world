@@ -1,12 +1,19 @@
 import crypto from "node:crypto";
-import { isValidEmail, readJsonBody, sendJson } from "../server/lib/api-utils.js";
-import { addWaitlistEntry } from "../server/lib/store.js";
+import { assertSameOrigin, isValidEmail, readJsonBody, sendJson } from "../server/lib/api-utils.js";
+import { addWaitlistEntry, checkRateLimit, getClientIp } from "../server/lib/store.js";
 
 const ALLOWED_TOPICS = new Set(["tour", "shop", "general"]);
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return sendJson(res, 405, { ok: false, error: "Method not allowed" });
+  }
+  if (!assertSameOrigin(req)) {
+    return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+  }
+  const rl = await checkRateLimit(`waitlist:${getClientIp(req)}`, 10, 300);
+  if (!rl.allowed) {
+    return sendJson(res, 429, { ok: false, error: "Bạn thao tác quá nhanh. Vui lòng thử lại sau." });
   }
 
   let body;

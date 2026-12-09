@@ -6,6 +6,8 @@
  * - 2D Draggable Spatial Canvas with Inertia + Keyboard Arrows
  */
 
+import { escapeHtml } from "../lib/api.js";
+
 export function initScrollReveals(root = document) {
   const targets = Array.from(root.querySelectorAll("[data-reveal]"));
   if (targets.length === 0) return;
@@ -561,8 +563,9 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
       const rowIdx = Math.floor(idx / colCount);
       const ratio = LW_ASPECT_CYCLE[(colIdx * 2 + rowIdx) % LW_ASPECT_CYCLE.length];
       const flipAxis = (colIdx + rowIdx) % 3 === 1 ? "y" : "x";
-      const alt = (item.title || "Dũng D.x").replace(/"/g, "&quot;");
-      const frameNum = String(idx + 1).padStart(2, "0");
+      const safeSrc = escapeHtml(item.src || "");
+      const alt = escapeHtml(item.title || "Dũng D.x");
+      const frameNum = escapeHtml(String(idx + 1).padStart(2, "0"));
 
       const card = document.createElement("button");
       card.type = "button";
@@ -579,14 +582,14 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
           <div class="dx-lw-flipper">
             <div class="dx-lw-face dx-lw-face-front">
               <div class="dx-lw-card-zoom">
-                <img src="${item.src}" alt="${alt}" loading="lazy" decoding="async" />
+                <img src="${safeSrc}" alt="${alt}" loading="lazy" decoding="async" />
               </div>
               <div class="dx-lw-curtain" aria-hidden="true"></div>
               <span class="dx-lw-idx" aria-hidden="true">${frameNum}</span>
             </div>
             <div class="dx-lw-face dx-lw-face-back">
               <div class="dx-lw-card-zoom">
-                <img src="${item.src}" alt="" loading="lazy" decoding="async" />
+                <img src="${safeSrc}" alt="" loading="lazy" decoding="async" />
               </div>
               <div class="dx-lw-curtain" aria-hidden="true"></div>
               <span class="dx-lw-idx" aria-hidden="true">${frameNum}</span>

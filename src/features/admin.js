@@ -1,14 +1,13 @@
 import { api, escapeHtml, formatVnd, loc } from "../lib/api.js";
 import { paymentStatusLabel, statusLabel } from "./shop.js";
 
-const TOKEN_KEY = "dx_admin_token_v1";
+function csvSafeCell(value) {
+  const raw = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
 
 export async function renderAdminPage(container, ctx) {
-  let token = "";
-  try {
-    token = sessionStorage.getItem(TOKEN_KEY) || "";
-  } catch {}
-
   const isLocal =
     window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
 
@@ -22,14 +21,11 @@ export async function renderAdminPage(container, ctx) {
   `;
   container.appendChild(hdr);
 
-  if (!token) {
-    renderLoginBox();
-    return;
-  }
-
   await loadDashboard();
 
   function renderLoginBox(errMsg = "") {
+    container.innerHTML = "";
+    container.appendChild(hdr);
     const form = document.createElement("form");
     form.className = "dx-panel";
     form.style.maxWidth = "440px";
@@ -42,20 +38,25 @@ export async function renderAdminPage(container, ctx) {
       </p>
       <div class="dx-field">
         <label for="admin-token-in">Studio Admin Token</label>
-        <input id="admin-token-in" type="password" class="dx-input" required placeholder="••••••" />
+        <input id="admin-token-in" type="password" class="dx-input" required placeholder="••••••" autocomplete="current-password" />
       </div>
       <button type="submit" class="dx-btn-red" style="width:100%;">MỞ DASHBOARD</button>
       ${errMsg ? `<div class="dx-status-msg is-error">${escapeHtml(errMsg)}</div>` : ""}
     `;
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      token = form.querySelector("#admin-token-in").value.trim();
+      const btn = form.querySelector('button[type="submit"]');
+      const tokenInput = form.querySelector("#admin-token-in").value.trim();
+      btn.disabled = true;
+      btn.textContent = "ĐANG XÁC THỰC...";
       try {
-        sessionStorage.setItem(TOKEN_KEY, token);
-      } catch {}
-      container.innerHTML = "";
-      container.appendChild(hdr);
-      await loadDashboard();
+        await api.adminLogin(tokenInput);
+        container.innerHTML = "";
+        container.appendChild(hdr);
+        await loadDashboard();
+      } catch (err) {
+        renderLoginBox(err.message || "Mã truy cập không hợp lệ.");
+      }
     });
     container.appendChild(form);
   }
@@ -63,13 +64,9 @@ export async function renderAdminPage(container, ctx) {
   async function loadDashboard() {
     let data;
     try {
-      data = await api.adminGetOrders(token);
+      data = await api.adminGetOrders();
     } catch (err) {
-      try {
-        sessionStorage.removeItem(TOKEN_KEY);
-      } catch {}
-      token = "";
-      renderLoginBox(err.message || "Mã truy cập không hợp lệ.");
+      renderLoginBox(err.status === 401 ? "" : err.message || "Mã truy cập không hợp lệ.");
       return;
     }
 
@@ -92,10 +89,8 @@ export async function renderAdminPage(container, ctx) {
     actionsBar.querySelector("#adm-refresh").addEventListener("click", () => {
       ctx.renderCurrentSubpage();
     });
-    actionsBar.querySelector("#adm-logout").addEventListener("click", () => {
-      try {
-        sessionStorage.removeItem(TOKEN_KEY);
-      } catch {}
+    actionsBar.querySelector("#adm-logout").addEventListener("click", async () => {
+      await api.adminLogout().catch(() => {});
       ctx.renderCurrentSubpage();
     });
     actionsBar.querySelector("#adm-export").addEventListener("click", () => {
@@ -113,7 +108,7 @@ export async function renderAdminPage(container, ctx) {
           o.status,
           o.totalVnd,
         ]
-          .map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`)
+          .map(csvSafeCell)
           .join(",")
       );
       const csv = [headers.join(","), ...rows].join("\n");
@@ -135,6 +130,11 @@ export async function renderAdminPage(container, ctx) {
       <div class="dx-stat-cell"><div class="dx-stat-val">${waitlist.length}</div><div class="dx-mono-muted">WAITLIST EMAIL</div></div>
     `;
     container.appendChild(statsEl);
+
+    const statusMsg = document.createElement("div");
+    statusMsg.className = "dx-status-msg";
+    statusMsg.style.display = "none";
+    container.appendChild(statusMsg);
 
     if (orders.length === 0) {
       const empty = document.createElement("div");
@@ -223,8 +223,9 @@ export async function renderAdminPage(container, ctx) {
         saveBtn.addEventListener("click", async () => {
           saveBtn.disabled = true;
           saveBtn.textContent = "...";
+          statusMsg.style.display = "none";
           try {
-            await api.adminUpdateOrder(token, {
+            await api.adminUpdateOrder({
               orderId: o.orderId,
               status: stSel.value,
               paymentStatus: paySel.value,
@@ -234,7 +235,9 @@ export async function renderAdminPage(container, ctx) {
           } catch (err) {
             saveBtn.disabled = false;
             saveBtn.textContent = "Lỗi";
-            alert(err.message);
+            statusMsg.className = "dx-status-msg is-error";
+            statusMsg.textContent = err.message || "Không thể cập nhật đơn hàng.";
+            statusMsg.style.display = "block";
           }
         });
         tbody.appendChild(tr);

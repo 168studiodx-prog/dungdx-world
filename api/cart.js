@@ -1,5 +1,6 @@
 import { ARTIST_CONFIG } from "../config/artist.js";
 import {
+  assertSameOrigin,
   parseCookies,
   readJsonBody,
   sendJson,
@@ -9,7 +10,6 @@ import {
 } from "../server/lib/api-utils.js";
 import {
   calculatePricing,
-  createOrder,
   getProduct,
   resolveProductColor,
 } from "../server/lib/order-service.js";
@@ -59,6 +59,9 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
     let body;
     try {
       body = await readJsonBody(req);
@@ -90,7 +93,11 @@ export default async function handler(req, res) {
         items.push({ productId: product.id, size, color, quantity: delta });
       }
     } else if (action === "update") {
-      const qty = Number(body.quantity);
+      const rawQty = Number(body.quantity);
+      if (!Number.isFinite(rawQty)) {
+        return sendJson(res, 400, { ok: false, error: "Invalid quantity." });
+      }
+      const qty = Math.trunc(rawQty);
       const size = String(body.size || "");
       const color = String(body.color || "");
       if (qty <= 0) {
@@ -125,49 +132,6 @@ export default async function handler(req, res) {
         });
       } else {
         promoCode = candidate;
-      }
-    } else if (action === "checkout") {
-      try {
-        const { order, vietQr } = await createOrder({
-          rawItems: items,
-          customer: {
-            name: body.customerName,
-            email: body.email,
-            phone: body.phone,
-            province: body.province,
-            address: body.address,
-            note: body.note,
-          },
-          shippingMethod: body.shippingMethod || "standard",
-          paymentMethod: body.paymentMethod || "cod",
-          promoCode: body.promoCode || promoCode,
-        });
-
-        const orders = [order, ...readOrdersCookie(req)].slice(0, 10);
-        const emptyCartCookie = serializeCookie(
-          CART_COOKIE,
-          signToken({ items: [], promoCode: "" }),
-          { httpOnly: true, maxAge: 7 * 24 * 60 * 60 }
-        );
-        const ordersCookie = serializeCookie(ORDERS_COOKIE, signToken({ orders }), {
-          httpOnly: true,
-          maxAge: 30 * 24 * 60 * 60,
-        });
-
-        return sendJson(
-          res,
-          200,
-          {
-            ok: true,
-            order,
-            vietQr,
-            cart: calculatePricing([], "standard", ""),
-            orders,
-          },
-          { "Set-Cookie": [emptyCartCookie, ordersCookie] }
-        );
-      } catch (err) {
-        return sendJson(res, err.statusCode || 400, { ok: false, error: err.message });
       }
     } else {
       return sendJson(res, 400, { ok: false, error: "Unsupported cart action." });

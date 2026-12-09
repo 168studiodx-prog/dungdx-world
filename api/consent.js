@@ -1,4 +1,4 @@
-import { parseCookies, readJsonBody, sendJson, serializeCookie } from "../server/lib/api-utils.js";
+import { assertSameOrigin, parseCookies, readJsonBody, sendJson, serializeCookie } from "../server/lib/api-utils.js";
 
 const CONSENT_COOKIE = "stm_cookie_consent";
 
@@ -18,6 +18,9 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
     let body;
     try {
       body = await readJsonBody(req);
@@ -46,6 +49,9 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "DELETE") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
     const clearHeader = serializeCookie(CONSENT_COOKIE, "", {
       httpOnly: false,
       maxAge: 0,

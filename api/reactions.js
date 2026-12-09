@@ -1,5 +1,5 @@
-import { readJsonBody, sendJson } from "../server/lib/api-utils.js";
-import { getReactions, incrementReaction } from "../server/lib/store.js";
+import { assertSameOrigin, readJsonBody, sendJson } from "../server/lib/api-utils.js";
+import { checkRateLimit, getClientIp, getReactions, incrementReaction } from "../server/lib/store.js";
 
 const ALLOWED_EMOJIS = new Set(["fire", "heart", "music", "bolt", "clap"]);
 
@@ -10,6 +10,13 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
+    const rl = await checkRateLimit(`reactions:${getClientIp(req)}`, 40, 60);
+    if (!rl.allowed) {
+      return sendJson(res, 429, { ok: false, error: "Too many reactions." });
+    }
     let body;
     try {
       body = await readJsonBody(req);

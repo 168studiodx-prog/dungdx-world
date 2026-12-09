@@ -1,4 +1,5 @@
 import {
+  assertSameOrigin,
   parseCookies,
   readJsonBody,
   sendJson,
@@ -12,7 +13,14 @@ import {
   createOrder,
   normalizePhone,
 } from "../server/lib/order-service.js";
-import { getOrderById, getUserProfile, listOrders, updateOrder } from "../server/lib/store.js";
+import {
+  checkRateLimit,
+  getClientIp,
+  getOrderById,
+  getUserProfile,
+  listOrders,
+  updateOrder,
+} from "../server/lib/store.js";
 
 const CART_COOKIE = "dx_cart";
 const ORDERS_COOKIE = "dx_orders";
@@ -93,6 +101,17 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
+    const rl = await checkRateLimit(`order_create:${getClientIp(req)}`, 10, 300);
+    if (!rl.allowed) {
+      return sendJson(res, 429, {
+        ok: false,
+        error: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
+      });
+    }
+
     let body;
     try {
       body = await readJsonBody(req);
@@ -192,6 +211,17 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "PATCH") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
+    const rl = await checkRateLimit(`order_patch:${getClientIp(req)}`, 15, 300);
+    if (!rl.allowed) {
+      return sendJson(res, 429, {
+        ok: false,
+        error: "Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.",
+      });
+    }
+
     let body;
     try {
       body = await readJsonBody(req);
@@ -204,24 +234,32 @@ export default async function handler(req, res) {
     }
 
     const session = readSession(req);
+    if (!session) {
+      return sendJson(res, 401, {
+        ok: false,
+        error: "Vui lòng đăng nhập để xác nhận đơn hàng.",
+      });
+    }
+
     const orderId = String(body.orderId || "").trim().toUpperCase();
-    const contact = String(body.contact || "").trim();
     const existing = await getOrderById(orderId);
-    const allowed =
-      existing &&
-      (orderBelongsToSession(existing, session) ||
-        contactMatchesOrder(existing, contact));
-    if (!allowed) {
+    if (!existing || !orderBelongsToSession(existing, session)) {
       return sendJson(res, 404, {
         ok: false,
         error: "Không tìm thấy đơn hàng hợp lệ.",
       });
     }
 
+    if (existing.paymentStatus === "paid" || existing.paymentStatus === "awaiting_verification") {
+      return sendJson(res, 200, { ok: true, order: existing });
+    }
+
     const nowIso = new Date().toISOString();
     const updated = await updateOrder(orderId, (o) => {
-      o.paymentStatus =
-        o.paymentStatus === "paid" ? "paid" : "awaiting_verification";
+      if (o.paymentStatus === "paid" || o.paymentStatus === "awaiting_verification") {
+        return o;
+      }
+      o.paymentStatus = "awaiting_verification";
       o.updatedAt = nowIso;
       o.statusHistory = Array.isArray(o.statusHistory) ? o.statusHistory : [];
       o.statusHistory.push({

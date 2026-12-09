@@ -16,10 +16,58 @@ const USE_KV = Boolean(KV_URL && KV_TOKEN);
 
 const KEYS = {
   orders: "dx_world:orders",
+  ordersHash: "dx_world:orders_h",
   waitlist: "dx_world:waitlist",
+  waitlistHash: "dx_world:waitlist_h",
   reactions: "dx_world:reactions",
+  reactionsHash: "dx_world:reactions_h",
   profiles: "dx_world:profiles",
+  profilesHash: "dx_world:profiles_h",
 };
+
+const localRateBuckets = new Map();
+
+export function getClientIp(req) {
+  const xff = req.headers?.["x-forwarded-for"];
+  if (typeof xff === "string" && xff.trim()) {
+    return xff.split(",")[0].trim().slice(0, 64);
+  }
+  const realIp = req.headers?.["x-real-ip"];
+  if (typeof realIp === "string" && realIp.trim()) {
+    return realIp.trim().slice(0, 64);
+  }
+  return String(req.socket?.remoteAddress || "unknown").slice(0, 64);
+}
+
+export async function checkRateLimit(bucketKey, limit = 20, windowSec = 60) {
+  const cleanKey = `dx_world:rl:${String(bucketKey || "default").slice(0, 140)}`;
+  if (USE_KV) {
+    try {
+      const count = Number(await kvCommand(["INCR", cleanKey])) || 1;
+      if (count === 1) {
+        await kvCommand(["EXPIRE", cleanKey, windowSec]);
+      }
+      return { allowed: count <= limit, remaining: Math.max(0, limit - count) };
+    } catch {
+      return { allowed: true, remaining: limit };
+    }
+  }
+
+  const now = Date.now();
+  const windowMs = windowSec * 1000;
+  let entry = localRateBuckets.get(cleanKey);
+  if (!entry || now > entry.resetAt) {
+    entry = { count: 0, resetAt: now + windowMs };
+  }
+  entry.count += 1;
+  localRateBuckets.set(cleanKey, entry);
+  if (localRateBuckets.size > 500) {
+    for (const [k, v] of localRateBuckets.entries()) {
+      if (now > v.resetAt) localRateBuckets.delete(k);
+    }
+  }
+  return { allowed: entry.count <= limit, remaining: Math.max(0, limit - entry.count) };
+}
 
 function getLocalStorePath() {
   if (process.env.VERCEL) {
@@ -116,6 +164,30 @@ async function kvSetJson(key, val) {
   await kvCommand(["SET", key, JSON.stringify(val)]);
 }
 
+async function kvHGetJson(hashKey, field, fallback = null) {
+  const raw = await kvCommand(["HGET", hashKey, field]);
+  if (!raw) return fallback;
+  try {
+    return typeof raw === "string" ? JSON.parse(raw) : raw;
+  } catch {
+    return fallback;
+  }
+}
+
+async function kvHSetJson(hashKey, field, val) {
+  await kvCommand(["HSET", hashKey, field, JSON.stringify(val)]);
+}
+
+async function kvHGetAllPairs(hashKey) {
+  const arr = await kvCommand(["HGETALL", hashKey]);
+  if (!Array.isArray(arr)) return [];
+  const pairs = [];
+  for (let i = 0; i < arr.length - 1; i += 2) {
+    pairs.push([String(arr[i]), arr[i + 1]]);
+  }
+  return pairs;
+}
+
 export function getStorageMode() {
   if (USE_KV) return "kv";
   return process.env.VERCEL ? "tmp-json" : "local-json";
@@ -123,8 +195,27 @@ export function getStorageMode() {
 
 export async function listOrders() {
   if (USE_KV) {
-    const orders = await kvGetJson(KEYS.orders, []);
-    return Array.isArray(orders) ? orders : [];
+    const [hashVals, legacy] = await Promise.all([
+      kvCommand(["HVALS", KEYS.ordersHash]).catch(() => []),
+      kvGetJson(KEYS.orders, []).catch(() => []),
+    ]);
+    const byId = new Map();
+    if (Array.isArray(legacy)) {
+      for (const o of legacy) {
+        if (o?.orderId) byId.set(String(o.orderId).toUpperCase(), o);
+      }
+    }
+    if (Array.isArray(hashVals)) {
+      for (const raw of hashVals) {
+        try {
+          const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+          if (o?.orderId) byId.set(String(o.orderId).toUpperCase(), o);
+        } catch {}
+      }
+    }
+    return Array.from(byId.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
   }
   return readLocalStore().orders;
 }
@@ -132,25 +223,25 @@ export async function listOrders() {
 export async function getOrderById(orderId) {
   const id = String(orderId || "").trim().toUpperCase();
   if (!id) return null;
+  if (USE_KV) {
+    const direct = await kvHGetJson(KEYS.ordersHash, id, null).catch(() => null);
+    if (direct) return direct;
+  }
   const orders = await listOrders();
   return orders.find((o) => String(o.orderId).toUpperCase() === id) || null;
 }
 
 export async function saveOrder(order) {
-  if (USE_KV) {
-    const orders = await listOrders();
-    const filtered = orders.filter(
-      (o) => String(o.orderId).toUpperCase() !== String(order.orderId).toUpperCase()
-    );
-    const next = [order, ...filtered].slice(0, 500);
-    await kvSetJson(KEYS.orders, next);
+  const id = String(order?.orderId || "").trim().toUpperCase();
+  if (USE_KV && id) {
+    await kvHSetJson(KEYS.ordersHash, id, order);
     return order;
   }
   return withLocalLock((store) => {
     const filtered = store.orders.filter(
-      (o) => String(o.orderId).toUpperCase() !== String(order.orderId).toUpperCase()
+      (o) => String(o.orderId).toUpperCase() !== id
     );
-    store.orders = [order, ...filtered].slice(0, 500);
+    store.orders = [order, ...filtered];
     return order;
   });
 }
@@ -160,12 +251,10 @@ export async function updateOrder(orderId, updater) {
   if (!id) return null;
 
   if (USE_KV) {
-    const orders = await listOrders();
-    const idx = orders.findIndex((o) => String(o.orderId).toUpperCase() === id);
-    if (idx === -1) return null;
-    const updated = updater({ ...orders[idx] });
-    orders[idx] = updated;
-    await kvSetJson(KEYS.orders, orders);
+    const current = await getOrderById(id);
+    if (!current) return null;
+    const updated = updater({ ...current });
+    await kvHSetJson(KEYS.ordersHash, id, updated);
     return updated;
   }
 
@@ -180,20 +269,34 @@ export async function updateOrder(orderId, updater) {
 
 export async function listWaitlist() {
   if (USE_KV) {
-    const list = await kvGetJson(KEYS.waitlist, []);
-    return Array.isArray(list) ? list : [];
+    const [hashVals, legacy] = await Promise.all([
+      kvCommand(["HVALS", KEYS.waitlistHash]).catch(() => []),
+      kvGetJson(KEYS.waitlist, []).catch(() => []),
+    ]);
+    const byKey = new Map();
+    if (Array.isArray(legacy)) {
+      for (const entry of legacy) {
+        if (entry?.email) byKey.set(`${entry.topic || "general"}:${entry.email}`, entry);
+      }
+    }
+    if (Array.isArray(hashVals)) {
+      for (const raw of hashVals) {
+        try {
+          const entry = typeof raw === "string" ? JSON.parse(raw) : raw;
+          if (entry?.email) byKey.set(`${entry.topic || "general"}:${entry.email}`, entry);
+        } catch {}
+      }
+    }
+    return Array.from(byKey.values()).sort(
+      (a, b) => new Date(b.subscribedAt).getTime() - new Date(a.subscribedAt).getTime()
+    );
   }
   return readLocalStore().waitlist;
 }
 
 export async function addWaitlistEntry(entry) {
   if (USE_KV) {
-    const list = await listWaitlist();
-    const filtered = list.filter(
-      (item) => !(item.email === entry.email && item.topic === entry.topic)
-    );
-    const next = [entry, ...filtered].slice(0, 1000);
-    await kvSetJson(KEYS.waitlist, next);
+    await kvHSetJson(KEYS.waitlistHash, `${entry.topic || "general"}:${entry.email}`, entry);
     return entry;
   }
 
@@ -208,8 +311,20 @@ export async function addWaitlistEntry(entry) {
 
 export async function getReactions() {
   if (USE_KV) {
-    const data = await kvGetJson(KEYS.reactions, {});
-    return data && typeof data === "object" ? data : {};
+    const [pairs, legacy] = await Promise.all([
+      kvHGetAllPairs(KEYS.reactionsHash).catch(() => []),
+      kvGetJson(KEYS.reactions, {}).catch(() => ({})),
+    ]);
+    const out = legacy && typeof legacy === "object" ? JSON.parse(JSON.stringify(legacy)) : {};
+    for (const [field, val] of pairs) {
+      const sep = field.lastIndexOf("::");
+      if (sep <= 0) continue;
+      const cid = field.slice(0, sep);
+      const emoji = field.slice(sep + 2);
+      if (!out[cid] || typeof out[cid] !== "object") out[cid] = {};
+      out[cid][emoji] = Math.max(Number(out[cid][emoji]) || 0, Number(val) || 0);
+    }
+    return out;
   }
   return readLocalStore().reactions;
 }
@@ -220,11 +335,16 @@ export async function incrementReaction(contentId, emoji) {
   if (!id || !key) return {};
 
   if (USE_KV) {
+    const field = `${id}::${key}`;
+    let nextVal = Number(await kvCommand(["HINCRBY", KEYS.reactionsHash, field, 1])) || 1;
     const all = await getReactions();
-    if (!all[id] || typeof all[id] !== "object") all[id] = {};
-    all[id][key] = (Number(all[id][key]) || 0) + 1;
-    await kvSetJson(KEYS.reactions, all);
-    return all[id];
+    const cur = all[id] || {};
+    if ((Number(cur[key]) || 0) > nextVal) {
+      nextVal = Number(cur[key]) + 1;
+      await kvCommand(["HSET", KEYS.reactionsHash, field, String(nextVal)]);
+      cur[key] = nextVal;
+    }
+    return cur;
   }
 
   return withLocalLock((store) => {
@@ -240,7 +360,9 @@ export async function getUserProfile(email) {
   const key = String(email || "").trim().toLowerCase();
   if (!key) return null;
   if (USE_KV) {
-    const all = await kvGetJson(KEYS.profiles, {});
+    const direct = await kvHGetJson(KEYS.profilesHash, key, null).catch(() => null);
+    if (direct) return direct;
+    const all = await kvGetJson(KEYS.profiles, {}).catch(() => ({}));
     return all && typeof all === "object" ? all[key] || null : null;
   }
   const all = readLocalStore().profiles;
@@ -259,10 +381,7 @@ export async function saveUserProfile(email, profile) {
   };
 
   if (USE_KV) {
-    const all = await kvGetJson(KEYS.profiles, {});
-    const map = all && typeof all === "object" ? all : {};
-    map[key] = entry;
-    await kvSetJson(KEYS.profiles, map);
+    await kvHSetJson(KEYS.profilesHash, key, entry);
     return entry;
   }
 

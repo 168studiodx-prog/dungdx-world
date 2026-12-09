@@ -1,4 +1,5 @@
 import {
+  assertSameOrigin,
   parseCookies,
   readJsonBody,
   sendJson,
@@ -6,7 +7,12 @@ import {
   signToken,
   verifyToken,
 } from "../../server/lib/api-utils.js";
-import { getUserProfile, saveUserProfile } from "../../server/lib/store.js";
+import {
+  checkRateLimit,
+  getClientIp,
+  getUserProfile,
+  saveUserProfile,
+} from "../../server/lib/store.js";
 
 const SESSION_COOKIE = "stm_session";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -46,6 +52,14 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "POST") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
+    const rl = await checkRateLimit(`auth_post:${getClientIp(req)}`, 30, 60);
+    if (!rl.allowed) {
+      return sendJson(res, 429, { ok: false, error: "Too many requests." });
+    }
+
     let body = {};
     try {
       body = await readJsonBody(req);

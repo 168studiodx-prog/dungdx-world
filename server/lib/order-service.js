@@ -147,7 +147,7 @@ function generateOrderId() {
   const yy = String(now.getUTCFullYear()).slice(-2);
   const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
   const dd = String(now.getUTCDate()).padStart(2, "0");
-  const rand = crypto.randomBytes(2).toString("hex").toUpperCase();
+  const rand = crypto.randomBytes(4).toString("hex").toUpperCase();
   return `DX-${yy}${mm}${dd}-${rand}`;
 }
 
