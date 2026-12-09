@@ -948,8 +948,9 @@
   font-family: var(--dx-font-mono);
   font-size: 12px;
   font-weight: 400;
-  letter-spacing: 0.04em;
-  animation: dx-marquee-scroll 24s linear infinite;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  animation: dx-marquee-scroll 32s linear infinite;
 }
 
 .dx-marquee-sep {
