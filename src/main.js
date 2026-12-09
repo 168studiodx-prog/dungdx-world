@@ -1,6 +1,6 @@
 import "./styles/tokens.css";
 import "./styles/main.css";
-import { api, escapeHtml, loc } from "./lib/api.js";
+import { api, escapeHtml, loc, lockViewportZoom } from "./lib/api.js";
 import { mountHeroShader } from "./motion/hero-shader.js";
 import { mountLanyardPass } from "./motion/lanyard-pass.js";
 import {
@@ -1081,11 +1081,11 @@ async function renderSubpage(route) {
                 : "Street, ward, district, city/province"
             }" value="${escapeHtml(combinedAddress)}" />
           </div>
-          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px;">
+          <div class="dx-account-actions">
             <button type="submit" id="my-profile-save" class="dx-btn-red">${
               isVi ? "LƯU THÔNG TIN" : "SAVE PROFILE"
             }</button>
-            <div id="my-profile-status" role="status" aria-live="polite"></div>
+            <div id="my-profile-status" class="dx-save-feedback" role="status" aria-live="polite" hidden></div>
           </div>
         </form>
       `;
@@ -1097,8 +1097,21 @@ async function renderSubpage(route) {
       });
 
       const profileForm = card.querySelector("#dx-profile-form");
+      let statusTimer = 0;
+      const defaultSaveLabel = isVi ? "LƯU THÔNG TIN" : "SAVE PROFILE";
+
+      profileForm.querySelectorAll("input").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          const statusEl = profileForm.querySelector("#my-profile-status");
+          if (statusEl && statusEl.classList.contains("is-saved")) {
+            statusEl.hidden = true;
+          }
+        });
+      });
+
       profileForm.addEventListener("submit", async (e) => {
         e.preventDefault();
+        window.clearTimeout(statusTimer);
         const saveBtn = profileForm.querySelector("#my-profile-save");
         const statusEl = profileForm.querySelector("#my-profile-status");
         const displayName = profileForm.querySelector("#my-name").value.trim();
@@ -1106,8 +1119,10 @@ async function renderSubpage(route) {
         const address = profileForm.querySelector("#my-address").value.trim();
 
         saveBtn.disabled = true;
-        statusEl.className = "dx-mono-muted";
-        statusEl.textContent = isVi ? "Đang lưu..." : "Saving...";
+        saveBtn.textContent = isVi ? "ĐANG LƯU..." : "SAVING...";
+        statusEl.hidden = false;
+        statusEl.className = "dx-save-feedback is-saving";
+        statusEl.textContent = isVi ? "Đang lưu" : "Saving";
 
         try {
           const res = await api.postAuth({
@@ -1132,14 +1147,18 @@ async function renderSubpage(route) {
           } catch {}
           const cardName = card.querySelector("#my-card-name");
           if (cardName) cardName.textContent = res.user.displayName;
-          statusEl.className = "dx-status-msg";
-          statusEl.textContent = isVi ? "Đã lưu thông tin." : "Profile saved.";
+          statusEl.className = "dx-save-feedback is-saved";
+          statusEl.textContent = isVi ? "Đã lưu" : "Saved";
+          statusTimer = window.setTimeout(() => {
+            if (statusEl) statusEl.hidden = true;
+          }, 3200);
         } catch (err) {
-          statusEl.className = "dx-status-msg is-error";
+          statusEl.className = "dx-save-feedback is-error";
           statusEl.textContent =
             err.message || (isVi ? "Không thể lưu thông tin." : "Could not save profile.");
         } finally {
           saveBtn.disabled = false;
+          saveBtn.textContent = defaultSaveLabel;
         }
       });
 
@@ -1361,6 +1380,7 @@ function wireGlobalEvents() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
+  lockViewportZoom();
   const savedLang = readJsonStorage(LANG_KEY, "vi");
   state.lang = savedLang === "en" ? "en" : "vi";
   state.notifsRead = Boolean(readJsonStorage(NOTIF_READ_KEY, false));

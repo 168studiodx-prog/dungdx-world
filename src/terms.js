@@ -1,6 +1,8 @@
 import "./styles/tokens.css";
 import "./styles/main.css";
-import { api } from "./lib/api.js";
+import { api, lockViewportZoom } from "./lib/api.js";
+
+lockViewportZoom();
 
 (async function () {
   const params = new URLSearchParams(window.location.search);

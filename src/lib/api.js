@@ -7,6 +7,38 @@ export function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+let zoomLocked = false;
+
+export function lockViewportZoom() {
+  if (zoomLocked || typeof document === "undefined") return;
+  zoomLocked = true;
+
+  const prevent = (e) => e.preventDefault();
+  document.addEventListener("gesturestart", prevent, { passive: false });
+  document.addEventListener("gesturechange", prevent, { passive: false });
+  document.addEventListener("gestureend", prevent, { passive: false });
+
+  const preventMultiTouch = (e) => {
+    if (e.touches && e.touches.length > 1) e.preventDefault();
+  };
+  document.addEventListener("touchstart", preventMultiTouch, { passive: false });
+  document.addEventListener("touchmove", preventMultiTouch, { passive: false });
+
+  window.addEventListener(
+    "wheel",
+    (e) => {
+      if (e.ctrlKey || e.metaKey) e.preventDefault();
+    },
+    { passive: false }
+  );
+
+  window.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && ["+", "=", "-", "_", "0"].includes(e.key)) {
+      e.preventDefault();
+    }
+  });
+}
+
 export function formatVnd(amount) {
   return `${new Intl.NumberFormat("vi-VN").format(Number(amount) || 0)} ₫`;
 }

@@ -1,6 +1,9 @@
 import "./styles/tokens.css";
 import "./styles/main.css";
+import { lockViewportZoom } from "./lib/api.js";
 import { renderAdminPage } from "./features/admin.js";
+
+lockViewportZoom();
 
 const LANG_KEY = "dx_lang_v1";
 

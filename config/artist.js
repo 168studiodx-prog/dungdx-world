@@ -6,8 +6,8 @@ export const ARTIST_CONFIG = {
   artist: {
     name: "Dũng D.x",
     displayName: "Dũng D.x",
-    siteTitle: "Dũng D.x — Official World",
-    tagline: "Dũng D.x's World",
+    siteTitle: "Dũng D.x — Official · Music & Fashion",
+    tagline: "Official · Music & Fashion",
     description: "Dũng D.x — 168 Studio.",
     company: "168 Studio",
     realName: "Nguyễn Quang Dũng",

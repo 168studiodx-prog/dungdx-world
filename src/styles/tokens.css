@@ -42,6 +42,9 @@ html {
   font-family: var(--dx-font-sans);
   font-feature-settings: "cv03" 1, "cv04" 1, "cv09" 1, "cv11" 1;
   scroll-behavior: smooth;
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -55,6 +58,8 @@ body {
   font-weight: 300;
   line-height: 1.5;
   overflow-x: hidden;
+  touch-action: pan-x pan-y;
+  overscroll-behavior-x: none;
 }
 
 ::selection {
