@@ -336,23 +336,29 @@ export function initSpatialCanvas(viewport, stage) {
 
 const LW_ASPECT_CYCLE = [
   "314 / 370",
-  "314 / 288",
-  "314 / 330",
-  "314 / 264",
-  "314 / 408",
-  "314 / 450",
+  "314 / 292",
+  "314 / 340",
+  "314 / 270",
+  "314 / 404",
+  "314 / 436",
 ];
 
-const LW_SPEEDS = {
-  5: [-0.142, -0.032, -0.092, -0.032, -0.142],
-  3: [-0.1, -0.03, -0.1],
-  2: [-0.06, -0.02],
+const LW_TRAVEL = {
+  5: [-40, 32, -22, 32, -40],
+  4: [-34, 28, -20, 34],
+  3: [-24, 22, -24],
+  2: [-18, 18],
 };
 
 function getLwColCount(width) {
-  if (width >= 1024) return 5;
+  if (width >= 1440) return 5;
+  if (width >= 1024) return 4;
   if (width >= 641) return 3;
   return 2;
+}
+
+function clamp(v, min, max) {
+  return v < min ? min : v > max ? max : v;
 }
 
 export function initLanyardWorkGallery(rootEl, items, options = {}) {
@@ -376,11 +382,17 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
   let currentCols = getLwColCount(window.innerWidth);
   let colNodes = [];
   let cardNodes = [];
+  let cardStates = [];
   let headObs = null;
   let cardObs = null;
   let parallaxRaf = 0;
   let swapInterval = 0;
   let destroyed = false;
+  let curProgress = 0;
+  let targetProgress = 0;
+  let curSkew = 0;
+  let targetSkew = 0;
+  let lastScrollY = window.scrollY || 0;
   const timers = new Set();
 
   function clearTimers() {
@@ -411,24 +423,108 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
     headObs.observe(headEl);
   }
 
-  function updateParallax() {
-    parallaxRaf = 0;
-    if (destroyed || reducedMotion || colNodes.length === 0) return;
+  function computeTargetProgress() {
     const rect = rootEl.getBoundingClientRect();
     const vh = window.innerHeight || 800;
-    const totalTravel = Math.max(1, rect.height + vh);
-    const rawDelta = Math.max(0, Math.min(totalTravel, vh - rect.top));
-    const speeds = LW_SPEEDS[colNodes.length] || LW_SPEEDS[2];
+    const raw = (vh * 0.5 - (rect.top + rect.height * 0.5)) / Math.max(1, (vh + rect.height) * 0.5);
+    return clamp(raw, -1, 1);
+  }
 
+  function revealVisibleCardsImmediate() {
+    const vh = window.innerHeight || 800;
+    cardNodes.forEach((card) => {
+      if (card.classList.contains("is-inview")) return;
+      const r = card.getBoundingClientRect();
+      if (r.top < vh * 0.96 && r.bottom > 0) {
+        card.classList.add("is-inview");
+        cardObs?.unobserve(card);
+      }
+    });
+  }
+
+  function applyTransforms(snapImmediate = false) {
+    if (destroyed || reducedMotion || colNodes.length === 0) return true;
+    const vh = window.innerHeight || 800;
+    targetProgress = computeTargetProgress();
+
+    if (snapImmediate) {
+      curProgress = targetProgress;
+      curSkew = 0;
+      targetSkew = 0;
+    } else {
+      curProgress += (targetProgress - curProgress) * 0.11;
+      curSkew += (targetSkew - curSkew) * 0.15;
+      targetSkew *= 0.8;
+    }
+
+    const travels = LW_TRAVEL[colNodes.length] || LW_TRAVEL[2];
     for (let i = 0; i < colNodes.length; i++) {
-      const y = rawDelta * (speeds[i] ?? 0);
-      colNodes[i].style.transform = `translate3d(0px, ${y.toFixed(2)}px, 0px)`;
+      const y = curProgress * (travels[i] ?? 0);
+      colNodes[i].style.transform = `translate3d(0px, ${y.toFixed(2)}px, 0px) skewY(${curSkew.toFixed(2)}deg)`;
+    }
+
+    const imgRange = currentCols <= 2 ? 4.2 : 5.5;
+    let maxCardDelta = 0;
+    for (let i = 0; i < cardNodes.length; i++) {
+      const card = cardNodes[i];
+      const st = cardStates[i];
+      const r = card.getBoundingClientRect();
+      if (r.bottom <= -180 || r.top >= vh + 180) continue;
+      const norm = clamp((r.top + r.height * 0.5 - vh * 0.5) / Math.max(1, vh * 0.65), -1, 1);
+      const targetPy = norm * -imgRange;
+      if (snapImmediate) {
+        st.py = targetPy;
+      } else {
+        const delta = targetPy - st.py;
+        maxCardDelta = Math.max(maxCardDelta, Math.abs(delta));
+        st.py += delta * 0.14;
+      }
+      card.style.setProperty("--lw-py", `${st.py.toFixed(2)}%`);
+    }
+
+    const settled =
+      snapImmediate ||
+      (Math.abs(targetProgress - curProgress) < 0.0008 &&
+        Math.abs(curSkew) < 0.02 &&
+        Math.abs(targetSkew) < 0.02 &&
+        maxCardDelta < 0.03);
+
+    if (settled) {
+      curProgress = targetProgress;
+      curSkew = 0;
+      targetSkew = 0;
+      for (let i = 0; i < colNodes.length; i++) {
+        const y = curProgress * (travels[i] ?? 0);
+        colNodes[i].style.transform = `translate3d(0px, ${y.toFixed(2)}px, 0px) skewY(0deg)`;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function tick() {
+    parallaxRaf = 0;
+    if (destroyed || reducedMotion) return;
+    const settled = applyTransforms(false);
+    if (!settled) {
+      parallaxRaf = window.requestAnimationFrame(tick);
     }
   }
 
-  function scheduleParallax() {
+  function kickLoop() {
     if (destroyed || reducedMotion || parallaxRaf) return;
-    parallaxRaf = window.requestAnimationFrame(updateParallax);
+    parallaxRaf = window.requestAnimationFrame(tick);
+  }
+
+  function onScroll() {
+    if (destroyed || reducedMotion) return;
+    const sy = window.scrollY || 0;
+    const delta = sy - lastScrollY;
+    lastScrollY = sy;
+    const maxSkew = currentCols <= 2 ? 1.15 : 2.1;
+    const factor = currentCols <= 2 ? 0.032 : 0.05;
+    targetSkew = clamp(delta * factor, -maxSkew, maxSkew);
+    kickLoop();
   }
 
   function buildGrid(colCount) {
@@ -436,10 +532,15 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
       cardObs.disconnect();
       cardObs = null;
     }
+    if (parallaxRaf) {
+      window.cancelAnimationFrame(parallaxRaf);
+      parallaxRaf = 0;
+    }
     clearTimers();
     rootEl.innerHTML = "";
     colNodes = [];
     cardNodes = [];
+    cardStates = [];
 
     const grid = document.createElement("div");
     grid.className = "dx-lw-cols";
@@ -459,17 +560,22 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
       const colIdx = idx % colCount;
       const rowIdx = Math.floor(idx / colCount);
       const ratio = LW_ASPECT_CYCLE[(colIdx * 2 + rowIdx) % LW_ASPECT_CYCLE.length];
+      const alt = (item.title || "Dũng D.x").replace(/"/g, "&quot;");
 
       const card = document.createElement("button");
       card.type = "button";
       card.className = "dx-lw-card";
       card.style.aspectRatio = ratio;
+      card.style.setProperty("--lw-delay", `${(colIdx % 5) * 65}ms`);
       card.dataset.poolIndex = String(idx);
       card.setAttribute("aria-label", item.title || item.folder || `Frame ${idx + 1}`);
       card.innerHTML = `
         <div class="dx-lw-card-inner">
-          <img src="${item.src}" alt="${(item.title || "Dũng D.x").replace(/"/g, "&quot;")}" loading="lazy" decoding="async" />
+          <div class="dx-lw-card-zoom">
+            <img src="${item.src}" alt="${alt}" loading="lazy" decoding="async" />
+          </div>
           <div class="dx-lw-curtain" aria-hidden="true"></div>
+          <span class="dx-lw-idx" aria-hidden="true">${String(idx + 1).padStart(2, "0")}</span>
         </div>
       `;
       card.addEventListener("click", () => {
@@ -480,6 +586,7 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
 
       colNodes[colIdx].appendChild(card);
       cardNodes.push(card);
+      cardStates.push({ py: 0 });
     });
 
     rootEl.appendChild(grid);
@@ -495,13 +602,16 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
             cardObs?.unobserve(entry.target);
           }
         },
-        { threshold: 0.01, rootMargin: "140px 0px 140px 0px" }
+        { threshold: 0.06, rootMargin: "0px 0px -36px 0px" }
       );
       cardNodes.forEach((card) => cardObs.observe(card));
+      window.requestAnimationFrame(() => {
+        if (!destroyed) revealVisibleCardsImmediate();
+      });
     }
 
     if (!reducedMotion) {
-      updateParallax();
+      applyTransforms(true);
     } else {
       colNodes.forEach((c) => {
         c.style.transform = "";
@@ -576,7 +686,7 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
       currentCols = nextCols;
       buildGrid(currentCols);
     } else {
-      scheduleParallax();
+      kickLoop();
     }
   }
 
@@ -584,7 +694,7 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
   buildGrid(currentCols);
   startAmbientSwap();
 
-  window.addEventListener("scroll", scheduleParallax, { passive: true });
+  window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onResize, { passive: true });
 
   return () => {
@@ -594,7 +704,7 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
     clearTimers();
     headObs?.disconnect();
     cardObs?.disconnect();
-    window.removeEventListener("scroll", scheduleParallax);
+    window.removeEventListener("scroll", onScroll);
     window.removeEventListener("resize", onResize);
   };
 }
