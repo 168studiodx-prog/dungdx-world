@@ -173,7 +173,7 @@ export function renderHomeMerchSpotlight(container, ctx) {
         <img src="${escapeHtml(item.image)}" alt="${escapeHtml(name)}" />
       </a>
       <div class="dx-home-merch-info">
-        <h3 class="dx-display" style="margin:0;font-size:clamp(1.8rem,3.6vw,3rem);line-height:1;">${escapeHtml(name)}</h3>
+        <h3 class="dx-display dx-keep-case" style="margin:0;font-size:clamp(1.8rem,3.6vw,3rem);line-height:1;">${escapeHtml(name)}</h3>
         <div class="dx-merch-price" style="font-size:22px;color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
         ${
           colors.length > 0
@@ -342,7 +342,7 @@ export function renderShopCatalog(container, ctx) {
         <span class="dx-mono-muted">(${String(idx + 1).padStart(2, "0")})</span>
         <span class="dx-merch-price">${escapeHtml(formatVnd(item.priceVnd))}</span>
       </div>
-      <h3 class="dx-merch-name">${escapeHtml(loc(item.name, ctx.lang))}</h3>
+      <h3 class="dx-merch-name dx-keep-case">${escapeHtml(loc(item.name, ctx.lang))}</h3>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <span class="dx-badge-tag is-red">${escapeHtml(loc(item.badge, ctx.lang))}</span>
         <span class="dx-badge-tag is-muted">${escapeHtml(sizes[0])}</span>
@@ -506,7 +506,7 @@ export function renderProductDetail(container, productId, ctx) {
         }</span>
       </div>
 
-      <h2 class="dx-page-title" style="margin:0;">${escapeHtml(loc(item.name, ctx.lang))}</h2>
+      <h2 class="dx-page-title dx-keep-case" style="margin:0;">${escapeHtml(loc(item.name, ctx.lang))}</h2>
       <div class="dx-merch-price" style="font-size:26px;color:var(--dx-accent);">${escapeHtml(formatVnd(item.priceVnd))}</div>
       <p class="dx-card-text">${escapeHtml(loc(item.description, ctx.lang))}</p>
 
@@ -759,7 +759,7 @@ export function renderCartDrawerContents(bodyEl, footEl, ctx) {
     row.style.gridTemplateColumns = "68px minmax(0, 1fr)";
     row.style.gap = "12px";
     row.innerHTML = `
-      <img src="${escapeHtml(item.image)}" alt="${escapeHtml(loc(item.name, ctx.lang))}" style="width:68px;height:82px;object-fit:cover;border:1px solid var(--dx-border);" />
+      <img src="${escapeHtml(item.image)}" alt="${escapeHtml(loc(item.name, ctx.lang))}" style="width:68px;height:82px;object-fit:cover;border:1px solid var(--dx-border);border-radius:10px;" />
       <div style="display:flex;flex-direction:column;gap:6px;">
         <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">
           <strong style="font-size:13px;color:#fff;">${escapeHtml(loc(item.name, ctx.lang))}</strong>

@@ -11,7 +11,7 @@ import { api } from "./lib/api.js";
   try {
     const data = await api.getTerms(slug);
     const doc = data.document;
-    document.title = `${doc.title} — DŨNG D.X`;
+    document.title = `${doc.title} — Dũng D.x`;
     document.getElementById("terms-title").textContent = doc.title;
     document.getElementById("terms-updated").textContent = `Effective date: ${doc.updatedAt}`;
     const container = document.getElementById("terms-body");

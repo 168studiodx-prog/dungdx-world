@@ -383,7 +383,7 @@ function openPhotoLightbox(items, startIdx) {
       body.innerHTML = `
         <img src="${escapeHtml(item.src)}" alt="${escapeHtml(
         item.title || "Dũng D.x"
-      )}" style="width:100%;max-height:70vh;object-fit:contain;background:#070707;border:1px solid var(--dx-border);display:block;margin-bottom:14px;" />
+      )}" style="width:100%;max-height:70vh;object-fit:contain;background:#070707;border:1px solid var(--dx-border);border-radius:12px;display:block;margin-bottom:14px;" />
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <span class="dx-mono-muted">${escapeHtml(item.folder || "")} — ${escapeHtml(
         item.title || ""
@@ -559,7 +559,7 @@ function hydrateHome() {
             <img src="${escapeHtml(r.img)}" alt="" />
             <div class="dx-vf-preview-overlay">
               <span class="dx-index">${escapeHtml(r.badge)}</span>
-              <strong style="font-family:var(--dx-font-display);font-size:24px;text-transform:uppercase;color:#fff;">${escapeHtml(
+              <strong class="dx-keep-case" style="font-family:var(--dx-font-display);font-size:24px;color:#fff;">${escapeHtml(
                 r.title
               )}</strong>
               ${r.sub ? `<span class="dx-mono-muted">${escapeHtml(r.sub)}</span>` : ""}
@@ -802,8 +802,8 @@ async function renderSubpage(route) {
     }</span></div>
         <h2 class="dx-page-title">${
           state.lang === "vi"
-            ? 'THƯ VIỆN <em class="dx-serif-accent">dũng d.x</em>'
-            : 'GALLERY <em class="dx-serif-accent">dũng d.x</em>'
+            ? 'THƯ VIỆN <em class="dx-serif-accent">Dũng D.x</em>'
+            : 'GALLERY <em class="dx-serif-accent">Dũng D.x</em>'
         }</h2>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -914,7 +914,7 @@ async function renderSubpage(route) {
     hdr.innerHTML = `
       <div>
         <span class="dx-index">${state.lang === "vi" ? "(GIỚI THIỆU)" : "(ABOUT)"}</span>
-        <h2 class="dx-page-title" style="margin-top:6px;">DŨNG <em class="dx-serif-accent">d.x</em></h2>
+        <h2 class="dx-page-title" style="margin-top:6px;"><span class="dx-keep-case">Dũng D.x</span></h2>
       </div>
     `;
     container.appendChild(hdr);
