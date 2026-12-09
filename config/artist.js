@@ -783,7 +783,6 @@ export const ARTIST_CONFIG = {
     },
     shipping: {
       standardFeeVnd: 30000,
-      expressFeeVnd: 50000,
       freeThresholdVnd: 1000000,
     },
     promoCodes: {
@@ -799,7 +798,6 @@ export const ARTIST_CONFIG = {
     },
     categories: [
       { id: "all", label: { en: "All", vi: "Tất cả" } },
-      { id: "scarf", label: { en: "Scarf", vi: "Khăn" } },
       { id: "tops", label: { en: "Tops", vi: "Áo" } },
       { id: "accessories", label: { en: "Accessories", vi: "Phụ kiện" } },
     ],
@@ -807,12 +805,12 @@ export const ARTIST_CONFIG = {
       {
         id: "dx-scarf-01",
         sku: "DX-SCARF-01",
-        categoryId: "scarf",
+        categoryId: "accessories",
         name: {
           en: "D.x Silk Bandana",
           vi: "Khăn lụa D.x",
         },
-        category: { en: "Scarf", vi: "Khăn" },
+        category: { en: "Accessories", vi: "Phụ kiện" },
         priceVnd: 168000,
         stock: 50,
         image: "/assets/images/product-khan.jpg",
@@ -854,8 +852,8 @@ export const ARTIST_CONFIG = {
           { vi: "Giặt tay nước lạnh · Phơi bóng râm · Ủi hơi nhẹ.", en: "Cold hand wash · Dry in shade · Low steam." },
         ],
         shippingPolicy: {
-          vi: "Tiêu chuẩn 30.000 ₫ (miễn phí từ 1.000.000 ₫) · Hỏa tốc 50.000 ₫.",
-          en: "Standard 30,000 ₫ (free over 1,000,000 ₫) · Express 50,000 ₫.",
+          vi: "Phí vận chuyển cố định 30.000 ₫ (miễn phí từ 1.000.000 ₫).",
+          en: "Flat-rate shipping 30,000 ₫ (free over 1,000,000 ₫).",
         },
       },
     ],

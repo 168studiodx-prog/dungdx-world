@@ -65,21 +65,15 @@ export function calculatePricing(rawItems, shippingMethod = "standard", promoCod
 
   const shipCfg = ARTIST_CONFIG.shop.shipping || {
     standardFeeVnd: 30000,
-    expressFeeVnd: 50000,
     freeThresholdVnd: 1000000,
   };
 
-  const normalizedMethod = shippingMethod === "express" ? "express" : "standard";
-  let shippingFeeVnd =
-    items.length === 0
-      ? 0
-      : normalizedMethod === "express"
-      ? shipCfg.expressFeeVnd
-      : shipCfg.standardFeeVnd;
+  const normalizedMethod = "standard";
+  let shippingFeeVnd = items.length === 0 ? 0 : Number(shipCfg.standardFeeVnd) || 0;
 
   if (
     items.length > 0 &&
-    normalizedMethod === "standard" &&
+    shipCfg.freeThresholdVnd > 0 &&
     subtotalVnd >= shipCfg.freeThresholdVnd
   ) {
     shippingFeeVnd = 0;

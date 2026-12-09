@@ -733,27 +733,26 @@ export function renderCheckoutPage(container, ctx) {
     return;
   }
 
-  let shippingMethod = "standard";
+  const shippingMethod = "standard";
   let paymentMethod = "bank_transfer";
   let promoCode = cart.appliedPromo?.code || "";
 
   const shipCfg = ctx.siteData?.shop?.shipping || {
     standardFeeVnd: 30000,
-    expressFeeVnd: 50000,
     freeThresholdVnd: 1000000,
   };
   const promoDefs = ctx.siteData?.shop?.promoCodes || {};
 
   function computeLocalSummary() {
     const subtotal = cart.subtotalVnd || 0;
-    let shipFee = shippingMethod === "express" ? shipCfg.expressFeeVnd : shipCfg.standardFeeVnd;
-    if (shippingMethod === "standard" && subtotal >= shipCfg.freeThresholdVnd) shipFee = 0;
+    let shipFee = Number(shipCfg.standardFeeVnd) || 0;
+    if (shipCfg.freeThresholdVnd > 0 && subtotal >= shipCfg.freeThresholdVnd) shipFee = 0;
 
     let discount = 0;
     const def = promoDefs[promoCode.toUpperCase()];
     if (def) {
       if (def.type === "percent") discount = Math.round((subtotal * def.value) / 100);
-      else if (def.type === "freeship" && shippingMethod === "standard") shipFee = 0;
+      else if (def.type === "freeship") shipFee = 0;
     }
     const total = Math.max(0, subtotal - discount + shipFee);
     return { subtotal, shipFee, discount, total };
@@ -979,30 +978,7 @@ export function renderCheckoutPage(container, ctx) {
 
     <div class="dx-co-section-divider"></div>
 
-    <div class="dx-index" style="margin-bottom:10px;">${isVi ? "3. VẬN CHUYỂN" : "3. SHIPPING"}</div>
-    <label class="dx-radio-card is-selected" data-ship-card="standard">
-      <div style="display:flex;gap:10px;align-items:flex-start;">
-        <input type="radio" name="shippingMethod" value="standard" checked />
-        <div>
-          <strong>${isVi ? "Tiêu chuẩn (2–4 ngày)" : "Standard (2–4 days)"}</strong>
-          <div class="dx-mono-muted">${
-            isVi ? "Miễn phí từ" : "Free over"
-          } ${escapeHtml(formatVnd(shipCfg.freeThresholdVnd))}</div>
-        </div>
-      </div>
-      <span class="dx-mono">${escapeHtml(formatVnd(shipCfg.standardFeeVnd))}</span>
-    </label>
-    <label class="dx-radio-card" data-ship-card="express">
-      <div style="display:flex;gap:10px;align-items:flex-start;">
-        <input type="radio" name="shippingMethod" value="express" />
-        <div>
-          <strong>${isVi ? "Hỏa tốc (1–2 ngày)" : "Express (1–2 days)"}</strong>
-        </div>
-      </div>
-      <span class="dx-mono">${escapeHtml(formatVnd(shipCfg.expressFeeVnd))}</span>
-    </label>
-
-    <div class="dx-index" style="margin:18px 0 10px;">${isVi ? "4. THANH TOÁN" : "4. PAYMENT"}</div>
+    <div class="dx-index" style="margin:0 0 10px;">${isVi ? "3. THANH TOÁN" : "3. PAYMENT"}</div>
     <label class="dx-radio-card is-selected" data-pay-card="bank_transfer">
       <div style="display:flex;gap:10px;align-items:flex-start;">
         <input type="radio" name="paymentMethod" value="bank_transfer" checked />
@@ -1039,16 +1015,6 @@ export function renderCheckoutPage(container, ctx) {
   grid.appendChild(form);
   grid.appendChild(summaryAside);
   container.appendChild(grid);
-
-  form.querySelectorAll('input[name="shippingMethod"]').forEach((r) => {
-    r.addEventListener("change", () => {
-      shippingMethod = r.value;
-      form.querySelectorAll("[data-ship-card]").forEach((c) => {
-        c.classList.toggle("is-selected", c.getAttribute("data-ship-card") === shippingMethod);
-      });
-      renderTotals();
-    });
-  });
 
   form.querySelectorAll('input[name="paymentMethod"]').forEach((r) => {
     r.addEventListener("change", () => {
