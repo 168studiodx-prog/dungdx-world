@@ -1,6 +1,6 @@
-import { ARTIST_CONFIG } from "../config/artist.js";
 import {
   assertSameOrigin,
+  hasUnexpectedFields,
   parseCookies,
   readJsonBody,
   sendJson,
@@ -18,6 +18,26 @@ import { getOrderById } from "../server/lib/store.js";
 
 const CART_COOKIE = "dx_cart";
 const ORDERS_COOKIE = "dx_orders";
+const SESSION_COOKIE = "stm_session";
+const MAX_CART_LINES = 30;
+
+function readSession(req) {
+  const cookies = parseCookies(req);
+  const data = verifyToken(cookies[SESSION_COOKIE]);
+  return data && data.email ? data : null;
+}
+
+function orderBelongsToSession(order, session) {
+  if (!order || !session?.email) return false;
+  const email = String(session.email).trim().toLowerCase();
+  const orderUserEmail = String(order.userEmail || "").trim().toLowerCase();
+  const orderEmail = String(order.email || "").trim().toLowerCase();
+  return (
+    (orderUserEmail && orderUserEmail === email) ||
+    (orderEmail && orderEmail === email) ||
+    Boolean(session.sub && order.userSub && String(order.userSub) === String(session.sub))
+  );
+}
 
 function readCart(req) {
   const cookies = parseCookies(req);
@@ -37,12 +57,18 @@ function readOrdersCookie(req) {
   return Array.isArray(data?.orders) ? data.orders : [];
 }
 
-async function syncOrdersFromStore(cookieOrders) {
+async function syncOrdersFromStore(req) {
+  const session = readSession(req);
+  if (!session) return [];
+  const cookieOrders = readOrdersCookie(req).filter((o) => orderBelongsToSession(o, session));
   const synced = [];
   for (const o of cookieOrders) {
     try {
       const live = await getOrderById(o.orderId);
-      synced.push(live || o);
+      const candidate = live || o;
+      if (orderBelongsToSession(candidate, session)) {
+        synced.push(candidate);
+      }
     } catch {
       synced.push(o);
     }
@@ -57,7 +83,7 @@ export default async function handler(req, res) {
     const rawItems = readCart(req);
     const promoCode = readPromo(req);
     const cart = calculatePricing(rawItems, "standard", promoCode, shopCfg);
-    const orders = await syncOrdersFromStore(readOrdersCookie(req));
+    const orders = await syncOrdersFromStore(req);
     return sendJson(res, 200, { ok: true, cart, orders });
   }
 
@@ -68,8 +94,11 @@ export default async function handler(req, res) {
     let body;
     try {
       body = await readJsonBody(req);
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message });
+    } catch {
+      return sendJson(res, 400, { ok: false, error: "Invalid request body." });
+    }
+    if (hasUnexpectedFields(body, ["action", "productId", "size", "color", "quantity", "promoCode"])) {
+      return sendJson(res, 400, { ok: false, error: "Unexpected fields in request." });
     }
 
     const action = body.action || "add";
@@ -92,6 +121,11 @@ export default async function handler(req, res) {
       );
       if (existing) {
         existing.quantity = Math.min(20, existing.quantity + delta);
+      } else if (items.length >= MAX_CART_LINES) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: `Giỏ hàng chỉ hỗ trợ tối đa ${MAX_CART_LINES} dòng sản phẩm.`,
+        });
       } else {
         items.push({ productId: product.id, size, color, quantity: delta });
       }
@@ -126,9 +160,10 @@ export default async function handler(req, res) {
       promoCode = "";
     } else if (action === "applyPromo") {
       const candidate = String(body.promoCode || "").trim().toUpperCase();
+      const promoDef = candidate ? shopCfg?.promoCodes?.[candidate] : null;
       if (!candidate) {
         promoCode = "";
-      } else if (!ARTIST_CONFIG.shop.promoCodes?.[candidate]) {
+      } else if (!promoDef || promoDef.enabled === false) {
         return sendJson(res, 400, {
           ok: false,
           error: "Mã ưu đãi không hợp lệ hoặc đã hết hạn.",
@@ -150,7 +185,7 @@ export default async function handler(req, res) {
       {
         ok: true,
         cart: calculatePricing(items, "standard", promoCode, shopCfg),
-        orders: await syncOrdersFromStore(readOrdersCookie(req)),
+        orders: await syncOrdersFromStore(req),
       },
       { "Set-Cookie": cartCookie }
     );

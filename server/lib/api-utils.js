@@ -12,16 +12,7 @@ function getSessionSecret() {
   const isProd = process.env.NODE_ENV === "production" || Boolean(process.env.VERCEL);
   if (!isProd) return FALLBACK_SECRET;
 
-  const derivedSeed = [
-    (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
-    (process.env.KV_REST_API_TOKEN || "").trim(),
-    (process.env.UPSTASH_REDIS_REST_TOKEN || "").trim(),
-    (process.env.ADMIN_TOKEN || "").trim(),
-  ]
-    .filter(Boolean)
-    .join(":");
-  if (!derivedSeed) return "";
-  return crypto.createHash("sha256").update(`dx-prod-derived:${derivedSeed}`).digest("hex");
+  return "";
 }
 
 export function sendJson(res, statusCode, payload, extraHeaders = {}) {
@@ -102,7 +93,7 @@ export function assertSameOrigin(req) {
       return false;
     }
   }
-  return true;
+  return secFetch === "same-origin" || secFetch === "same-site";
 }
 
 export async function readJsonBody(req, maxBytes = 65536) {
@@ -222,5 +213,15 @@ export function verifyToken(token) {
 }
 
 export function isValidEmail(email) {
-  return typeof email === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  return (
+    typeof email === "string" &&
+    email.trim().length <= 254 &&
+    /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())
+  );
+}
+
+export function hasUnexpectedFields(obj, allowedKeys) {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return true;
+  const allowed = new Set(allowedKeys);
+  return Object.keys(obj).some((k) => !allowed.has(k));
 }

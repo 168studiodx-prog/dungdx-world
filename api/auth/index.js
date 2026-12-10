@@ -1,5 +1,6 @@
 import {
   assertSameOrigin,
+  hasUnexpectedFields,
   parseCookies,
   readJsonBody,
   sendJson,
@@ -13,8 +14,10 @@ import {
   getUserProfile,
   saveUserProfile,
 } from "../../server/lib/store.js";
+import { isValidVnPhone } from "../../server/lib/order-service.js";
 
 const SESSION_COOKIE = "stm_session";
+const ORDERS_COOKIE = "dx_orders";
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export default async function handler(req, res) {
@@ -55,7 +58,7 @@ export default async function handler(req, res) {
     if (!assertSameOrigin(req)) {
       return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
     }
-    const rl = await checkRateLimit(`auth_post:${getClientIp(req)}`, 30, 60);
+    const rl = await checkRateLimit(`auth_post:${getClientIp(req)}`, 10, 600);
     if (!rl.allowed) {
       return sendJson(res, 429, { ok: false, error: "Too many requests." });
     }
@@ -63,12 +66,19 @@ export default async function handler(req, res) {
     let body = {};
     try {
       body = await readJsonBody(req);
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message });
+    } catch {
+      return sendJson(res, 400, { ok: false, error: "Invalid request body." });
+    }
+    if (hasUnexpectedFields(body, ["action", "displayName", "phone", "province", "address"])) {
+      return sendJson(res, 400, { ok: false, error: "Unexpected fields in request." });
     }
 
     if (body.action === "logout") {
-      const clearHeader = serializeCookie(SESSION_COOKIE, "", {
+      const clearSession = serializeCookie(SESSION_COOKIE, "", {
+        httpOnly: true,
+        maxAge: 0,
+      });
+      const clearOrders = serializeCookie(ORDERS_COOKIE, "", {
         httpOnly: true,
         maxAge: 0,
       });
@@ -76,7 +86,7 @@ export default async function handler(req, res) {
         res,
         200,
         { ok: true, authenticated: false, googleConfigured, user: null },
-        { "Set-Cookie": clearHeader }
+        { "Set-Cookie": [clearSession, clearOrders] }
       );
     }
 
@@ -85,6 +95,13 @@ export default async function handler(req, res) {
       const current = verifyToken(cookies[SESSION_COOKIE]);
       if (!current) {
         return sendJson(res, 401, { ok: false, error: "Vui lòng đăng nhập lại." });
+      }
+      const existingProfile = await getUserProfile(current.email).catch(() => null);
+      if (existingProfile?.status === "blocked") {
+        return sendJson(res, 403, {
+          ok: false,
+          error: "Tài khoản của bạn hiện đang bị hạn chế.",
+        });
       }
 
       const displayName = String(body.displayName ?? current.displayName ?? "")
@@ -103,8 +120,11 @@ export default async function handler(req, res) {
       if (displayName.length < 2) {
         return sendJson(res, 400, { ok: false, error: "Họ và tên phải có ít nhất 2 ký tự." });
       }
-      if (phone && !/^[0-9+\s().-]{7,20}$/.test(phone)) {
-        return sendJson(res, 400, { ok: false, error: "Số điện thoại không hợp lệ." });
+      if (phone && !isValidVnPhone(phone)) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: "Vui lòng nhập số điện thoại Việt Nam hợp lệ (VD: 0901234567).",
+        });
       }
 
       await saveUserProfile(current.email, {

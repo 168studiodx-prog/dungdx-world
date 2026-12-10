@@ -1,4 +1,11 @@
-import { assertSameOrigin, parseCookies, readJsonBody, sendJson, serializeCookie } from "../server/lib/api-utils.js";
+import {
+  assertSameOrigin,
+  hasUnexpectedFields,
+  parseCookies,
+  readJsonBody,
+  sendJson,
+  serializeCookie,
+} from "../server/lib/api-utils.js";
 
 const CONSENT_COOKIE = "stm_cookie_consent";
 
@@ -24,8 +31,11 @@ export default async function handler(req, res) {
     let body;
     try {
       body = await readJsonBody(req);
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message });
+    } catch {
+      return sendJson(res, 400, { ok: false, error: "Invalid request body." });
+    }
+    if (hasUnexpectedFields(body, ["analytics", "personalization"])) {
+      return sendJson(res, 400, { ok: false, error: "Unexpected fields in request." });
     }
 
     const preferences = {

@@ -1,5 +1,6 @@
 import {
   assertSameOrigin,
+  hasUnexpectedFields,
   parseCookies,
   readJsonBody,
   sendJson,
@@ -106,7 +107,7 @@ export default async function handler(req, res) {
     if (!assertSameOrigin(req)) {
       return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
     }
-    const rl = await checkRateLimit(`order_create:${getClientIp(req)}`, 10, 300);
+    const rl = await checkRateLimit(`order_create:${getClientIp(req)}`, 10, 3600);
     if (!rl.allowed) {
       return sendJson(res, 429, {
         ok: false,
@@ -117,8 +118,23 @@ export default async function handler(req, res) {
     let body;
     try {
       body = await readJsonBody(req);
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message });
+    } catch {
+      return sendJson(res, 400, { ok: false, error: "Invalid request body." });
+    }
+    if (
+      hasUnexpectedFields(body, [
+        "items",
+        "useCart",
+        "promoCode",
+        "customer",
+        "customerName",
+        "address",
+        "note",
+        "shippingMethod",
+        "paymentMethod",
+      ])
+    ) {
+      return sendJson(res, 400, { ok: false, error: "Unexpected fields in request." });
     }
 
     const cartState = readCart(req);
@@ -141,6 +157,12 @@ export default async function handler(req, res) {
     }
 
     const savedProfile = await getUserProfile(session.email).catch(() => null);
+    if (savedProfile?.status === "blocked") {
+      return sendJson(res, 403, {
+        ok: false,
+        error: "Tài khoản của bạn hiện đang bị hạn chế đặt hàng.",
+      });
+    }
     const lockedEmail = String(session.email || "").trim().toLowerCase();
     const lockedPhone = String(savedProfile?.phone ?? session.phone ?? "").trim();
     if (!lockedPhone) {
@@ -228,8 +250,11 @@ export default async function handler(req, res) {
     let body;
     try {
       body = await readJsonBody(req);
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message });
+    } catch {
+      return sendJson(res, 400, { ok: false, error: "Invalid request body." });
+    }
+    if (hasUnexpectedFields(body, ["action", "orderId", "contact"])) {
+      return sendJson(res, 400, { ok: false, error: "Unexpected fields in request." });
     }
 
     if (body.action !== "confirm_transfer") {
@@ -243,6 +268,13 @@ export default async function handler(req, res) {
         error: "Vui lòng đăng nhập để xác nhận đơn hàng.",
       });
     }
+    const savedProfile = await getUserProfile(session.email).catch(() => null);
+    if (savedProfile?.status === "blocked") {
+      return sendJson(res, 403, {
+        ok: false,
+        error: "Tài khoản của bạn hiện đang bị hạn chế thao tác.",
+      });
+    }
 
     const orderId = String(body.orderId || "").trim().toUpperCase();
     const existing = await getOrderById(orderId);
@@ -253,13 +285,31 @@ export default async function handler(req, res) {
       });
     }
 
+    if (existing.paymentMethod !== "bank_transfer") {
+      return sendJson(res, 400, {
+        ok: false,
+        error: "Đơn hàng này không sử dụng phương thức chuyển khoản VietQR.",
+      });
+    }
+    if (existing.status === "cancelled" || existing.paymentStatus === "refunded") {
+      return sendJson(res, 400, {
+        ok: false,
+        error: "Không thể xác nhận chuyển khoản cho đơn hàng đã huỷ hoặc đã hoàn tiền.",
+      });
+    }
     if (existing.paymentStatus === "paid" || existing.paymentStatus === "awaiting_verification") {
       return sendJson(res, 200, { ok: true, order: existing });
     }
 
     const nowIso = new Date().toISOString();
     const updated = await updateOrder(orderId, (o) => {
-      if (o.paymentStatus === "paid" || o.paymentStatus === "awaiting_verification") {
+      if (
+        o.paymentMethod !== "bank_transfer" ||
+        o.status === "cancelled" ||
+        o.paymentStatus === "refunded" ||
+        o.paymentStatus === "paid" ||
+        o.paymentStatus === "awaiting_verification"
+      ) {
         return o;
       }
       o.paymentStatus = "awaiting_verification";

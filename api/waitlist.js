@@ -1,5 +1,11 @@
 import crypto from "node:crypto";
-import { assertSameOrigin, isValidEmail, readJsonBody, sendJson } from "../server/lib/api-utils.js";
+import {
+  assertSameOrigin,
+  hasUnexpectedFields,
+  isValidEmail,
+  readJsonBody,
+  sendJson,
+} from "../server/lib/api-utils.js";
 import { addWaitlistEntry, checkRateLimit, getClientIp } from "../server/lib/store.js";
 
 const ALLOWED_TOPICS = new Set(["tour", "shop", "general"]);
@@ -11,7 +17,7 @@ export default async function handler(req, res) {
   if (!assertSameOrigin(req)) {
     return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
   }
-  const rl = await checkRateLimit(`waitlist:${getClientIp(req)}`, 10, 300);
+  const rl = await checkRateLimit(`waitlist:${getClientIp(req)}`, 5, 3600);
   if (!rl.allowed) {
     return sendJson(res, 429, { ok: false, error: "Bạn thao tác quá nhanh. Vui lòng thử lại sau." });
   }
@@ -19,13 +25,24 @@ export default async function handler(req, res) {
   let body;
   try {
     body = await readJsonBody(req);
-  } catch (err) {
-    return sendJson(res, 400, { ok: false, error: err.message });
+  } catch {
+    return sendJson(res, 400, { ok: false, error: "Invalid request body." });
+  }
+  if (hasUnexpectedFields(body, ["email", "topic"])) {
+    return sendJson(res, 400, { ok: false, error: "Unexpected fields in request." });
   }
 
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-  const topic = ALLOWED_TOPICS.has(body.topic) ? body.topic : "general";
+  const topic =
+    body.topic === undefined
+      ? "general"
+      : typeof body.topic === "string" && ALLOWED_TOPICS.has(body.topic)
+      ? body.topic
+      : "";
 
+  if (!topic) {
+    return sendJson(res, 400, { ok: false, error: "Invalid topic." });
+  }
   if (!isValidEmail(email)) {
     return sendJson(res, 400, { ok: false, error: "Vui lòng nhập địa chỉ email hợp lệ." });
   }
