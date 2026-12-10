@@ -388,7 +388,7 @@ function renderPlatformListenLinks(links) {
       (d) =>
         `<a href="${escapeHtml(
           links[d.key]
-        )}" target="_blank" rel="noopener noreferrer" class="dx-outline-btn dx-listen-pill"><svg class="dx-social-svg" aria-hidden="true"><use href="${
+        )}" target="_blank" rel="noopener noreferrer" class="dx-listen-pill"><svg class="dx-social-svg" aria-hidden="true"><use href="${
           d.icon
         }"></use></svg><span>${d.label}</span></a>`
     )

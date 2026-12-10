@@ -839,15 +839,22 @@
   width: 46px;
   height: 46px;
   border-radius: 9999px;
-  border: 0;
-  background: transparent;
+  border: 0 !important;
+  outline: none;
+  box-shadow: none;
+  background: transparent !important;
   color: #ffffff;
+  text-decoration: none;
   transition: color 160ms ease, transform 200ms var(--dx-ease);
 }
 
-.dx-social-icon-link:hover {
+.dx-social-icon-link:hover,
+.dx-social-icon-link:focus:not(:focus-visible) {
   color: var(--dx-accent);
-  background: transparent;
+  border: 0 !important;
+  outline: none;
+  box-shadow: none;
+  background: transparent !important;
   transform: translateY(-2px) scale(1.08);
 }
 
@@ -2086,26 +2093,36 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   border-radius: 9999px;
-  border: 1px solid var(--dx-border-strong);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--dx-text);
+  border: 0 !important;
+  outline: none;
+  box-shadow: none;
+  background: transparent !important;
+  color: #ffffff;
   text-decoration: none;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 180ms var(--dx-ease);
+  transition: color 160ms ease, transform 200ms var(--dx-ease);
 }
 
 .dx-platform-btn.is-sm {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
 }
 
-.dx-platform-btn:hover {
-  background: var(--dx-accent);
-  border-color: var(--dx-accent);
-  color: #ffffff;
-  transform: translateY(-2px);
+.dx-platform-btn.is-sm .dx-social-svg {
+  width: 21px;
+  height: 21px;
+}
+
+.dx-platform-btn:hover,
+.dx-platform-btn:focus:not(:focus-visible) {
+  background: transparent !important;
+  border: 0 !important;
+  outline: none;
+  box-shadow: none;
+  color: var(--dx-accent);
+  transform: translateY(-2px) scale(1.08);
 }
 
 .dx-release-modal-grid {
@@ -2181,9 +2198,21 @@
 .dx-listen-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 13px;
-  font-size: 12px;
+  gap: 8px;
+  padding: 6px 10px 6px 0;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  text-decoration: none;
+  font-family: var(--dx-font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  transition: color 160ms ease, transform 180ms var(--dx-ease);
+}
+
+.dx-listen-pill:hover {
+  color: var(--dx-accent);
+  transform: translateY(-1px);
 }
 
 /* ---------- SHOP, PRODUCT DETAIL, STICKY BAR, CHECKOUT & ORDERS ---------- */
