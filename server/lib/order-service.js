@@ -121,7 +121,7 @@ export function calculatePricing(
   let subtotalVnd = 0;
   let totalQuantity = 0;
 
-  for (const entry of Array.isArray(rawItems) ? rawItems : []) {
+  for (const entry of Array.isArray(rawItems) ? rawItems.slice(0, 30) : []) {
     const product = getProduct(entry.productId, shopCfg);
     if (!product || product.inStock === false) continue;
     let qty = Math.max(1, Math.min(20, Number(entry.quantity) || 1));
@@ -240,7 +240,7 @@ function generateOrderId() {
   const yy = String(now.getUTCFullYear()).slice(-2);
   const mm = String(now.getUTCMonth() + 1).padStart(2, "0");
   const dd = String(now.getUTCDate()).padStart(2, "0");
-  const rand = crypto.randomBytes(4).toString("hex").toUpperCase();
+  const rand = crypto.randomBytes(16).toString("hex").toUpperCase();
   return `DX-${yy}${mm}${dd}-${rand}`;
 }
 
