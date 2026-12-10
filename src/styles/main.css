@@ -150,7 +150,11 @@
   display: inline-flex;
   align-items: center;
   justify-self: end;
-  gap: 8px;
+  gap: 2px;
+}
+
+.dx-header-actions .dx-menu-pill {
+  margin-left: 6px;
 }
 
 .dx-lang-btn {
@@ -186,8 +190,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   background: transparent;
   color: #ffffff;
   border: 0;
@@ -196,6 +201,12 @@
   cursor: pointer;
   text-decoration: none;
   transition: color 150ms ease, transform 180ms var(--dx-ease), opacity 150ms ease;
+}
+
+.dx-icon-btn svg {
+  width: 22px;
+  height: 22px;
+  display: block;
 }
 
 .dx-icon-btn:hover {
