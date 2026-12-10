@@ -154,7 +154,7 @@ export function parseCookies(req) {
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (!key) continue;
+    if (!key || Object.prototype.hasOwnProperty.call(out, key)) continue;
     try {
       out[key] = decodeURIComponent(val);
     } catch {

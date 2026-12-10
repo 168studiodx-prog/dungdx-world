@@ -9,7 +9,8 @@ import {
   handleAdminSettings,
 } from "../../server/lib/admin-handlers.js";
 import { readJsonBody, sendJson } from "../../server/lib/api-utils.js";
-import { listOrders, listWaitlist, updateOrder } from "../../server/lib/store.js";
+import { getDisplayOrderCode } from "../../server/lib/order-service.js";
+import { addUserNotification, listOrders, updateOrder } from "../../server/lib/store.js";
 
 const VALID_STATUSES = new Set([
   "pending",
@@ -33,6 +34,7 @@ function computeStats(orders) {
   let paidRevenueVnd = 0;
   let pendingCount = 0;
   let awaitingVerifyCount = 0;
+  let actionRequiredCount = 0;
   let confirmedCount = 0;
   let shippingCount = 0;
   let completedCount = 0;
@@ -68,6 +70,9 @@ function computeStats(orders) {
     if (o.paymentStatus === "awaiting_verification" && o.status !== "cancelled") {
       awaitingVerifyCount++;
     }
+    if (o.status !== "cancelled" && (o.status === "pending" || o.paymentStatus === "awaiting_verification")) {
+      actionRequiredCount++;
+    }
     if (o.status === "pending") pendingCount++;
     else if (o.status === "confirmed" || o.status === "paid") confirmedCount++;
     else if (o.status === "shipping") shippingCount++;
@@ -81,6 +86,7 @@ function computeStats(orders) {
     paidRevenueVnd,
     pendingCount,
     awaitingVerifyCount,
+    actionRequiredCount,
     confirmedCount,
     shippingCount,
     completedCount,
@@ -114,11 +120,11 @@ export default async function handler(req, res) {
   if (resource === "settings") return handleAdminSettings(req, res);
 
   if (req.method === "GET") {
-    const [orders, waitlist] = await Promise.all([listOrders(), listWaitlist()]);
+    const orders = await listOrders();
     return sendJson(res, 200, {
       ok: true,
       orders,
-      waitlist,
+      waitlist: [],
       stats: computeStats(orders),
     });
   }
@@ -181,6 +187,46 @@ export default async function handler(req, res) {
 
     if (!updated) {
       return sendJson(res, 404, { ok: false, error: "Không tìm thấy đơn hàng." });
+    }
+
+    const latestHist = updated.statusHistory?.[updated.statusHistory.length - 1];
+    const targetEmail = updated.userEmail || updated.email;
+    if (targetEmail && latestHist && latestHist.at === nowIso) {
+      const shortCode = getDisplayOrderCode(updated.orderId);
+      const statusTextVi = {
+        pending: "Chờ xác nhận",
+        confirmed: "Đã xác nhận",
+        paid: "Đã thanh toán",
+        shipping: "Đang giao hàng",
+        completed: "Hoàn tất",
+        cancelled: "Đã huỷ",
+      };
+      const payTextVi = {
+        unpaid: "Chưa thanh toán",
+        cod_pending: "COD",
+        awaiting_verification: "Đang đối soát CK",
+        paid: "Đã thanh toán",
+        refunded: "Đã hoàn tiền",
+      };
+      await addUserNotification(targetEmail, {
+        id: `ord-upd-${updated.orderId}-${Date.now()}`,
+        date: nowIso.slice(0, 10),
+        createdAt: nowIso,
+        category: { vi: "ĐƠN HÀNG", en: "ORDER" },
+        title: {
+          vi: `Đơn ${shortCode}: ${statusTextVi[updated.status] || updated.status}`,
+          en: `Order ${shortCode}: ${updated.status}`,
+        },
+        body: {
+          vi: `Thanh toán: ${payTextVi[updated.paymentStatus] || updated.paymentStatus}${
+            updated.trackingCode ? ` · Mã vận đơn: ${updated.trackingCode}` : ""
+          }.`,
+          en: `Payment: ${updated.paymentStatus}${
+            updated.trackingCode ? ` · Tracking: ${updated.trackingCode}` : ""
+          }.`,
+        },
+        href: "/orders",
+      }).catch(() => {});
     }
 
     const orders = await listOrders();

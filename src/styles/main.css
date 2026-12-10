@@ -16,9 +16,7 @@
 }
 
 .dx-header.is-scrolled {
-  background: rgba(7, 7, 7, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: #070707;
   border-bottom-color: var(--dx-border);
 }
 
@@ -2138,7 +2136,7 @@
 
 .dx-release-modal-grid {
   display: grid;
-  grid-template-columns: minmax(0, 210px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 240px) minmax(0, 1fr);
   gap: 24px;
   align-items: center;
 }
@@ -2146,16 +2144,27 @@
 @media (max-width: 600px) {
   .dx-release-modal-grid {
     grid-template-columns: 1fr;
-    gap: 18px;
+    gap: 16px;
   }
 }
 
 .dx-release-modal-art {
+  width: 100%;
+  max-width: 240px;
+  max-height: 240px;
+  margin: 0 auto;
   aspect-ratio: 1 / 1;
   border: 1px solid var(--dx-border-strong);
   border-radius: var(--dx-radius-md);
   overflow: hidden;
   background: var(--dx-bg);
+}
+
+@media (max-width: 600px) {
+  .dx-release-modal-art {
+    max-width: 210px;
+    max-height: 210px;
+  }
 }
 
 .dx-release-modal-art img {
@@ -2278,26 +2287,26 @@
 }
 
 #dx-home-merch .dx-merch-grid {
-  grid-template-columns: repeat(auto-fill, minmax(180px, 224px));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 276px));
+  gap: 18px;
 }
 
 #dx-home-merch .dx-merch-card {
-  padding: 10px;
-  gap: 10px;
+  padding: 13px;
+  gap: 12px;
 }
 
 #dx-home-merch .dx-merch-name {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 #dx-home-merch .dx-merch-price {
-  font-size: 12px;
+  font-size: 14px;
 }
 
 @media (max-width: 640px) {
   #dx-home-merch .dx-merch-grid {
-    grid-template-columns: minmax(150px, 192px);
+    grid-template-columns: minmax(180px, 236px);
   }
 }
 
@@ -2373,16 +2382,20 @@
 }
 
 .dx-badge-tag {
-  display: inline-block;
-  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 11px;
   border-radius: 9999px;
   background: var(--dx-text);
   color: var(--dx-bg);
   font-family: var(--dx-font-sans);
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.1;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  vertical-align: middle;
 }
 
 .dx-badge-tag.is-red {
@@ -2925,29 +2938,89 @@
 }
 
 .dx-timeline {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 16px 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0;
+}
+
+@media (max-width: 720px) {
+  .dx-timeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .dx-timeline-step {
-  flex: 1;
-  min-width: 110px;
-  padding: 10px 12px;
+  padding: 10px 10px;
   border: 1px solid var(--dx-border);
   border-radius: var(--dx-radius-sm);
   background: var(--dx-bg);
   font-family: var(--dx-font-mono);
-  font-size: 10px;
+  font-size: 11px;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
+  text-align: center;
   color: var(--dx-text-muted);
 }
 
 .dx-timeline-step.is-done {
   border-color: var(--dx-accent);
   color: var(--dx-text);
-  background: rgba(255, 18, 18, 0.12);
+  font-weight: 600;
+  background: rgba(255, 18, 18, 0.14);
+}
+
+.dx-order-card {
+  padding: 24px;
+}
+
+.dx-order-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--dx-border);
+}
+
+.dx-order-code {
+  font-family: var(--dx-font-display);
+  font-size: clamp(26px, 4vw, 34px);
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  color: var(--dx-accent);
+}
+
+.dx-order-meta {
+  font-family: var(--dx-font-mono);
+  font-size: 12px;
+  color: var(--dx-text-muted);
+  margin-top: 4px;
+  word-break: break-all;
+}
+
+.dx-order-info-block {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--dx-border);
+  border-radius: var(--dx-radius-sm);
+  padding: 16px;
+}
+
+.dx-order-info-text {
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--dx-text-body);
+  margin: 0;
+}
+
+.dx-order-total {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--dx-border);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--dx-accent);
 }
 
 /* Admin Table */

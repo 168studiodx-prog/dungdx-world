@@ -13,16 +13,20 @@ import {
   buildVietQrInfo,
   calculatePricing,
   createOrder,
+  getDisplayOrderCode,
   getEffectiveShopConfig,
   normalizePhone,
 } from "../server/lib/order-service.js";
 import {
+  addUserNotification,
   checkRateLimit,
   getClientIp,
   getOrderById,
   getUserProfile,
   isSessionIdRevoked,
   listOrders,
+  listUserNotifications,
+  saveUserProfile,
   updateOrder,
 } from "../server/lib/store.js";
 
@@ -99,7 +103,10 @@ export default async function handler(req, res) {
       }
     }
 
-    const shopCfg = await getEffectiveShopConfig();
+    const [shopCfg, notifications] = await Promise.all([
+      getEffectiveShopConfig(),
+      listUserNotifications(session.email).catch(() => []),
+    ]);
     const orders = Array.from(byId.values())
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .map((order) => ({
@@ -107,7 +114,7 @@ export default async function handler(req, res) {
         vietQr: order.paymentMethod === "bank_transfer" ? buildVietQrInfo(order, shopCfg) : null,
       }));
 
-    return sendJson(res, 200, { ok: true, authenticated: true, orders });
+    return sendJson(res, 200, { ok: true, authenticated: true, orders, notifications });
   }
 
   if (req.method === "POST") {
@@ -170,20 +177,16 @@ export default async function handler(req, res) {
         error: "Tài khoản của bạn hiện đang bị hạn chế đặt hàng.",
       });
     }
-    const lockedEmail = String(session.email || "").trim().toLowerCase();
-    const lockedPhone = String(savedProfile?.phone ?? session.phone ?? "").trim();
-    if (!lockedPhone) {
-      return sendJson(res, 400, {
-        ok: false,
-        error: "Vui lòng cập nhật số điện thoại trong trang Tài khoản trước khi đặt hàng.",
-      });
-    }
-
     const rawCustomer = body.customer || {
       name: body.customerName,
+      phone: body.phone,
       address: body.address,
       note: body.note,
     };
+    const lockedEmail = String(session.email || "").trim().toLowerCase();
+    const effectivePhone = String(
+      rawCustomer?.phone || savedProfile?.phone || session.phone || ""
+    ).trim();
 
     try {
       const { order, vietQr } = await createOrder({
@@ -191,7 +194,7 @@ export default async function handler(req, res) {
         customer: {
           name: rawCustomer.name,
           email: lockedEmail,
-          phone: lockedPhone,
+          phone: effectivePhone,
           province: "",
           address: rawCustomer.address,
           note: rawCustomer.note,
@@ -201,6 +204,14 @@ export default async function handler(req, res) {
         promoCode,
         user: { email: session.email, sub: session.sub },
       });
+
+      if (!savedProfile?.phone && effectivePhone) {
+        await saveUserProfile(lockedEmail, {
+          displayName: rawCustomer.name || savedProfile?.displayName || session.displayName,
+          phone: effectivePhone,
+          address: rawCustomer.address || savedProfile?.address || "",
+        }).catch(() => {});
+      }
 
       const prevOrders = readOrdersCookie(req).filter(
         (o) => o.orderId !== order.orderId
@@ -330,10 +341,27 @@ export default async function handler(req, res) {
       return o;
     });
 
-    const shopCfg = await getEffectiveShopConfig();
+    const displayCode = getDisplayOrderCode(orderId);
+    await addUserNotification(updated?.userEmail || updated?.email || session.email, {
+      id: `ord-ck-${orderId}-${Date.now()}`,
+      date: nowIso.slice(0, 10),
+      createdAt: nowIso,
+      category: { vi: "THANH TOÁN", en: "PAYMENT" },
+      title: {
+        vi: `Đã gửi xác nhận CK đơn ${displayCode}`,
+        en: `Transfer claim sent for ${displayCode}`,
+      },
+      body: {
+        vi: "168 Studio đã ghi nhận thông báo chuyển khoản và đang đối soát.",
+        en: "168 Studio has received your transfer notice and is verifying it.",
+      },
+      href: "/orders",
+    }).catch(() => {});
+
+    const shopCfg2 = await getEffectiveShopConfig();
     const vietQr =
       updated && updated.paymentMethod === "bank_transfer"
-        ? buildVietQrInfo(updated, shopCfg)
+        ? buildVietQrInfo(updated, shopCfg2)
         : null;
     return sendJson(res, 200, { ok: true, order: updated, vietQr });
   }

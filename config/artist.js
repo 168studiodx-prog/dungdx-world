@@ -41,7 +41,7 @@ export const ARTIST_CONFIG = {
       appleMusicEmbedUrl: null,
     },
     heroVideoUrl: "/assets/videos/hero-dx.mp4",
-    heroPosterUrl: "/assets/images/hero-dx.jpg",
+    heroPosterUrl: "/assets/images/hero-dx-v2.jpg",
     workGallery: [
       {
             "id": "work-01",

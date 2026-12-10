@@ -78,17 +78,23 @@ export async function handleAdminAuthAction(req, res, body) {
       const sidHash = crypto.createHash("sha256").update(String(parsed.sid)).digest("hex");
       await revokeSessionId(sidHash, Math.ceil(ADMIN_TTL_MS / 1000));
     }
-    const clearHeader = serializeCookie(ADMIN_COOKIE, "", {
+    const clearApiCookie = serializeCookie(ADMIN_COOKIE, "", {
       httpOnly: true,
       sameSite: "Lax",
       path: "/api",
+      maxAge: 0,
+    });
+    const clearRootCookie = serializeCookie(ADMIN_COOKIE, "", {
+      httpOnly: true,
+      sameSite: "Lax",
+      path: "/",
       maxAge: 0,
     });
     return sendJson(
       res,
       200,
       { ok: true, authenticated: false },
-      { "Set-Cookie": clearHeader }
+      { "Set-Cookie": [clearRootCookie, clearApiCookie] }
     );
   }
 
@@ -118,17 +124,23 @@ export async function handleAdminAuthAction(req, res, body) {
       iat: Date.now(),
       exp: Date.now() + ADMIN_TTL_MS,
     });
-    const cookieHeader = serializeCookie(ADMIN_COOKIE, token, {
+    const clearOldApiCookie = serializeCookie(ADMIN_COOKIE, "", {
       httpOnly: true,
       sameSite: "Lax",
       path: "/api",
+      maxAge: 0,
+    });
+    const cookieHeader = serializeCookie(ADMIN_COOKIE, token, {
+      httpOnly: true,
+      sameSite: "Lax",
+      path: "/",
       maxAge: Math.floor(ADMIN_TTL_MS / 1000),
     });
     return sendJson(
       res,
       200,
       { ok: true, authenticated: true },
-      { "Set-Cookie": cookieHeader }
+      { "Set-Cookie": [cookieHeader, clearOldApiCookie] }
     );
   }
 

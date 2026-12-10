@@ -2,7 +2,13 @@ import crypto from "node:crypto";
 import { ARTIST_CONFIG } from "../../config/artist.js";
 import { isValidEmail } from "./api-utils.js";
 import { notifyNewOrder } from "./notify.js";
-import { getAdminOverrides, listOrders, saveAdminOverrides, saveOrder } from "./store.js";
+import {
+  addUserNotification,
+  getAdminOverrides,
+  listOrders,
+  saveAdminOverrides,
+  saveOrder,
+} from "./store.js";
 
 export function normalizePhone(phone) {
   let clean = String(phone || "").replace(/[\s().-]/g, "");
@@ -208,13 +214,28 @@ export function calculatePricing(
   };
 }
 
+export function getShortOrderCode(orderId) {
+  const clean = String(orderId || "")
+    .replace(/[^A-Z0-9]/gi, "")
+    .toUpperCase();
+  const tail = clean.slice(-4) || "0000";
+  return `DX${tail}`;
+}
+
+export function getDisplayOrderCode(orderId) {
+  const clean = String(orderId || "")
+    .replace(/[^A-Z0-9]/gi, "")
+    .toUpperCase();
+  return clean.length >= 6 ? `DX-${clean.slice(-6)}` : String(orderId || "");
+}
+
 export function buildVietQrInfo(order, shopCfg = ARTIST_CONFIG.shop) {
   const pay = shopCfg?.payment || {};
   const bankId = pay.bankId || "MB";
   const accountNo = pay.accountNo || "0168168168";
   const accountName = pay.accountName || "168 STUDIO DUNG DX";
   const bankName = pay.bankName || "MB Bank";
-  const transferMemo = `${order.orderId} ${normalizePhone(order.phone)}`.trim();
+  const transferMemo = getShortOrderCode(order.orderId);
   const amount = Math.max(0, Number(order.totalVnd) || 0);
 
   const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(
@@ -339,6 +360,26 @@ export async function createOrder({
   };
 
   await saveOrder(order);
+
+  const displayCode = getDisplayOrderCode(orderId);
+  await addUserNotification(user?.email || email, {
+    id: `ord-new-${orderId}`,
+    date: nowIso.slice(0, 10),
+    createdAt: nowIso,
+    category: { vi: "ĐƠN HÀNG", en: "ORDER" },
+    title: {
+      vi: `Đơn ${displayCode} đã được tiếp nhận`,
+      en: `Order ${displayCode} received`,
+    },
+    body: {
+      vi:
+        normalizedPayment === "bank_transfer"
+          ? `Đơn hàng trị giá ${new Intl.NumberFormat("vi-VN").format(order.totalVnd)} ₫ đang chờ chuyển khoản (${getShortOrderCode(orderId)}).`
+          : `Đơn hàng COD trị giá ${new Intl.NumberFormat("vi-VN").format(order.totalVnd)} ₫ đang chờ xác nhận.`,
+      en: `Order total ${new Intl.NumberFormat("vi-VN").format(order.totalVnd)} ₫ has been placed.`,
+    },
+    href: "/orders",
+  }).catch(() => {});
 
   // Decrement stock if tracked in adminOverrides
   const trackedItems = pricing.items.filter((it) => {

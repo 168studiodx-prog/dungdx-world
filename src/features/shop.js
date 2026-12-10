@@ -93,7 +93,7 @@ export function renderVietQrSection(order, vietQr, lang, onUpdated) {
         <div><strong>${lang === "vi" ? "Số tiền" : "Amount"}:</strong> <span style="color:var(--dx-accent);font-weight:700;">${escapeHtml(formatVnd(vietQr.amountVnd))}</span></div>
         <div><strong>${lang === "vi" ? "Nội dung CK" : "Transfer Memo"}:</strong> <code style="color:#fff;">${escapeHtml(vietQr.transferMemo)}</code></div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;">
         <button type="button" class="dx-outline-btn" data-copy="${escapeHtml(vietQr.accountNo)}">${
           lang === "vi" ? "Copy STK" : "Copy Acc No."
         }</button>
@@ -105,7 +105,13 @@ export function renderVietQrSection(order, vietQr, lang, onUpdated) {
             ? `<button type="button" class="dx-btn-red" id="dx-confirm-transfer-btn">${
                 lang === "vi" ? "Tôi đã chuyển khoản" : "I have transferred"
               }</button>`
-            : `<span class="dx-badge-tag is-red">${escapeHtml(paymentStatusLabel(order.paymentStatus, lang))}</span>`
+            : `<span class="dx-badge-tag is-muted" style="font-size:11px;padding:6px 10px;">${escapeHtml(
+                order.paymentStatus === "awaiting_verification"
+                  ? lang === "vi"
+                    ? "Đang đối soát CK"
+                    : "Verifying transfer"
+                  : paymentStatusLabel(order.paymentStatus, lang)
+              )}</span>`
         }
       </div>
       <div id="dx-qr-feedback"></div>
@@ -597,7 +603,7 @@ export function renderCartDrawerContents(bodyEl, footEl, ctx) {
   footEl.innerHTML = `
     <div style="display:flex;gap:8px;">
       <input id="dx-cart-promo-in" class="dx-input" style="padding:8px 10px;font-size:12px;" placeholder="${
-        ctx.lang === "vi" ? "Mã giảm giá (VD: DX168)" : "Promo code (e.g. DX168)"
+        ctx.lang === "vi" ? "Nhập mã giảm giá..." : "Enter promo code..."
       }" value="${escapeHtml(
         cart.appliedPromo?.code || ""
       )}" />
@@ -755,7 +761,7 @@ export function renderCheckoutPage(container, ctx) {
 
       <div style="display:flex;gap:8px;margin-bottom:14px;">
         <input id="dx-co-promo" class="dx-input" style="padding:8px 10px;font-size:12px;" placeholder="${
-          isVi ? "Mã ưu đãi (DX168 / FREESHIP)" : "Promo code (DX168 / FREESHIP)"
+          isVi ? "Nhập mã ưu đãi..." : "Enter promo code..."
         }" value="${escapeHtml(promoCode)}" />
         <button type="button" id="dx-co-promo-apply" class="dx-outline-btn">${
           isVi ? "Áp dụng" : "Apply"
@@ -861,33 +867,11 @@ export function renderCheckoutPage(container, ctx) {
         }</a>
       </div>
       <div class="dx-co-locked-grid">
-        <div class="dx-co-locked-field">
-          <div class="dx-co-locked-label">${lockSvg}<span>${
-            isVi ? "SỐ ĐIỆN THOẠI" : "PHONE NUMBER"
-          }</span></div>
-          <div class="dx-co-locked-val ${lockedPhone ? "" : "is-missing"}">${escapeHtml(
-            lockedPhone || (isVi ? "Chưa cập nhật" : "Not set")
-          )}</div>
-        </div>
-        <div class="dx-co-locked-field">
+        <div class="dx-co-locked-field" style="grid-column:1 / -1;">
           <div class="dx-co-locked-label">${lockSvg}<span>EMAIL</span></div>
           <div class="dx-co-locked-val">${escapeHtml(lockedEmail)}</div>
         </div>
       </div>
-      ${
-        !lockedPhone
-          ? `<div class="dx-status-msg is-error" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-              <span>${
-                isVi
-                  ? "Vui lòng cập nhật số điện thoại trong trang Tài khoản để đặt hàng."
-                  : "Please add your phone number in Account settings before ordering."
-              }</span>
-              <a href="/my" class="dx-outline-btn" data-route="/my" style="padding:7px 14px;font-size:11px;">${
-                isVi ? "Cập nhật số điện thoại →" : "Update phone →"
-              }</a>
-            </div>`
-          : ""
-      }
     </div>
 
     <div class="dx-co-section-divider"></div>
@@ -895,11 +879,19 @@ export function renderCheckoutPage(container, ctx) {
     <div class="dx-index" style="margin-bottom:14px;">${
       isVi ? "2. THÔNG TIN NHẬN HÀNG" : "2. DELIVERY DETAILS"
     }</div>
-    <div class="dx-field">
-      <label for="co-name">${isVi ? "Họ và tên người nhận *" : "Recipient full name *"}</label>
-      <input id="co-name" class="dx-input" required minlength="2" maxlength="100" placeholder="${
-        isVi ? "Nguyễn Văn A" : "Full name"
-      }" value="${escapeHtml(prefillName)}" />
+    <div class="dx-grid-2" style="gap:14px;">
+      <div class="dx-field">
+        <label for="co-name">${isVi ? "Họ và tên người nhận *" : "Recipient full name *"}</label>
+        <input id="co-name" class="dx-input" required minlength="2" maxlength="100" placeholder="${
+          isVi ? "Nguyễn Văn A" : "Full name"
+        }" value="${escapeHtml(prefillName)}" />
+      </div>
+      <div class="dx-field">
+        <label for="co-phone">${isVi ? "Số điện thoại nhận hàng *" : "Phone number *"}</label>
+        <input id="co-phone" class="dx-input" type="tel" required minlength="9" maxlength="20" placeholder="0901234567" value="${escapeHtml(
+          lockedPhone || savedProfile.phone || ""
+        )}" />
+      </div>
     </div>
     <div class="dx-field">
       <label for="co-address">${isVi ? "Địa chỉ nhận hàng *" : "Delivery address *"}</label>
@@ -938,9 +930,7 @@ export function renderCheckoutPage(container, ctx) {
     </label>
 
     <div id="dx-co-status"></div>
-    <button type="submit" id="dx-co-submit" class="dx-btn-red" style="width:100%;margin-top:16px;" ${
-      lockedPhone ? "" : "disabled"
-    }>
+    <button type="submit" id="dx-co-submit" class="dx-btn-red" style="width:100%;margin-top:16px;">
       ${isVi ? "HOÀN TẤT ĐẶT HÀNG →" : "COMPLETE ORDER →"}
     </button>
   `;
@@ -970,13 +960,7 @@ export function renderCheckoutPage(container, ctx) {
     const btn = form.querySelector("#dx-co-submit");
     const statusEl = form.querySelector("#dx-co-status");
 
-    if (!lockedPhone) {
-      statusEl.className = "dx-status-msg is-error";
-      statusEl.textContent = isVi
-        ? "Vui lòng cập nhật số điện thoại trong trang Tài khoản trước khi đặt hàng."
-        : "Please update your phone number in Account settings before placing an order.";
-      return;
-    }
+    const phoneVal = form.querySelector("#co-phone").value.trim();
 
     btn.disabled = true;
     statusEl.className = "dx-status-msg";
@@ -984,7 +968,7 @@ export function renderCheckoutPage(container, ctx) {
 
     const customer = {
       name: form.querySelector("#co-name").value.trim(),
-      phone: lockedPhone,
+      phone: phoneVal,
       email: lockedEmail,
       province: "",
       address: form.querySelector("#co-address").value.trim(),
@@ -1019,16 +1003,20 @@ export function renderCheckoutPage(container, ctx) {
   });
 }
 
+function getDisplayOrderCode(orderId) {
+  const clean = String(orderId || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  return clean.length >= 6 ? `DX-${clean.slice(-6)}` : String(orderId || "");
+}
+
 function renderOrderSuccessView(container, order, vietQr, ctx) {
   const isVi = ctx.lang === "vi";
+  const shortCode = getDisplayOrderCode(order.orderId);
   container.innerHTML = `
     <div class="dx-page-header">
       <div>
         <div class="dx-section-kicker"><span class="dx-index">${
           isVi ? "(XÁC NHẬN)" : "(CONFIRMED)"
-        }</span><span class="dx-mono-muted">— ${escapeHtml(
-          order.orderId
-        )}</span></div>
+        }</span><span class="dx-mono-muted">— ${escapeHtml(shortCode)}</span></div>
         <h2 class="dx-page-title">${
           isVi
             ? 'ĐẶT HÀNG <em class="dx-serif-accent">thành công</em>'
@@ -1036,6 +1024,9 @@ function renderOrderSuccessView(container, order, vietQr, ctx) {
         }</h2>
       </div>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <a href="/" class="dx-outline-btn" data-route="/">${
+          isVi ? "← VỀ TRANG CHỦ" : "← HOME"
+        }</a>
         <button type="button" class="dx-outline-btn" id="dx-print-order">${
           isVi ? "IN HÓA ĐƠN" : "PRINT RECEIPT"
         }</button>
@@ -1045,15 +1036,16 @@ function renderOrderSuccessView(container, order, vietQr, ctx) {
       </div>
     </div>
 
-    <div class="dx-panel">
-      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:12px;">
+    <div class="dx-panel dx-order-card">
+      <div class="dx-order-head">
         <div>
-          <div class="dx-mono-muted">${isVi ? "MÃ ĐƠN HÀNG" : "ORDER ID"}</div>
-          <div class="dx-display" style="font-size:28px;color:var(--dx-accent);">${escapeHtml(order.orderId)}</div>
+          <div class="dx-mono-muted" style="font-size:12px;">${isVi ? "MÃ ĐƠN HÀNG" : "ORDER ID"}</div>
+          <div class="dx-order-code">${escapeHtml(shortCode)}</div>
+          <div class="dx-order-meta">${escapeHtml(order.orderId)}</div>
         </div>
         <div style="text-align:right;">
-          <span class="dx-badge-tag is-red">${escapeHtml(statusLabel(order.status, ctx.lang))}</span>
-          <div class="dx-mono-muted" style="margin-top:6px;">${escapeHtml(
+          <span class="dx-badge-tag is-red" style="font-size:12px;">${escapeHtml(statusLabel(order.status, ctx.lang))}</span>
+          <div class="dx-mono-muted" style="margin-top:8px;font-size:12px;">${escapeHtml(
             paymentStatusLabel(order.paymentStatus, ctx.lang)
           )}</div>
         </div>
@@ -1061,30 +1053,30 @@ function renderOrderSuccessView(container, order, vietQr, ctx) {
 
       ${buildOrderStatusTimeline(order, ctx.lang)}
 
-      <div class="dx-grid-2" style="margin-top:16px;">
-        <div>
-          <div class="dx-index" style="margin-bottom:6px;">${
+      <div class="dx-grid-2" style="margin-top:16px;gap:16px;">
+        <div class="dx-order-info-block">
+          <div class="dx-index" style="margin-bottom:8px;font-size:12px;">${
             isVi ? "NGƯỜI NHẬN" : "RECIPIENT"
           }</div>
-          <p class="dx-card-text">
-            <strong>${escapeHtml(order.customerName)}</strong><br/>
+          <p class="dx-order-info-text">
+            <strong style="color:#fff;font-size:16px;">${escapeHtml(order.customerName)}</strong><br/>
             ${escapeHtml(order.phone)} · ${escapeHtml(order.email)}<br/>
             ${escapeHtml(order.address)}${order.province ? `, ${escapeHtml(order.province)}` : ""}
           </p>
         </div>
-        <div>
-          <div class="dx-index" style="margin-bottom:6px;">${
+        <div class="dx-order-info-block">
+          <div class="dx-index" style="margin-bottom:8px;font-size:12px;">${
             isVi ? "SẢN PHẨM &amp; TỔNG CỘNG" : "ITEMS &amp; TOTAL"
           }</div>
           ${(order.items || [])
             .map(
               (i) =>
-                `<div style="font-size:13px;">${escapeHtml(loc(i.name, ctx.lang))} (${escapeHtml(
+                `<div style="font-size:15px;margin-bottom:6px;line-height:1.5;">${escapeHtml(loc(i.name, ctx.lang))} (${escapeHtml(
                   formatItemVariant(i, ctx.lang)
-                )}) × ${i.quantity} — <strong>${escapeHtml(formatVnd(i.lineTotalVnd))}</strong></div>`
+                )}) × ${i.quantity} — <strong style="color:#fff;">${escapeHtml(formatVnd(i.lineTotalVnd))}</strong></div>`
             )
             .join("")}
-          <div style="margin-top:8px;font-size:16px;font-weight:700;color:var(--dx-accent);">
+          <div class="dx-order-total">
             ${isVi ? "Tổng thanh toán:" : "Total:"} ${escapeHtml(formatVnd(order.totalVnd))}
           </div>
         </div>
@@ -1095,9 +1087,11 @@ function renderOrderSuccessView(container, order, vietQr, ctx) {
   `;
 
   container.querySelector("#dx-print-order")?.addEventListener("click", () => window.print());
-  container.querySelector("[data-route]")?.addEventListener("click", (e) => {
-    e.preventDefault();
-    ctx.navigate("/orders");
+  container.querySelectorAll("[data-route]").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.preventDefault();
+      ctx.navigate(el.getAttribute("data-route") || "/");
+    });
   });
 
   const qrSlot = container.querySelector("#dx-order-qr-slot");
@@ -1198,24 +1192,23 @@ export async function renderOrdersPage(container, ctx) {
 
     for (const order of list) {
       const card = document.createElement("div");
-      card.className = "dx-panel";
+      card.className = "dx-panel dx-order-card";
       card.style.marginBottom = "18px";
       const renderCard = (o, qr) => {
+        const shortCode = getDisplayOrderCode(o.orderId);
         card.innerHTML = `
-          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-bottom:12px;">
+          <div class="dx-order-head">
             <div>
-              <div class="dx-display" style="font-size:24px;color:var(--dx-accent);">${escapeHtml(
-                o.orderId
-              )}</div>
-              <div class="dx-mono-muted">${escapeHtml(
+              <div class="dx-order-code">${escapeHtml(shortCode)}</div>
+              <div class="dx-order-meta">${escapeHtml(
                 new Date(o.createdAt).toLocaleString(ctx.lang === "vi" ? "vi-VN" : "en-US")
-              )}</div>
+              )} · ${escapeHtml(o.orderId)}</div>
             </div>
             <div style="text-align:right;">
-              <span class="dx-badge-tag is-red">${escapeHtml(
+              <span class="dx-badge-tag is-red" style="font-size:12px;">${escapeHtml(
                 statusLabel(o.status, ctx.lang)
               )}</span>
-              <div class="dx-mono-muted" style="margin-top:6px;">${escapeHtml(
+              <div class="dx-mono-muted" style="margin-top:8px;font-size:12px;">${escapeHtml(
                 paymentStatusLabel(o.paymentStatus, ctx.lang)
               )}</div>
             </div>
@@ -1223,32 +1216,40 @@ export async function renderOrdersPage(container, ctx) {
 
           ${buildOrderStatusTimeline(o, ctx.lang)}
 
-          <div class="dx-grid-2" style="margin-top:14px;">
-            <div>
-              <div class="dx-index" style="margin-bottom:6px;">${
+          <div class="dx-grid-2" style="margin-top:16px;gap:16px;">
+            <div class="dx-order-info-block">
+              <div class="dx-index" style="margin-bottom:8px;font-size:12px;">${
                 ctx.lang === "vi" ? "NGƯỜI NHẬN" : "RECIPIENT"
               }</div>
-              <p class="dx-card-text">
-                <strong>${escapeHtml(o.customerName)}</strong><br/>
+              <p class="dx-order-info-text">
+                <strong style="color:#fff;font-size:16px;">${escapeHtml(o.customerName)}</strong><br/>
                 ${escapeHtml(o.phone)} · ${escapeHtml(o.email)}<br/>
                 ${escapeHtml(o.address)}${o.province ? `, ${escapeHtml(o.province)}` : ""}
               </p>
+              ${
+                o.trackingCode
+                  ? `<div style="margin-top:10px;padding-top:8px;border-top:1px dashed var(--dx-border);font-size:14px;">
+                      <span class="dx-mono-muted">${ctx.lang === "vi" ? "MÃ VẬN ĐƠN:" : "TRACKING:"}</span>
+                      <strong style="color:var(--dx-accent);margin-left:6px;">${escapeHtml(o.trackingCode)}</strong>
+                    </div>`
+                  : ""
+              }
             </div>
-            <div>
-              <div class="dx-index" style="margin-bottom:6px;">${
+            <div class="dx-order-info-block">
+              <div class="dx-index" style="margin-bottom:8px;font-size:12px;">${
                 ctx.lang === "vi" ? "SẢN PHẨM" : "ITEMS"
               }</div>
               ${(o.items || [])
                 .map(
                   (i) =>
-                    `<div style="font-size:13px;">${escapeHtml(
+                    `<div style="font-size:15px;margin-bottom:6px;line-height:1.5;">${escapeHtml(
                       loc(i.name, ctx.lang)
-                    )} (${escapeHtml(formatItemVariant(i, ctx.lang))}) × ${i.quantity} — <strong>${escapeHtml(
+                    )} (${escapeHtml(formatItemVariant(i, ctx.lang))}) × ${i.quantity} — <strong style="color:#fff;">${escapeHtml(
                       formatVnd(i.lineTotalVnd)
                     )}</strong></div>`
                 )
                 .join("")}
-              <div style="margin-top:8px;font-size:16px;font-weight:700;color:var(--dx-accent);">
+              <div class="dx-order-total">
                 ${ctx.lang === "vi" ? "Tổng:" : "Total:"} ${escapeHtml(
                   formatVnd(o.totalVnd)
                 )}

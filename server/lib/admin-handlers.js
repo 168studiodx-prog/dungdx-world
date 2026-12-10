@@ -11,12 +11,10 @@ import {
 import { getEffectiveShopConfig } from "./order-service.js";
 import {
   getAdminOverrides,
-  getReactions,
   getStorageMode,
   listOrders,
   listUserProfiles,
-  listWaitlist,
-  removeWaitlistEntry,
+  resetStore,
   saveAdminOverrides,
   saveUserProfile,
 } from "./store.js";
@@ -237,19 +235,17 @@ function summarizeReactions(rawReactions) {
 
 export async function handleAdminAudience(req, res) {
   if (req.method === "GET") {
-    const [waitlist, orders, reactions, profiles] = await Promise.all([
-      listWaitlist(),
+    const [orders, profiles] = await Promise.all([
       listOrders(),
-      getReactions(),
       listUserProfiles(),
     ]);
     const users = aggregateUsers(orders, profiles);
     return sendJson(res, 200, {
       ok: true,
-      waitlist,
+      waitlist: [],
       users,
       customers: users,
-      reactions: summarizeReactions(reactions),
+      reactions: [],
     });
   }
 
@@ -590,6 +586,14 @@ export async function handleAdminSettings(req, res) {
         });
       }
       return sendJson(res, 200, { ok: true, message: "Đã gửi dữ liệu kiểm tra tới Order Webhook." });
+    }
+
+    if (body.action === "reset_store") {
+      if (body.confirm !== "RESET_ALL_DATA") {
+        return sendJson(res, 400, { ok: false, error: "Thiếu xác nhận reset dữ liệu." });
+      }
+      const result = await resetStore();
+      return sendJson(res, 200, { ok: true, ...result });
     }
 
     return sendJson(res, 400, { ok: false, error: "Hành động không hợp lệ." });

@@ -59,8 +59,9 @@ export async function handleApiRequest(req, res, rootDir, { bustCache = false } 
     const mod = await import(modUrl);
     await mod.default(req, res);
   } catch (err) {
+    console.error(`[API Error] ${safeRel}:`, err);
     res.statusCode = 500;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.end(JSON.stringify({ ok: false, error: err.message || "Internal server error" }));
+    res.end(JSON.stringify({ ok: false, error: "Internal server error" }));
   }
 }

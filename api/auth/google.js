@@ -26,8 +26,8 @@ export default function handler(req, res) {
   const codeVerifier = crypto.randomBytes(32).toString("base64url");
   const codeChallenge = base64UrlSha256(codeVerifier);
 
-  const rawReturn = typeof req.query?.returnTo === "string" ? req.query.returnTo : "/my";
-  const returnTo = rawReturn.startsWith("/") && !rawReturn.startsWith("//") ? rawReturn : "/my";
+  const rawReturn = typeof req.query?.returnTo === "string" ? req.query.returnTo.trim() : "/my";
+  const returnTo = /^\/(?![\\/])/.test(rawReturn) ? rawReturn : "/my";
 
   const stateToken = signToken({
     state,

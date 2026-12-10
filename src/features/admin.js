@@ -71,8 +71,17 @@ export async function renderAdminPage(container, ctx) {
     const hdr = document.createElement("div");
     hdr.className = "dx-page-header dx-adm-header";
     const pendingTotal =
-      (adminState.ordersData?.stats?.pendingCount || 0) +
-      (adminState.ordersData?.stats?.awaitingVerifyCount || 0);
+      adminState.ordersData?.stats?.actionRequiredCount ??
+      (adminState.ordersData?.stats?.pendingCount || 0);
+    const notifSupported = typeof window !== "undefined" && "Notification" in window;
+    const notifPerm = notifSupported ? window.Notification.permission : "unsupported";
+    const notifLabel =
+      notifPerm === "granted"
+        ? "🔔 THÔNG BÁO: BẬT"
+        : notifPerm === "denied"
+        ? "🔕 THÔNG BÁO: BỊ CHẶN"
+        : "🔔 BẬT THÔNG BÁO";
+
     hdr.innerHTML = `
       <div>
         <div class="dx-section-kicker"><span class="dx-index">(168 STUDIO)</span><span class="dx-mono-muted">— CONTROL CENTER</span></div>
@@ -84,6 +93,11 @@ export async function renderAdminPage(container, ctx) {
               ${
                 pendingTotal > 0
                   ? `<span class="dx-adm-alert-pill">${pendingTotal} ĐƠN CẦN XỬ LÝ</span>`
+                  : ""
+              }
+              ${
+                notifSupported
+                  ? `<button type="button" id="adm-notif-perm" class="dx-outline-btn">${notifLabel}</button>`
                   : ""
               }
               <button type="button" id="adm-refresh" class="dx-outline-btn">LÀM MỚI</button>
@@ -146,6 +160,68 @@ export async function renderAdminPage(container, ctx) {
     }
   }
 
+  let orderPollTimer = 0;
+  const knownOrderPayMap = new Map();
+
+  function seedKnownOrders(orders) {
+    knownOrderPayMap.clear();
+    for (const o of orders || []) {
+      if (o?.orderId) knownOrderPayMap.set(o.orderId, o.paymentStatus);
+    }
+  }
+
+  function fireBrowserNotification(title, bodyText) {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (window.Notification.permission !== "granted") return;
+    try {
+      const n = new window.Notification(title, {
+        body: bodyText,
+        icon: "/assets/images/favicon-lg.png",
+      });
+      n.onclick = () => {
+        window.focus();
+        n.close();
+      };
+    } catch {}
+  }
+
+  function startOrderPolling() {
+    window.clearInterval(orderPollTimer);
+    orderPollTimer = window.setInterval(async () => {
+      if (!adminState.ordersData) return;
+      try {
+        const fresh = await api.adminGetOrders();
+        const freshOrders = fresh?.orders || [];
+        let changed = false;
+        for (const o of freshOrders) {
+          const prevPay = knownOrderPayMap.get(o.orderId);
+          if (prevPay === undefined) {
+            changed = true;
+            const shortId = `DX-${String(o.orderId || "").slice(-6)}`;
+            fireBrowserNotification(
+              `Đơn hàng mới ${shortId}`,
+              `${o.customerName || "Khách hàng"} · ${formatVnd(o.totalVnd)}`
+            );
+            showToast(`Có đơn hàng mới ${shortId} (${formatVnd(o.totalVnd)})`);
+          } else if (prevPay !== "awaiting_verification" && o.paymentStatus === "awaiting_verification") {
+            changed = true;
+            const shortId = `DX-${String(o.orderId || "").slice(-6)}`;
+            fireBrowserNotification(
+              `Khách báo đã chuyển khoản ${shortId}`,
+              `${o.customerName || "Khách hàng"} · ${formatVnd(o.totalVnd)}`
+            );
+            showToast(`Đơn ${shortId} vừa báo đã chuyển khoản`);
+          }
+        }
+        if (changed || freshOrders.length !== (adminState.ordersData?.orders || []).length) {
+          adminState.ordersData = fresh;
+          seedKnownOrders(freshOrders);
+          renderShell();
+        }
+      } catch {}
+    }, 15000);
+  }
+
   async function bootAuthenticated() {
     try {
       adminState.ordersData = await api.adminGetOrders();
@@ -153,6 +229,11 @@ export async function renderAdminPage(container, ctx) {
       renderLoginBox(err.status === 401 ? "" : err.message || "Mã truy cập không hợp lệ.");
       return;
     }
+    seedKnownOrders(adminState.ordersData?.orders);
+    if (typeof window !== "undefined" && "Notification" in window && window.Notification.permission === "default") {
+      window.Notification.requestPermission().then(() => renderShell()).catch(() => {});
+    }
+    startOrderPolling();
     renderShell();
   }
 
@@ -160,17 +241,34 @@ export async function renderAdminPage(container, ctx) {
     container.innerHTML = "";
     container.appendChild(renderHeader());
 
+    container.querySelector("#adm-notif-perm")?.addEventListener("click", async () => {
+      if (!("Notification" in window)) return;
+      if (window.Notification.permission === "denied") {
+        showToast("Trình duyệt đang chặn thông báo. Hãy bật lại trong cài đặt trang web.", true);
+        return;
+      }
+      const perm = await window.Notification.requestPermission();
+      renderShell();
+      if (perm === "granted") {
+        showToast("Đã bật thông báo đơn hàng qua trình duyệt.");
+        fireBrowserNotification("168 Studio Admin", "Bạn sẽ nhận thông báo khi có đơn hàng mới.");
+      }
+    });
+
     container.querySelector("#adm-refresh")?.addEventListener("click", async () => {
       adminState.ordersData = null;
       adminState.catalogData = null;
       adminState.audienceData = null;
       adminState.settingsData = null;
       await refreshCurrentTab(false);
+      seedKnownOrders(adminState.ordersData?.orders);
       renderShell();
       showToast("Đã đồng bộ dữ liệu mới nhất.");
     });
 
     container.querySelector("#adm-logout")?.addEventListener("click", async () => {
+      window.clearInterval(orderPollTimer);
+      knownOrderPayMap.clear();
       await api.adminLogout().catch(() => {});
       adminState.ordersData = null;
       renderLoginBox();

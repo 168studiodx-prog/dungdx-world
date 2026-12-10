@@ -14,6 +14,7 @@ import {
   getClientIp,
   getUserProfile,
   isSessionIdRevoked,
+  listUserNotifications,
   revokeSessionId,
   saveUserProfile,
 } from "../../server/lib/store.js";
@@ -44,11 +45,15 @@ export default async function handler(req, res) {
         user: null,
       });
     }
-    const saved = await getUserProfile(session.email).catch(() => null);
+    const [saved, notifications] = await Promise.all([
+      getUserProfile(session.email).catch(() => null),
+      listUserNotifications(session.email).catch(() => []),
+    ]);
     return sendJson(res, 200, {
       ok: true,
       authenticated: true,
       googleConfigured,
+      notifications,
       user: {
         email: session.email,
         displayName: saved?.displayName || session.displayName,

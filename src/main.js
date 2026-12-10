@@ -20,14 +20,7 @@ import {
 const LANG_KEY = "dx_lang_v1";
 const CONSENT_KEY = "dx_cookie_consent_v1";
 const NOTIF_READ_KEY = "dx_notif_read_v1";
-
-const REACTION_EMOJIS = [
-  { id: "fire", icon: "🔥" },
-  { id: "heart", icon: "❤️" },
-  { id: "music", icon: "🎵" },
-  { id: "bolt", icon: "⚡" },
-  { id: "clap", icon: "👏" },
-];
+const NOTIF_SEEN_ID_KEY = "dx_notif_seen_id_v1";
 
 const state = {
   lang: "vi",
@@ -37,7 +30,7 @@ const state = {
   googleConfigured: false,
   cart: { items: [], subtotalVnd: 0, totalQuantity: 0 },
   orders: [],
-  reactions: {},
+  userNotifications: [],
   notifsRead: false,
   shopCategory: "all",
 };
@@ -194,6 +187,14 @@ function closeNotifPopover() {
   }
 }
 
+function getCombinedNotifications() {
+  const userNotifs = Array.isArray(state.userNotifications) ? state.userNotifications : [];
+  const globalNotifs = Array.isArray(state.siteData?.notifications)
+    ? state.siteData.notifications
+    : [];
+  return [...userNotifs, ...globalNotifs];
+}
+
 function toggleNotifPopover() {
   const pop = document.getElementById("dx-notif-popover");
   const btn = document.getElementById("dx-notif-btn");
@@ -202,7 +203,7 @@ function toggleNotifPopover() {
     closeNotifPopover();
     return;
   }
-  const notifs = state.siteData?.notifications || [];
+  const notifs = getCombinedNotifications();
   pop.innerHTML = `
     <div class="dx-popover-head">
       <strong class="dx-mono" style="color:var(--dx-accent);">${
@@ -221,7 +222,9 @@ function toggleNotifPopover() {
                 (n) => `
                   <button type="button" class="dx-notif-row" data-notif-href="${escapeHtml(sanitizeUrl(n.href || "/", "/"))}">
                     <div class="dx-notif-row-meta">
-                      <span>${escapeHtml(loc(n.category, state.lang) || "168 STUDIO")}</span>
+                      <span>${escapeHtml(loc(n.category, state.lang) || "168 STUDIO")}${
+                  n.scope === "user" ? (state.lang === "vi" ? " · CÁ NHÂN" : " · FOR YOU") : ""
+                }</span>
                       <span style="color:var(--dx-text-muted);">${escapeHtml(n.date || "")}</span>
                     </div>
                     <div class="dx-notif-row-title">${escapeHtml(loc(n.title, state.lang))}</div>
@@ -255,6 +258,8 @@ function toggleNotifPopover() {
   pop.querySelector("#dx-notif-mark").addEventListener("click", () => {
     state.notifsRead = true;
     writeJsonStorage(NOTIF_READ_KEY, true);
+    const firstId = notifs[0]?.id || "";
+    if (firstId) writeJsonStorage(NOTIF_SEEN_ID_KEY, firstId);
     updateNotifDot();
     pop.querySelector("#dx-notif-mark").textContent =
       state.lang === "vi" ? "ĐÃ ĐỌC TẤT CẢ ✓" : "ALL READ ✓";
@@ -266,7 +271,11 @@ function toggleNotifPopover() {
 
 function updateNotifDot() {
   const dot = document.getElementById("dx-notif-dot");
-  if (dot) dot.style.display = state.notifsRead ? "none" : "block";
+  const notifs = getCombinedNotifications();
+  const topId = notifs[0]?.id || "";
+  const seenId = readJsonStorage(NOTIF_SEEN_ID_KEY, "");
+  const unread = notifs.length > 0 && (topId ? topId !== seenId : !state.notifsRead);
+  if (dot) dot.style.display = unread ? "block" : "none";
 }
 
 function renderPlatformButtons(links, size = "md") {
@@ -314,65 +323,6 @@ async function cartAction(payload) {
   if (Array.isArray(data.orders)) state.orders = data.orders;
   updateCartBadge();
   return data;
-}
-
-function buildWaitlistForm(topic, buttonText) {
-  const form = document.createElement("form");
-  form.innerHTML = `
-    <div class="dx-field">
-      <label for="wl-${escapeHtml(topic)}">${
-    state.lang === "vi" ? "Email nhận thông báo" : "Email address"
-  }</label>
-      <input id="wl-${escapeHtml(topic)}" type="email" class="dx-input" required placeholder="you@example.com" value="${escapeHtml(
-    state.user?.email || ""
-  )}" />
-    </div>
-    <button type="submit" class="dx-btn-red">${escapeHtml(buttonText)}</button>
-    <div class="dx-wl-status" role="status" aria-live="polite"></div>
-  `;
-  const input = form.querySelector("input");
-  const status = form.querySelector(".dx-wl-status");
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    status.className = "dx-status-msg";
-    status.textContent = state.lang === "vi" ? "Đang đăng ký..." : "Submitting...";
-    try {
-      const res = await api.postWaitlist(input.value, topic);
-      status.textContent =
-        state.lang === "vi"
-          ? `Đăng ký thành công! Mã xác nhận: ${res.confirmationId}`
-          : `Subscribed! Ref: ${res.confirmationId}`;
-      input.value = "";
-    } catch (err) {
-      status.className = "dx-status-msg is-error";
-      status.textContent = err.message;
-    }
-  });
-  return form;
-}
-
-function buildReactionsBar(contentId) {
-  const bar = document.createElement("div");
-  bar.className = "dx-reactions-bar";
-  const currentCounts = state.reactions?.[contentId] || {};
-
-  REACTION_EMOJIS.forEach((em) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "dx-react-btn";
-    const count = Number(currentCounts[em.id]) || 0;
-    btn.innerHTML = `<span>${em.icon}</span><span>${count}</span>`;
-    btn.addEventListener("click", async () => {
-      btn.classList.add("is-active");
-      try {
-        const res = await api.postReaction(contentId, em.id);
-        state.reactions[contentId] = res.counts;
-        btn.innerHTML = `<span>${em.icon}</span><span>${res.counts[em.id] || 0}</span>`;
-      } catch {}
-    });
-    bar.appendChild(btn);
-  });
-  return bar;
 }
 
 function renderPlatformListenLinks(links) {
@@ -875,7 +825,7 @@ async function renderSubpage(route) {
         }</p>
         ${
           state.googleConfigured
-            ? `<a href="/api/auth/google?returnTo=/my" class="dx-btn-primary" style="width:100%;">${
+            ? `<a href="/api/auth/google?returnTo=/" class="dx-btn-primary" style="width:100%;">${
                 state.lang === "vi" ? "Tiếp tục với Google" : "Continue with Google"
               }</a>`
             : `<div class="dx-status-msg">${
@@ -1124,7 +1074,6 @@ const ctx = {
   updateCartBadge,
   openCartDrawer,
   closeCartDrawer,
-  buildWaitlistForm,
   renderCurrentSubpage: () => renderSubpage(state.route),
 };
 
@@ -1346,26 +1295,26 @@ document.addEventListener("DOMContentLoaded", async () => {
   initFooterWordmarkFX();
 
   try {
-    const [siteRes, authRes, cartRes, reactRes] = await Promise.allSettled([
+    const [siteRes, authRes, cartRes] = await Promise.allSettled([
       api.getSiteData(),
       api.getSession(),
       api.getCart(),
-      api.getReactions(),
     ]);
     if (siteRes.status === "fulfilled") state.siteData = siteRes.value.data;
     if (authRes.status === "fulfilled") {
       state.user = authRes.value.authenticated ? authRes.value.user : null;
       state.googleConfigured = Boolean(authRes.value.googleConfigured);
+      state.userNotifications = Array.isArray(authRes.value.notifications)
+        ? authRes.value.notifications
+        : [];
     }
     if (cartRes.status === "fulfilled") {
       state.cart = cartRes.value.cart || state.cart;
       state.orders = cartRes.value.orders || [];
     }
-    if (reactRes.status === "fulfilled") {
-      state.reactions = reactRes.value.reactions || {};
-    }
   } catch {}
 
+  updateNotifDot();
   updateCartBadge();
   navigate(window.location.pathname, false);
 });

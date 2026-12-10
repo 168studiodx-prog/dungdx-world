@@ -119,17 +119,6 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ action: "confirm_transfer", orderId, contact }),
     }),
-  getReactions: () => requestJson("/api/reactions", { method: "GET" }),
-  postReaction: (contentId, emoji) =>
-    requestJson("/api/reactions", {
-      method: "POST",
-      body: JSON.stringify({ contentId, emoji }),
-    }),
-  postWaitlist: (email, topic) =>
-    requestJson("/api/waitlist", {
-      method: "POST",
-      body: JSON.stringify({ email, topic }),
-    }),
   getTerms: (slug) =>
     requestJson(`/api/terms?slug=${encodeURIComponent(slug)}`, { method: "GET" }),
   adminLogin: (token) =>

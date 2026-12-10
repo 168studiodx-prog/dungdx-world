@@ -25,6 +25,7 @@ const KEYS = {
   profilesHash: "dx_world:profiles_h",
   adminOverrides: "dx_world:admin_overrides",
   revokedSessions: "dx_world:revoked_sids",
+  userNotificationsHash: "dx_world:user_notifs_h",
 };
 
 const localRateBuckets = new Map();
@@ -151,6 +152,7 @@ function emptyStore() {
     reactions: {},
     profiles: {},
     adminOverrides: {},
+    userNotifications: {},
   };
 }
 
@@ -178,6 +180,10 @@ function readLocalStore() {
       adminOverrides:
         parsed.adminOverrides && typeof parsed.adminOverrides === "object"
           ? parsed.adminOverrides
+          : {},
+      userNotifications:
+        parsed.userNotifications && typeof parsed.userNotifications === "object"
+          ? parsed.userNotifications
           : {},
     };
   } catch {
@@ -573,5 +579,65 @@ export async function saveAdminOverrides(updater) {
     });
     store.adminOverrides = next;
     return next;
+  });
+}
+
+export async function listUserNotifications(email) {
+  const key = String(email || "").trim().toLowerCase();
+  if (!key) return [];
+  if (USE_KV) {
+    const list = await kvHGetJson(KEYS.userNotificationsHash, key, []).catch(() => []);
+    return Array.isArray(list) ? list : [];
+  }
+  const all = readLocalStore().userNotifications || {};
+  return Array.isArray(all[key]) ? all[key] : [];
+}
+
+export async function addUserNotification(email, notif) {
+  const key = String(email || "").trim().toLowerCase();
+  if (!key || !notif) return [];
+  const entry = {
+    id: String(notif.id || `un-${Date.now()}`),
+    date: String(notif.date || new Date().toISOString().slice(0, 10)),
+    createdAt: String(notif.createdAt || new Date().toISOString()),
+    category: notif.category || { vi: "ĐƠN HÀNG", en: "ORDER" },
+    title: notif.title || { vi: "", en: "" },
+    body: notif.body || { vi: "", en: "" },
+    href: String(notif.href || "/orders"),
+    scope: "user",
+  };
+  if (USE_KV) {
+    const cur = await listUserNotifications(key);
+    const next = [entry, ...cur.filter((n) => n.id !== entry.id)].slice(0, 30);
+    await kvHSetJson(KEYS.userNotificationsHash, key, next).catch(() => {});
+    return next;
+  }
+  return withLocalLock((store) => {
+    if (!store.userNotifications || typeof store.userNotifications !== "object") {
+      store.userNotifications = {};
+    }
+    const cur = Array.isArray(store.userNotifications[key]) ? store.userNotifications[key] : [];
+    const next = [entry, ...cur.filter((n) => n.id !== entry.id)].slice(0, 30);
+    store.userNotifications[key] = next;
+    return next;
+  });
+}
+
+export async function resetStore() {
+  if (USE_KV) {
+    const keys = await kvCommand(["KEYS", "dx_world:*"]).catch(() => []);
+    if (Array.isArray(keys) && keys.length > 0) {
+      await kvCommand(["DEL", ...keys]).catch(() => {});
+    }
+    return { mode: "kv", cleared: Array.isArray(keys) ? keys.length : 0 };
+  }
+  return withLocalLock((store) => {
+    store.orders = [];
+    store.waitlist = [];
+    store.reactions = {};
+    store.profiles = {};
+    store.adminOverrides = {};
+    store.userNotifications = {};
+    return { mode: getStorageMode(), cleared: 1 };
   });
 }
