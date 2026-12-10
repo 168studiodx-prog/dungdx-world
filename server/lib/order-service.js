@@ -126,14 +126,19 @@ export function calculatePricing(
   const items = [];
   let subtotalVnd = 0;
   let totalQuantity = 0;
+  const remainingStock = new Map();
 
   for (const entry of Array.isArray(rawItems) ? rawItems.slice(0, 30) : []) {
     const product = getProduct(entry.productId, shopCfg);
-    if (!product || product.inStock === false) continue;
-    let qty = Math.max(1, Math.min(20, Number(entry.quantity) || 1));
+    if (!product || product.inStock === false || product.comingSoon === true) continue;
+    let qty = Math.max(1, Math.min(20, Math.trunc(Number(entry.quantity) || 1)));
     if (typeof product.stock === "number" && Number.isFinite(product.stock)) {
-      if (product.stock <= 0) continue;
-      qty = Math.min(qty, product.stock);
+      const avail = remainingStock.has(product.id)
+        ? remainingStock.get(product.id)
+        : Math.max(0, Math.trunc(product.stock));
+      if (avail <= 0) continue;
+      qty = Math.min(qty, avail);
+      remainingStock.set(product.id, avail - qty);
     }
     const size = product.sizes.includes(entry.size) ? entry.size : product.sizes[0];
     const colorObj = resolveProductColor(product, entry.color);

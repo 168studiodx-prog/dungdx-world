@@ -1,7 +1,7 @@
 import {
   assertAdminOrigin,
+  getAdminAuthContext,
   handleAdminAuthAction,
-  isAdminAuthorized,
 } from "../../server/lib/admin-auth.js";
 import {
   handleAdminAudience,
@@ -10,7 +10,7 @@ import {
 } from "../../server/lib/admin-handlers.js";
 import { readJsonBody, sendJson } from "../../server/lib/api-utils.js";
 import { getDisplayOrderCode } from "../../server/lib/order-service.js";
-import { addUserNotification, listOrders, updateOrder } from "../../server/lib/store.js";
+import { addUserNotification, checkRateLimit, getClientIp, listOrders, updateOrder } from "../../server/lib/store.js";
 
 const VALID_STATUSES = new Set([
   "pending",
@@ -108,11 +108,23 @@ export default async function handler(req, res) {
     return handleAdminAuthAction(req, res, body);
   }
 
-  if (!(await isAdminAuthorized(req))) {
+  const authCtx = await getAdminAuthContext(req);
+  if (!authCtx.authenticated) {
     return sendJson(res, 401, {
       ok: false,
-      error: "Invalid credentials.",
+      error: "Vui lòng đăng nhập bằng tài khoản Google Admin.",
     });
+  }
+  if (!authCtx.isAdmin) {
+    return sendJson(res, 403, {
+      ok: false,
+      error: "Tài khoản này không có quyền truy cập trang Admin.",
+    });
+  }
+
+  const rl = await checkRateLimit(`admin_api:${getClientIp(req)}`, 120, 60);
+  if (!rl.allowed) {
+    return sendJson(res, 429, { ok: false, error: "Too many requests." });
   }
 
   if (resource === "catalog") return handleAdminCatalog(req, res);

@@ -37,11 +37,9 @@ function copyText(text, btn) {
 }
 
 export async function renderAdminPage(container, ctx) {
-  const isLocal =
-    window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost";
-
   const adminState = {
     tab: "overview",
+    authInfo: null,
     ordersData: null,
     catalogData: null,
     audienceData: null,
@@ -82,10 +80,17 @@ export async function renderAdminPage(container, ctx) {
         ? "🔕 THÔNG BÁO: BỊ CHẶN"
         : "🔔 BẬT THÔNG BÁO";
 
+    const adminEmail = adminState.authInfo?.user?.email || "";
+
     hdr.innerHTML = `
       <div>
         <div class="dx-section-kicker"><span class="dx-index">(168 STUDIO)</span><span class="dx-mono-muted">— CONTROL CENTER</span></div>
         <h2 class="dx-page-title">STUDIO <em class="dx-serif-accent">admin</em></h2>
+        ${
+          adminState.ordersData && adminEmail
+            ? `<div class="dx-mono-muted" style="margin-top:4px;">Admin: ${escapeHtml(adminEmail)}</div>`
+            : ""
+        }
       </div>
       ${
         adminState.ordersData
@@ -112,37 +117,48 @@ export async function renderAdminPage(container, ctx) {
   function renderLoginBox(errMsg = "") {
     container.innerHTML = "";
     container.appendChild(renderHeader());
-    const form = document.createElement("form");
-    form.className = "dx-panel";
-    form.style.maxWidth = "440px";
-    form.innerHTML = `
-      <div class="dx-index" style="margin-bottom:10px;">ĐĂNG NHẬP STUDIO ADMIN</div>
-      <p class="dx-card-text" style="margin-bottom:14px;">
-        Nhập mã <code>ADMIN_TOKEN</code> để truy cập bảng điều khiển 168 Studio.${
-          isLocal ? " (Mặc định local dev: <code>168168</code>)" : ""
+    const auth = adminState.authInfo || {};
+    const user = auth.user || null;
+    const isSignedInNonAdmin = Boolean(auth.authenticated && user && !user.isAdmin);
+    const box = document.createElement("div");
+    box.className = "dx-panel";
+    box.style.maxWidth = "480px";
+
+    if (isSignedInNonAdmin) {
+      box.innerHTML = `
+        <div class="dx-index" style="margin-bottom:10px;">KHÔNG CÓ QUYỀN TRUY CẬP</div>
+        <p class="dx-card-text" style="margin-bottom:10px;">
+          Bạn đang đăng nhập bằng tài khoản <strong>${escapeHtml(user.email || "")}</strong>.
+        </p>
+        <p class="dx-card-text" style="margin-bottom:16px;">
+          Chỉ tài khoản được gán quyền Admin (mặc định: <code>168studiodx@gmail.com</code>) mới có thể truy cập Control Center.
+        </p>
+        <div style="display:grid;gap:8px;">
+          <button type="button" id="adm-switch-account" class="dx-btn-red" style="width:100%;">ĐỔI TÀI KHOẢN GOOGLE</button>
+          <a href="/" class="dx-outline-btn" style="width:100%;text-align:center;">VỀ TRANG CHỦ</a>
+        </div>
+        ${errMsg ? `<div class="dx-status-msg is-error" style="margin-top:12px;">${escapeHtml(errMsg)}</div>` : ""}
+      `;
+      box.querySelector("#adm-switch-account")?.addEventListener("click", async () => {
+        await api.logout().catch(() => {});
+        window.location.href = "/api/auth/google?returnTo=/admin";
+      });
+    } else {
+      box.innerHTML = `
+        <div class="dx-index" style="margin-bottom:10px;">ĐĂNG NHẬP STUDIO ADMIN</div>
+        <p class="dx-card-text" style="margin-bottom:16px;">
+          Đăng nhập bằng tài khoản Google được cấp quyền Admin (mặc định: <code>168studiodx@gmail.com</code>) để truy cập bảng điều khiển 168 Studio.
+        </p>
+        ${
+          auth.googleConfigured
+            ? `<a href="/api/auth/google?returnTo=/admin" class="dx-btn-red" style="width:100%;text-align:center;">ĐĂNG NHẬP VỚI GOOGLE</a>`
+            : `<div class="dx-status-msg is-error" style="margin-bottom:12px;">Google OAuth chưa được cấu hình (thiếu GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).</div>`
         }
-      </p>
-      <div class="dx-field">
-        <label for="admin-token-in">Studio Admin Token</label>
-        <input id="admin-token-in" type="password" class="dx-input" required placeholder="••••••" autocomplete="current-password" />
-      </div>
-      <button type="submit" class="dx-btn-red" style="width:100%;">MỞ CONTROL CENTER</button>
-      ${errMsg ? `<div class="dx-status-msg is-error">${escapeHtml(errMsg)}</div>` : ""}
-    `;
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const btn = form.querySelector('button[type="submit"]');
-      const tokenInput = form.querySelector("#admin-token-in").value.trim();
-      btn.disabled = true;
-      btn.textContent = "ĐANG XÁC THỰC...";
-      try {
-        await api.adminLogin(tokenInput);
-        await bootAuthenticated();
-      } catch (err) {
-        renderLoginBox(err.message || "Mã truy cập không hợp lệ.");
-      }
-    });
-    container.appendChild(form);
+        <a href="/" class="dx-outline-btn" style="width:100%;margin-top:8px;text-align:center;">VỀ TRANG CHỦ</a>
+        ${errMsg ? `<div class="dx-status-msg is-error" style="margin-top:12px;">${escapeHtml(errMsg)}</div>` : ""}
+      `;
+    }
+    container.appendChild(box);
   }
 
   async function refreshCurrentTab(forceAll = false) {
@@ -189,6 +205,7 @@ export async function renderAdminPage(container, ctx) {
     window.clearInterval(orderPollTimer);
     orderPollTimer = window.setInterval(async () => {
       if (!adminState.ordersData) return;
+      if (typeof document !== "undefined" && document.hidden) return;
       try {
         const fresh = await api.adminGetOrders();
         const freshOrders = fresh?.orders || [];
@@ -223,10 +240,15 @@ export async function renderAdminPage(container, ctx) {
   }
 
   async function bootAuthenticated() {
+    adminState.authInfo = await api.getAuth().catch(() => null);
+    if (!adminState.authInfo?.authenticated || !adminState.authInfo?.user?.isAdmin) {
+      renderLoginBox();
+      return;
+    }
     try {
       adminState.ordersData = await api.adminGetOrders();
     } catch (err) {
-      renderLoginBox(err.status === 401 ? "" : err.message || "Mã truy cập không hợp lệ.");
+      renderLoginBox(err.status === 401 || err.status === 403 ? "" : err.message || "Không thể truy cập Admin.");
       return;
     }
     seedKnownOrders(adminState.ordersData?.orders);
@@ -271,7 +293,8 @@ export async function renderAdminPage(container, ctx) {
       knownOrderPayMap.clear();
       await api.adminLogout().catch(() => {});
       adminState.ordersData = null;
-      renderLoginBox();
+      adminState.authInfo = null;
+      await bootAuthenticated();
     });
 
     const tabs = [
@@ -1203,11 +1226,20 @@ export async function renderAdminPage(container, ctx) {
               </div>
               <div class="dx-field">
                 <label for="usr-status">Trạng thái</label>
-                <select id="usr-status" class="dx-select">
+                <select id="usr-status" class="dx-select" ${user.isDefaultAdmin ? "disabled" : ""}>
                   <option value="active" ${user.status !== "blocked" ? "selected" : ""}>Hoạt động</option>
                   <option value="blocked" ${user.status === "blocked" ? "selected" : ""}>Hạn chế</option>
                 </select>
               </div>
+            </div>
+            <div class="dx-field">
+              <label for="usr-role">Vai trò tài khoản ${
+                user.isDefaultAdmin ? "(Admin mặc định)" : ""
+              }</label>
+              <select id="usr-role" class="dx-select" ${user.isDefaultAdmin ? "disabled" : ""}>
+                <option value="user" ${user.role !== "admin" ? "selected" : ""}>Thành viên (User)</option>
+                <option value="admin" ${user.role === "admin" ? "selected" : ""}>Quản trị viên (Admin)</option>
+              </select>
             </div>
             <div class="dx-field">
               <label for="usr-addr">Địa chỉ</label>
@@ -1285,6 +1317,7 @@ export async function renderAdminPage(container, ctx) {
           displayName: backdrop.querySelector("#usr-name").value.trim(),
           phone: backdrop.querySelector("#usr-phone").value.trim(),
           address: backdrop.querySelector("#usr-addr").value.trim(),
+          role: backdrop.querySelector("#usr-role")?.value,
           status: backdrop.querySelector("#usr-status").value,
           adminNote: backdrop.querySelector("#usr-note").value.trim(),
         });
@@ -1315,6 +1348,7 @@ export async function renderAdminPage(container, ctx) {
         <input id="aud-usr-search" type="search" class="dx-input" placeholder="Tìm tên, email, SĐT, địa chỉ..." />
         <select id="aud-usr-filter" class="dx-select">
           <option value="all">Tất cả người dùng (${users.length})</option>
+          <option value="admin">Quản trị viên (Admin)</option>
           <option value="bought">Đã đặt hàng</option>
           <option value="profile">Đã đăng nhập (chưa mua)</option>
           <option value="blocked">Đang hạn chế</option>
@@ -1392,6 +1426,7 @@ export async function renderAdminPage(container, ctx) {
     const paintUsers = () => {
       const q = userSearch.trim().toLowerCase();
       const filtered = users.filter((u) => {
+        if (userFilter === "admin" && u.role !== "admin") return false;
         if (userFilter === "bought" && !(u.orderCount > 0)) return false;
         if (userFilter === "profile" && !(u.hasProfile && u.orderCount === 0)) return false;
         if (userFilter === "blocked" && u.status !== "blocked") return false;
@@ -1436,6 +1471,11 @@ export async function renderAdminPage(container, ctx) {
                         <span class="dx-adm-diag-badge ${u.status === "blocked" ? "is-warn" : "is-ok"}">${
                     u.status === "blocked" ? "Hạn chế" : u.hasProfile ? "Tài khoản" : "Khách lẻ"
                   }</span>
+                        ${
+                          u.role === "admin"
+                            ? `<span class="dx-adm-diag-badge is-ok" style="margin-left:4px;border-color:var(--dx-accent);color:var(--dx-accent);">ADMIN</span>`
+                            : ""
+                        }
                       </td>
                       <td>${u.orderCount}${u.cancelledCount ? ` (${u.cancelledCount} huỷ)` : ""}</td>
                       <td><strong style="color:var(--dx-accent);">${escapeHtml(formatVnd(u.totalSpentVnd))}</strong></td>
@@ -1526,6 +1566,7 @@ export async function renderAdminPage(container, ctx) {
       ["Telegram Bot", diag.telegramConfigured ? "Đã bật" : "Chưa bật", diag.telegramConfigured],
       ["Resend Email", diag.resendConfigured ? "Đã bật" : "Chưa bật", diag.resendConfigured],
       ["Google OAuth", diag.googleOAuthConfigured ? "Đã bật" : "Chưa bật", diag.googleOAuthConfigured],
+      ["Admin mặc định", diag.defaultAdminEmail || "168studiodx@gmail.com", true],
       ["Session Secret", diag.sessionSecretConfigured ? "Đã cấu hình" : "Dùng mặc định dev", diag.sessionSecretConfigured],
     ];
 

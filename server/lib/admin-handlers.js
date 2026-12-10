@@ -1,5 +1,5 @@
 import { ARTIST_CONFIG } from "../../config/artist.js";
-import { assertAdminOrigin } from "./admin-auth.js";
+import { assertAdminOrigin, DEFAULT_ADMIN_EMAIL, isUserAdmin } from "./admin-auth.js";
 import { readJsonBody, sendJson } from "./api-utils.js";
 import {
   getEffectiveNotifyConfig,
@@ -150,6 +150,8 @@ function aggregateUsers(orders, profiles) {
       address: prof.address || "",
       province: prof.province || "",
       hasProfile: true,
+      role: isUserAdmin(email, prof) ? "admin" : "user",
+      isDefaultAdmin: email === DEFAULT_ADMIN_EMAIL,
       status: prof.status === "blocked" ? "blocked" : "active",
       adminNote: prof.adminNote || "",
       orderCount: 0,
@@ -174,6 +176,8 @@ function aggregateUsers(orders, profiles) {
       address: o.address || "",
       province: o.province || "",
       hasProfile: false,
+      role: isUserAdmin(email, null) ? "admin" : "user",
+      isDefaultAdmin: email === DEFAULT_ADMIN_EMAIL,
       status: "active",
       adminNote: "",
       orderCount: 0,
@@ -267,6 +271,7 @@ export async function handleAdminAudience(req, res) {
       displayName: body.displayName ?? body.name,
       phone: body.phone,
       address: body.address,
+      role: body.role === "admin" || body.role === "user" ? body.role : undefined,
       status: body.status,
       adminNote: body.adminNote,
     });
@@ -356,7 +361,7 @@ async function getDiagnostics() {
     webhookConfigured: Boolean(notifyCfg.webhookUrl),
     resendConfigured: Boolean(process.env.RESEND_API_KEY && process.env.ORDER_NOTIFY_EMAIL),
     sessionSecretConfigured: Boolean(process.env.SESSION_SECRET),
-    adminTokenConfigured: Boolean(process.env.ADMIN_TOKEN),
+    defaultAdminEmail: DEFAULT_ADMIN_EMAIL,
   };
 }
 

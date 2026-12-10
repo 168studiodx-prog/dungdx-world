@@ -19,6 +19,7 @@ import {
   saveUserProfile,
 } from "../../server/lib/store.js";
 import { isValidVnPhone } from "../../server/lib/order-service.js";
+import { isUserAdmin } from "../../server/lib/admin-auth.js";
 
 const SESSION_COOKIE = "stm_session";
 const ORDERS_COOKIE = "dx_orders";
@@ -49,6 +50,16 @@ export default async function handler(req, res) {
       getUserProfile(session.email).catch(() => null),
       listUserNotifications(session.email).catch(() => []),
     ]);
+    if (saved?.status === "blocked" && !isUserAdmin(session.email, saved)) {
+      return sendJson(res, 200, {
+        ok: true,
+        authenticated: false,
+        blocked: true,
+        googleConfigured,
+        user: null,
+      });
+    }
+    const isAdmin = isUserAdmin(session.email, saved);
     return sendJson(res, 200, {
       ok: true,
       authenticated: true,
@@ -61,6 +72,8 @@ export default async function handler(req, res) {
         phone: saved?.phone ?? session.phone ?? "",
         province: saved?.province ?? session.province ?? "",
         address: saved?.address ?? session.address ?? "",
+        role: isAdmin ? "admin" : "user",
+        isAdmin,
         provider: session.provider || "google",
         signedInAt: session.signedInAt,
       },

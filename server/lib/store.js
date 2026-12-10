@@ -480,16 +480,36 @@ export async function listUserProfiles() {
   }));
 }
 
+export const DEFAULT_ADMIN_EMAIL = "168studiodx@gmail.com";
+
 export async function saveUserProfile(email, profile) {
   const key = String(email || "").trim().toLowerCase();
   if (!key) return null;
   const existing = await getUserProfile(key).catch(() => null);
+  const isDefaultAdmin = key === DEFAULT_ADMIN_EMAIL;
+  const role = isDefaultAdmin
+    ? "admin"
+    : profile?.role === "admin"
+    ? "admin"
+    : profile?.role === "user"
+    ? "user"
+    : existing?.role === "admin"
+    ? "admin"
+    : "user";
+  const status = isDefaultAdmin
+    ? "active"
+    : profile?.status === "blocked"
+    ? "blocked"
+    : profile?.status === "active"
+    ? "active"
+    : existing?.status || "active";
   const entry = {
     displayName: String(profile?.displayName ?? existing?.displayName ?? "").trim(),
     phone: String(profile?.phone ?? existing?.phone ?? "").trim(),
     province: String(profile?.province ?? existing?.province ?? "").trim(),
     address: String(profile?.address ?? existing?.address ?? "").trim(),
-    status: profile?.status === "blocked" ? "blocked" : profile?.status === "active" ? "active" : existing?.status || "active",
+    role,
+    status,
     adminNote:
       typeof profile?.adminNote === "string"
         ? profile.adminNote.trim().slice(0, 400)

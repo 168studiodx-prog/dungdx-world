@@ -121,11 +121,6 @@ export const api = {
     }),
   getTerms: (slug) =>
     requestJson(`/api/terms?slug=${encodeURIComponent(slug)}`, { method: "GET" }),
-  adminLogin: (token) =>
-    requestJson("/api/admin/orders", {
-      method: "POST",
-      body: JSON.stringify({ action: "login", token }),
-    }),
   adminLogout: () =>
     requestJson("/api/admin/orders", {
       method: "POST",

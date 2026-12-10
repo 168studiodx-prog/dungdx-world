@@ -15,7 +15,7 @@ import {
   getProduct,
   resolveProductColor,
 } from "../server/lib/order-service.js";
-import { getOrderById, isSessionIdRevoked } from "../server/lib/store.js";
+import { checkRateLimit, getClientIp, getOrderById, isSessionIdRevoked } from "../server/lib/store.js";
 
 const CART_COOKIE = "dx_cart";
 const ORDERS_COOKIE = "dx_orders";
@@ -67,19 +67,18 @@ async function syncOrdersFromStore(req) {
   const session = await readSession(req);
   if (!session) return [];
   const cookieOrders = readOrdersCookie(req).filter((o) => orderBelongsToSession(o, session));
-  const synced = [];
-  for (const o of cookieOrders) {
-    try {
-      const live = await getOrderById(o.orderId);
-      const candidate = live || o;
-      if (orderBelongsToSession(candidate, session)) {
-        synced.push(candidate);
+  const results = await Promise.all(
+    cookieOrders.map(async (o) => {
+      try {
+        const live = await getOrderById(o.orderId);
+        const candidate = live || o;
+        return orderBelongsToSession(candidate, session) ? candidate : null;
+      } catch {
+        return o;
       }
-    } catch {
-      synced.push(o);
-    }
-  }
-  return synced;
+    })
+  );
+  return results.filter(Boolean);
 }
 
 export default async function handler(req, res) {
@@ -96,6 +95,10 @@ export default async function handler(req, res) {
   if (req.method === "POST") {
     if (!assertSameOrigin(req)) {
       return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
+    const rl = await checkRateLimit(`cart_post:${getClientIp(req)}`, 60, 60);
+    if (!rl.allowed) {
+      return sendJson(res, 429, { ok: false, error: "Too many requests." });
     }
     let body;
     try {
@@ -119,21 +122,33 @@ export default async function handler(req, res) {
       if (product.inStock === false) {
         return sendJson(res, 400, { ok: false, error: "Sản phẩm tạm hết hàng." });
       }
+      if (product.comingSoon === true) {
+        return sendJson(res, 400, { ok: false, error: "Sản phẩm sắp ra mắt, chưa mở bán." });
+      }
       const size = product.sizes.includes(body.size) ? body.size : product.sizes[0];
       const color = resolveProductColor(product, body.color).id;
-      const delta = Math.max(1, Math.min(10, Number(body.quantity) || 1));
+      const delta = Math.max(1, Math.min(10, Math.trunc(Number(body.quantity) || 1)));
+      const hasStockCap = typeof product.stock === "number" && Number.isFinite(product.stock);
+      const totalForProduct = items
+        .filter((i) => i.productId === product.id)
+        .reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
+      if (hasStockCap && totalForProduct >= product.stock) {
+        return sendJson(res, 400, { ok: false, error: "Số lượng đã đạt giới hạn tồn kho." });
+      }
+      const maxAdd = hasStockCap ? Math.max(1, product.stock - totalForProduct) : delta;
+      const clampedDelta = Math.min(delta, maxAdd);
       const existing = items.find(
         (i) => i.productId === product.id && i.size === size && String(i.color || "") === color
       );
       if (existing) {
-        existing.quantity = Math.min(20, existing.quantity + delta);
+        existing.quantity = Math.min(20, existing.quantity + clampedDelta);
       } else if (items.length >= MAX_CART_LINES) {
         return sendJson(res, 400, {
           ok: false,
           error: `Giỏ hàng chỉ hỗ trợ tối đa ${MAX_CART_LINES} dòng sản phẩm.`,
         });
       } else {
-        items.push({ productId: product.id, size, color, quantity: delta });
+        items.push({ productId: product.id, size, color, quantity: clampedDelta });
       }
     } else if (action === "update") {
       const rawQty = Number(body.quantity);

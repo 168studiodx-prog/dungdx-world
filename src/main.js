@@ -797,9 +797,16 @@ async function renderSubpage(route) {
           state.lang === "vi" ? "TÀI KHOẢN" : "ACCOUNT"
         }</h2>
       </div>
-      <a href="/orders" class="dx-btn-red" data-route="/orders">${
-        state.lang === "vi" ? "ĐƠN HÀNG →" : "ORDERS →"
-      }</a>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${
+          state.user?.isAdmin
+            ? `<a href="/admin" class="dx-outline-btn">TRANG ADMIN →</a>`
+            : ""
+        }
+        <a href="/orders" class="dx-btn-red" data-route="/orders">${
+          state.lang === "vi" ? "ĐƠN HÀNG →" : "ORDERS →"
+        }</a>
+      </div>
     `;
     hdr.querySelector("[data-route]")?.addEventListener("click", (e) => {
       e.preventDefault();
