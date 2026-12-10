@@ -24,18 +24,26 @@ const KEYS = {
   profiles: "dx_world:profiles",
   profilesHash: "dx_world:profiles_h",
   adminOverrides: "dx_world:admin_overrides",
+  revokedSessions: "dx_world:revoked_sids",
 };
 
 const localRateBuckets = new Map();
+const localRevokedSids = new Map();
 
 export function getClientIp(req) {
-  const xff = req.headers?.["x-forwarded-for"];
-  if (typeof xff === "string" && xff.trim()) {
-    return xff.split(",")[0].trim().slice(0, 64);
-  }
-  const realIp = req.headers?.["x-real-ip"];
-  if (typeof realIp === "string" && realIp.trim()) {
-    return realIp.trim().slice(0, 64);
+  if (process.env.VERCEL) {
+    const vercelIp = req.headers?.["x-vercel-forwarded-for"];
+    if (typeof vercelIp === "string" && vercelIp.trim()) {
+      return vercelIp.split(",")[0].trim().slice(0, 64);
+    }
+    const realIp = req.headers?.["x-real-ip"];
+    if (typeof realIp === "string" && realIp.trim()) {
+      return realIp.trim().slice(0, 64);
+    }
+    const xff = req.headers?.["x-forwarded-for"];
+    if (typeof xff === "string" && xff.trim()) {
+      return xff.split(",")[0].trim().slice(0, 64);
+    }
   }
   return String(req.socket?.remoteAddress || "unknown").slice(0, 64);
 }
@@ -50,7 +58,7 @@ export async function checkRateLimit(bucketKey, limit = 20, windowSec = 60) {
       }
       return { allowed: count <= limit, remaining: Math.max(0, limit - count) };
     } catch {
-      return { allowed: true, remaining: limit };
+      // Fall back to per-instance in-memory bucket if KV is temporarily unreachable
     }
   }
 
@@ -68,6 +76,65 @@ export async function checkRateLimit(bucketKey, limit = 20, windowSec = 60) {
     }
   }
   return { allowed: entry.count <= limit, remaining: Math.max(0, limit - entry.count) };
+}
+
+export async function isKeyLocked(lockKey) {
+  const cleanKey = `dx_world:lock:${String(lockKey || "default").slice(0, 140)}`;
+  if (USE_KV) {
+    try {
+      const val = await kvCommand(["GET", cleanKey]);
+      return Boolean(val);
+    } catch {
+      // Fallback to local map
+    }
+  }
+  const exp = localRateBuckets.get(cleanKey)?.resetAt || 0;
+  if (exp > Date.now()) return true;
+  localRateBuckets.delete(cleanKey);
+  return false;
+}
+
+export async function setKeyLock(lockKey, durationSec = 900) {
+  const cleanKey = `dx_world:lock:${String(lockKey || "default").slice(0, 140)}`;
+  if (USE_KV) {
+    try {
+      await kvCommand(["SET", cleanKey, "1", "EX", durationSec]);
+    } catch {}
+  }
+  localRateBuckets.set(cleanKey, { count: 1, resetAt: Date.now() + durationSec * 1000 });
+}
+
+export async function revokeSessionId(sidHash, ttlSec = 7 * 24 * 3600) {
+  const clean = String(sidHash || "").trim();
+  if (!clean) return;
+  if (USE_KV) {
+    try {
+      await kvCommand(["SET", `${KEYS.revokedSessions}:${clean}`, "1", "EX", ttlSec]);
+      return;
+    } catch {}
+  }
+  localRevokedSids.set(clean, Date.now() + ttlSec * 1000);
+  if (localRevokedSids.size > 1000) {
+    const now = Date.now();
+    for (const [k, exp] of localRevokedSids.entries()) {
+      if (now > exp) localRevokedSids.delete(k);
+    }
+  }
+}
+
+export async function isSessionIdRevoked(sidHash) {
+  const clean = String(sidHash || "").trim();
+  if (!clean) return false;
+  if (USE_KV) {
+    try {
+      const val = await kvCommand(["GET", `${KEYS.revokedSessions}:${clean}`]);
+      if (val) return true;
+    } catch {}
+  }
+  const exp = localRevokedSids.get(clean) || 0;
+  if (exp > Date.now()) return true;
+  localRevokedSids.delete(clean);
+  return false;
 }
 
 function getLocalStorePath() {
@@ -107,6 +174,10 @@ function readLocalStore() {
       profiles:
         parsed.profiles && typeof parsed.profiles === "object"
           ? parsed.profiles
+          : {},
+      adminOverrides:
+        parsed.adminOverrides && typeof parsed.adminOverrides === "object"
+          ? parsed.adminOverrides
           : {},
     };
   } catch {

@@ -1,10 +1,14 @@
-import { handleAdminAuthAction, isAdminAuthorized } from "../../server/lib/admin-auth.js";
+import {
+  assertAdminOrigin,
+  handleAdminAuthAction,
+  isAdminAuthorized,
+} from "../../server/lib/admin-auth.js";
 import {
   handleAdminAudience,
   handleAdminCatalog,
   handleAdminSettings,
 } from "../../server/lib/admin-handlers.js";
-import { assertSameOrigin, readJsonBody, sendJson } from "../../server/lib/api-utils.js";
+import { readJsonBody, sendJson } from "../../server/lib/api-utils.js";
 import { listOrders, listWaitlist, updateOrder } from "../../server/lib/store.js";
 
 const VALID_STATUSES = new Set([
@@ -92,16 +96,16 @@ export default async function handler(req, res) {
     let body;
     try {
       body = await readJsonBody(req);
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message });
+    } catch {
+      return sendJson(res, 401, { ok: false, error: "Invalid credentials." });
     }
     return handleAdminAuthAction(req, res, body);
   }
 
-  if (!isAdminAuthorized(req)) {
+  if (!(await isAdminAuthorized(req))) {
     return sendJson(res, 401, {
       ok: false,
-      error: "Mã truy cập Studio Admin không hợp lệ.",
+      error: "Invalid credentials.",
     });
   }
 
@@ -120,7 +124,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "PATCH") {
-    if (!assertSameOrigin(req)) {
+    if (!assertAdminOrigin(req)) {
       return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
     }
     let body;
