@@ -135,7 +135,7 @@ export async function renderAdminPage(container, ctx) {
     if (forceAll || !adminState.ordersData) {
       adminState.ordersData = await api.adminGetOrders();
     }
-    if ((adminState.tab === "catalog" || forceAll) && !adminState.catalogData) {
+    if ((adminState.tab === "catalog" || adminState.tab === "promos" || forceAll) && !adminState.catalogData) {
       adminState.catalogData = await api.adminGetCatalog();
     }
     if ((adminState.tab === "audience" || forceAll) && !adminState.audienceData) {
@@ -179,9 +179,10 @@ export async function renderAdminPage(container, ctx) {
     const tabs = [
       { id: "overview", label: "(01) TỔNG QUAN" },
       { id: "orders", label: `(02) ĐƠN HÀNG (${adminState.ordersData?.orders?.length || 0})` },
-      { id: "catalog", label: "(03) SẢN PHẨM & PROMO" },
-      { id: "audience", label: "(04) KHÁCH & WAITLIST" },
-      { id: "settings", label: "(05) HỆ THỐNG" },
+      { id: "catalog", label: "(03) SẢN PHẨM" },
+      { id: "promos", label: "(04) MÃ GIẢM GIÁ" },
+      { id: "audience", label: "(05) NGƯỜI DÙNG" },
+      { id: "settings", label: "(06) HỆ THỐNG" },
     ];
 
     const nav = document.createElement("div");
@@ -241,6 +242,7 @@ export async function renderAdminPage(container, ctx) {
     if (adminState.tab === "overview") return renderOverviewTab(body);
     if (adminState.tab === "orders") return renderOrdersTab(body);
     if (adminState.tab === "catalog") return renderCatalogTab(body);
+    if (adminState.tab === "promos") return renderPromosTab(body);
     if (adminState.tab === "audience") return renderAudienceTab(body);
     if (adminState.tab === "settings") return renderSettingsTab(body);
   }
@@ -791,16 +793,14 @@ export async function renderAdminPage(container, ctx) {
     });
   }
 
-  /* ---------- (03) CATALOG & PROMO ---------- */
+  /* ---------- (03) CATALOG ---------- */
   function renderCatalogTab(body) {
     const items = adminState.catalogData?.items || [];
-    const promoCodes = adminState.catalogData?.promoCodes || {};
-    const promoUsage = adminState.catalogData?.promoUsage || {};
 
     body.innerHTML = `
-      <div class="dx-panel" style="margin-bottom:20px;">
+      <div class="dx-panel">
         <div class="dx-adm-panel-head">
-          <span class="dx-index">KHO HÀNG & TRẠNG THÁI SẢN PHẨM</span>
+          <span class="dx-index">KHO HÀNG & TRẠNG THÁI SẢN PHẨM (${items.length})</span>
           <span class="dx-mono-muted">Áp dụng tức thì cho Shop & Checkout</span>
         </div>
         <div class="dx-adm-prod-list">
@@ -844,84 +844,6 @@ export async function renderAdminPage(container, ctx) {
             .join("")}
         </div>
       </div>
-
-      <div class="dx-adm-grid-2">
-        <div class="dx-panel">
-          <div class="dx-index" style="margin-bottom:12px;">MÃ GIẢM GIÁ HIỆN CÓ</div>
-          <div class="dx-adm-promo-list">
-            ${
-              Object.keys(promoCodes).length === 0
-                ? `<p class="dx-card-text">Chưa có mã giảm giá nào.</p>`
-                : Object.entries(promoCodes)
-                    .map(([code, pr]) => {
-                      const valStr =
-                        pr.type === "freeship"
-                          ? "FREESHIP"
-                          : pr.type === "fixed"
-                          ? `-${formatVnd(pr.value || 0)}`
-                          : `-${pr.value || 0}%`;
-                      return `
-                        <div class="dx-adm-urgent-row">
-                          <div>
-                            <strong>${escapeHtml(code)}</strong>
-                            <span class="dx-mono-muted"> · ${escapeHtml(valStr)} · Đã dùng: ${
-                        promoUsage[code] || 0
-                      }</span>
-                            <div style="font-size:12px;color:var(--dx-text-muted);">${escapeHtml(
-                              loc(pr.label, "vi") || ""
-                            )} ${pr.enabled === false ? "(Đang tắt)" : ""}</div>
-                          </div>
-                          <div style="display:flex;gap:6px;">
-                            <button type="button" class="dx-outline-btn" data-toggle-promo="${escapeHtml(
-                              code
-                            )}" data-next-enabled="${pr.enabled === false ? "1" : "0"}" style="padding:5px 10px;font-size:11px;">${
-                        pr.enabled === false ? "BẬT" : "TẮT"
-                      }</button>
-                            <button type="button" class="dx-outline-btn" data-del-promo="${escapeHtml(
-                              code
-                            )}" style="padding:5px 10px;font-size:11px;">XOÁ</button>
-                          </div>
-                        </div>
-                      `;
-                    })
-                    .join("")
-            }
-          </div>
-        </div>
-
-        <form id="adm-promo-form" class="dx-panel">
-          <div class="dx-index" style="margin-bottom:12px;">TẠO / CẬP NHẬT MÃ GIẢM GIÁ</div>
-          <div class="dx-adm-grid-2">
-            <div class="dx-field">
-              <label for="pr-code">Mã code</label>
-              <input id="pr-code" class="dx-input" required placeholder="VD: DX168" />
-            </div>
-            <div class="dx-field">
-              <label for="pr-type">Loại ưu đãi</label>
-              <select id="pr-type" class="dx-select">
-                <option value="percent">Giảm theo %</option>
-                <option value="fixed">Giảm số tiền (₫)</option>
-                <option value="freeship">Miễn phí vận chuyển</option>
-              </select>
-            </div>
-          </div>
-          <div class="dx-adm-grid-2">
-            <div class="dx-field">
-              <label for="pr-val">Giá trị (% hoặc ₫)</label>
-              <input id="pr-val" type="number" class="dx-input" value="10" min="0" />
-            </div>
-            <div class="dx-field">
-              <label for="pr-min">Đơn tối thiểu (₫)</label>
-              <input id="pr-min" type="number" class="dx-input" value="0" min="0" step="10000" />
-            </div>
-          </div>
-          <div class="dx-field">
-            <label for="pr-label">Mô tả ngắn</label>
-            <input id="pr-label" class="dx-input" placeholder="VD: Ưu đãi 168 Studio" />
-          </div>
-          <button type="submit" class="dx-btn-red" style="width:100%;">LƯU MÃ GIẢM GIÁ</button>
-        </form>
-      </div>
     `;
 
     body.querySelectorAll("[data-prod-form]").forEach((form) => {
@@ -951,6 +873,128 @@ export async function renderAdminPage(container, ctx) {
         }
       });
     });
+  }
+
+  /* ---------- (04) PROMO CODES ---------- */
+  function renderPromosTab(body) {
+    const promoCodes = adminState.catalogData?.promoCodes || {};
+    const promoUsage = adminState.catalogData?.promoUsage || {};
+    const entries = Object.entries(promoCodes);
+
+    body.innerHTML = `
+      <div class="dx-adm-grid-2">
+        <div class="dx-panel">
+          <div class="dx-adm-panel-head">
+            <span class="dx-index">DANH SÁCH MÃ GIẢM GIÁ (${entries.length})</span>
+          </div>
+          <div class="dx-adm-promo-list">
+            ${
+              entries.length === 0
+                ? `<p class="dx-card-text">Chưa có mã giảm giá nào.</p>`
+                : entries
+                    .map(([code, pr]) => {
+                      const valStr =
+                        pr.type === "freeship"
+                          ? "FREESHIP"
+                          : pr.type === "fixed"
+                          ? `-${formatVnd(pr.value || 0)}`
+                          : `-${pr.value || 0}%`;
+                      const used = promoUsage[code] || 0;
+                      const limitStr = Number(pr.maxUses) > 0 ? `${used}/${pr.maxUses}` : `${used}/∞`;
+                      const expStr = pr.expiresAt ? ` · HSD: ${pr.expiresAt}` : "";
+                      const minStr = Number(pr.minSubtotalVnd) > 0 ? ` · Tối thiểu ${formatVnd(pr.minSubtotalVnd)}` : "";
+                      return `
+                        <div class="dx-adm-urgent-row">
+                          <div>
+                            <strong>${escapeHtml(code)}</strong>
+                            <span class="dx-mono-muted"> · ${escapeHtml(valStr)} · Lượt: ${escapeHtml(
+                        limitStr
+                      )}${escapeHtml(expStr)}${escapeHtml(minStr)}</span>
+                            <div style="font-size:12px;color:var(--dx-text-muted);">${escapeHtml(
+                              loc(pr.label, "vi") || ""
+                            )} ${pr.enabled === false ? "(Đang tắt)" : ""}</div>
+                          </div>
+                          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <button type="button" class="dx-outline-btn" data-edit-promo="${escapeHtml(
+                              code
+                            )}" style="padding:5px 10px;font-size:11px;">SỬA</button>
+                            <button type="button" class="dx-outline-btn" data-toggle-promo="${escapeHtml(
+                              code
+                            )}" data-next-enabled="${pr.enabled === false ? "1" : "0"}" style="padding:5px 10px;font-size:11px;">${
+                        pr.enabled === false ? "BẬT" : "TẮT"
+                      }</button>
+                            <button type="button" class="dx-outline-btn" data-del-promo="${escapeHtml(
+                              code
+                            )}" style="padding:5px 10px;font-size:11px;">XOÁ</button>
+                          </div>
+                        </div>
+                      `;
+                    })
+                    .join("")
+            }
+          </div>
+        </div>
+
+        <form id="adm-promo-form" class="dx-panel">
+          <div class="dx-index" style="margin-bottom:12px;">TẠO / CHỈNH SỬA MÃ GIẢM GIÁ</div>
+          <div class="dx-adm-grid-2">
+            <div class="dx-field">
+              <label for="pr-code">Mã code</label>
+              <input id="pr-code" class="dx-input" required placeholder="VD: DX168" />
+            </div>
+            <div class="dx-field">
+              <label for="pr-type">Loại ưu đãi</label>
+              <select id="pr-type" class="dx-select">
+                <option value="percent">Giảm theo %</option>
+                <option value="fixed">Giảm số tiền (₫)</option>
+                <option value="freeship">Miễn phí vận chuyển</option>
+              </select>
+            </div>
+          </div>
+          <div class="dx-adm-grid-2">
+            <div class="dx-field">
+              <label for="pr-val">Giá trị (% hoặc ₫)</label>
+              <input id="pr-val" type="number" class="dx-input" value="10" min="0" />
+            </div>
+            <div class="dx-field">
+              <label for="pr-min">Đơn tối thiểu (₫)</label>
+              <input id="pr-min" type="number" class="dx-input" value="0" min="0" step="10000" />
+            </div>
+          </div>
+          <div class="dx-adm-grid-2">
+            <div class="dx-field">
+              <label for="pr-max-uses">Giới hạn lượt dùng (0 = ∞)</label>
+              <input id="pr-max-uses" type="number" class="dx-input" value="0" min="0" />
+            </div>
+            <div class="dx-field">
+              <label for="pr-exp">Ngày hết hạn</label>
+              <input id="pr-exp" type="date" class="dx-input" />
+            </div>
+          </div>
+          <div class="dx-field">
+            <label for="pr-label">Mô tả ngắn</label>
+            <input id="pr-label" class="dx-input" placeholder="VD: Ưu đãi 168 Studio" />
+          </div>
+          <button type="submit" class="dx-btn-red" style="width:100%;">LƯU MÃ GIẢM GIÁ</button>
+        </form>
+      </div>
+    `;
+
+    body.querySelectorAll("[data-edit-promo]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const code = btn.dataset.editPromo;
+        const pr = promoCodes[code];
+        if (!pr) return;
+        body.querySelector("#pr-code").value = code;
+        body.querySelector("#pr-type").value = pr.type || "percent";
+        body.querySelector("#pr-val").value = Number(pr.value || 0);
+        body.querySelector("#pr-min").value = Number(pr.minSubtotalVnd || 0);
+        body.querySelector("#pr-max-uses").value = Number(pr.maxUses || 0);
+        body.querySelector("#pr-exp").value = pr.expiresAt || "";
+        body.querySelector("#pr-label").value = loc(pr.label, "vi") || "";
+        body.querySelector("#pr-code").focus();
+      });
+    });
 
     body.querySelectorAll("[data-toggle-promo]").forEach((btn) => {
       btn.addEventListener("click", async () => {
@@ -964,10 +1008,12 @@ export async function renderAdminPage(container, ctx) {
             type: pr.type,
             value: pr.value,
             minSubtotalVnd: pr.minSubtotalVnd || 0,
+            maxUses: pr.maxUses || 0,
+            expiresAt: pr.expiresAt || "",
             label: loc(pr.label, "vi"),
             enabled: btn.dataset.nextEnabled === "1",
           });
-          renderCatalogTab(body);
+          renderPromosTab(body);
           showToast(`Đã cập nhật mã ${code}.`);
         } catch (err) {
           showToast(err.message || "Lỗi cập nhật mã giảm giá.", true);
@@ -984,7 +1030,7 @@ export async function renderAdminPage(container, ctx) {
             code,
             deleted: true,
           });
-          renderCatalogTab(body);
+          renderPromosTab(body);
           showToast(`Đã xoá mã ${code}.`);
         } catch (err) {
           showToast(err.message || "Không thể xoá mã.", true);
@@ -1003,10 +1049,12 @@ export async function renderAdminPage(container, ctx) {
           type: body.querySelector("#pr-type").value,
           value: Number(body.querySelector("#pr-val").value || 0),
           minSubtotalVnd: Number(body.querySelector("#pr-min").value || 0),
+          maxUses: Number(body.querySelector("#pr-max-uses").value || 0),
+          expiresAt: body.querySelector("#pr-exp").value.trim(),
           label: body.querySelector("#pr-label").value.trim(),
           enabled: true,
         });
-        renderCatalogTab(body);
+        renderPromosTab(body);
         showToast("Đã lưu mã giảm giá.");
       } catch (err) {
         btn.disabled = false;
@@ -1015,50 +1063,172 @@ export async function renderAdminPage(container, ctx) {
     });
   }
 
-  /* ---------- (04) AUDIENCE & WAITLIST ---------- */
+  /* ---------- (05) USERS, WAITLIST & REACTIONS ---------- */
+  function openUserDrawer(userKey) {
+    const users = adminState.audienceData?.users || [];
+    const user = users.find((u) => u.key === userKey || u.email === userKey);
+    if (!user) return;
+
+    document.getElementById("dx-adm-drawer-backdrop")?.remove();
+    const backdrop = document.createElement("div");
+    backdrop.id = "dx-adm-drawer-backdrop";
+    backdrop.className = "dx-adm-drawer-backdrop";
+    backdrop.innerHTML = `
+      <aside class="dx-adm-drawer" role="dialog" aria-modal="true" aria-label="Hồ sơ người dùng">
+        <div class="dx-adm-drawer-head">
+          <div>
+            <span class="dx-index">QUẢN LÝ NGƯỜI DÙNG</span>
+            <h3 style="margin-top:4px;">${escapeHtml(user.name || user.email || user.phone)}</h3>
+          </div>
+          <button type="button" id="usr-close" class="dx-icon-btn" aria-label="Đóng">✕</button>
+        </div>
+
+        <div class="dx-adm-drawer-body">
+          <div class="dx-panel" style="margin-bottom:14px;">
+            <div class="dx-index" style="margin-bottom:8px;">TỔNG QUAN TÀI KHOẢN</div>
+            <div class="dx-mono-muted">Email: ${escapeHtml(user.email || "—")}</div>
+            <div class="dx-mono-muted" style="margin-top:4px;">Nguồn: ${
+              user.hasProfile ? "Tài khoản đã đăng nhập" : "Khách đặt hàng"
+            } · ${user.orderCount} đơn · Tổng chi: ${escapeHtml(formatVnd(user.totalSpentVnd))}</div>
+          </div>
+
+          <form id="usr-form" class="dx-panel" style="margin-bottom:14px;">
+            <div class="dx-index" style="margin-bottom:10px;">CẬP NHẬT THÔNG TIN</div>
+            <div class="dx-field">
+              <label for="usr-name">Họ và tên</label>
+              <input id="usr-name" class="dx-input" value="${escapeHtml(user.name || "")}" />
+            </div>
+            <div class="dx-adm-grid-2">
+              <div class="dx-field">
+                <label for="usr-phone">Số điện thoại</label>
+                <input id="usr-phone" class="dx-input" value="${escapeHtml(user.phone || "")}" />
+              </div>
+              <div class="dx-field">
+                <label for="usr-status">Trạng thái</label>
+                <select id="usr-status" class="dx-select">
+                  <option value="active" ${user.status !== "blocked" ? "selected" : ""}>Hoạt động</option>
+                  <option value="blocked" ${user.status === "blocked" ? "selected" : ""}>Hạn chế</option>
+                </select>
+              </div>
+            </div>
+            <div class="dx-field">
+              <label for="usr-addr">Địa chỉ</label>
+              <input id="usr-addr" class="dx-input" value="${escapeHtml(user.address || "")}" />
+            </div>
+            <div class="dx-field">
+              <label for="usr-note">Ghi chú nội bộ Studio</label>
+              <textarea id="usr-note" class="dx-input" rows="2" placeholder="Ghi chú VIP / lưu ý giao hàng...">${escapeHtml(
+                user.adminNote || ""
+              )}</textarea>
+            </div>
+            ${
+              user.email && user.email.includes("@")
+                ? `<button type="submit" class="dx-btn-red" style="width:100%;">LƯU HỒ SƠ NGƯỜI DÙNG</button>`
+                : `<p class="dx-mono-muted">Khách chưa có email hợp lệ nên chưa thể lưu hồ sơ riêng.</p>`
+            }
+          </form>
+
+          <div class="dx-panel">
+            <div class="dx-index" style="margin-bottom:8px;">LỊCH SỬ ĐƠN HÀNG (${(user.orders || []).length})</div>
+            ${
+              (user.orders || []).length === 0
+                ? `<p class="dx-card-text">Người dùng này chưa có đơn hàng nào.</p>`
+                : (user.orders || [])
+                    .map(
+                      (o) => `
+                        <div class="dx-adm-urgent-row">
+                          <div>
+                            <strong>${escapeHtml(o.orderId)}</strong>
+                            <div class="dx-mono-muted">${escapeHtml(
+                              new Date(o.createdAt).toLocaleDateString("vi-VN")
+                            )} · ${escapeHtml(statusLabel(o.status, "vi"))}</div>
+                          </div>
+                          <div style="display:flex;align-items:center;gap:8px;">
+                            <strong style="color:var(--dx-accent);">${escapeHtml(formatVnd(o.totalVnd))}</strong>
+                            <button type="button" class="dx-outline-btn" data-usr-open-order="${escapeHtml(
+                              o.orderId
+                            )}" style="padding:4px 9px;font-size:11px;">XEM</button>
+                          </div>
+                        </div>
+                      `
+                    )
+                    .join("")
+            }
+          </div>
+        </div>
+      </aside>
+    `;
+
+    document.body.appendChild(backdrop);
+    const closeDrawer = () => backdrop.remove();
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) closeDrawer();
+    });
+    backdrop.querySelector("#usr-close").addEventListener("click", closeDrawer);
+
+    backdrop.querySelectorAll("[data-usr-open-order]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        closeDrawer();
+        openOrderDrawer(btn.dataset.usrOpenOrder);
+      });
+    });
+
+    backdrop.querySelector("#usr-form")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!user.email || !user.email.includes("@")) return;
+      const btn = e.currentTarget.querySelector('button[type="submit"]');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "ĐANG LƯU...";
+      }
+      try {
+        const res = await api.adminUpdateUser({
+          email: user.email,
+          displayName: backdrop.querySelector("#usr-name").value.trim(),
+          phone: backdrop.querySelector("#usr-phone").value.trim(),
+          address: backdrop.querySelector("#usr-addr").value.trim(),
+          status: backdrop.querySelector("#usr-status").value,
+          adminNote: backdrop.querySelector("#usr-note").value.trim(),
+        });
+        adminState.audienceData.users = res.users || [];
+        adminState.audienceData.customers = res.users || [];
+        closeDrawer();
+        renderShell();
+        showToast(`Đã cập nhật hồ sơ ${user.email}.`);
+      } catch (err) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "LƯU HỒ SƠ NGƯỜI DÙNG";
+        }
+        showToast(err.message || "Không thể lưu hồ sơ người dùng.", true);
+      }
+    });
+  }
+
   function renderAudienceTab(body) {
     const waitlist = adminState.audienceData?.waitlist || [];
-    const customers = adminState.audienceData?.customers || [];
+    const users = adminState.audienceData?.users || adminState.audienceData?.customers || [];
     const reactions = adminState.audienceData?.reactions || [];
+    let userSearch = "";
+    let userFilter = "all";
 
     body.innerHTML = `
+      <div class="dx-panel dx-adm-toolbar" style="grid-template-columns:minmax(200px,1.6fr) minmax(160px,1fr) auto;">
+        <input id="aud-usr-search" type="search" class="dx-input" placeholder="Tìm tên, email, SĐT, địa chỉ..." />
+        <select id="aud-usr-filter" class="dx-select">
+          <option value="all">Tất cả người dùng (${users.length})</option>
+          <option value="bought">Đã đặt hàng</option>
+          <option value="profile">Đã đăng nhập (chưa mua)</option>
+          <option value="blocked">Đang hạn chế</option>
+        </select>
+        <button type="button" id="aud-export-cust" class="dx-outline-btn">XUẤT CSV</button>
+      </div>
+
       <div class="dx-panel" style="margin-bottom:20px;">
         <div class="dx-adm-panel-head">
-          <span class="dx-index">KHÁCH HÀNG ĐÃ ĐẶT HÀNG (${customers.length})</span>
-          <button type="button" id="aud-export-cust" class="dx-outline-btn" style="padding:6px 12px;font-size:11px;">XUẤT CSV KHÁCH HÀNG</button>
+          <span class="dx-index" id="aud-usr-title">NGƯỜI DÙNG (${users.length})</span>
         </div>
-        ${
-          customers.length === 0
-            ? `<p class="dx-card-text">Chưa có dữ liệu khách hàng.</p>`
-            : `<div class="dx-table-wrap">
-                <table class="dx-table">
-                  <thead>
-                    <tr>
-                      <th>Khách hàng</th>
-                      <th>Liên hệ</th>
-                      <th>Số đơn</th>
-                      <th>Tổng chi tiêu</th>
-                      <th>Đơn gần nhất</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    ${customers
-                      .map(
-                        (c) => `
-                          <tr>
-                            <td><strong>${escapeHtml(c.name || "—")}</strong></td>
-                            <td><div class="dx-mono-muted">${escapeHtml(c.phone)}</div><div style="font-size:12px;">${escapeHtml(c.email)}</div></td>
-                            <td>${c.orderCount}${c.cancelledCount ? ` (${c.cancelledCount} huỷ)` : ""}</td>
-                            <td><strong style="color:var(--dx-accent);">${escapeHtml(formatVnd(c.totalSpentVnd))}</strong></td>
-                            <td class="dx-mono-muted">${escapeHtml(new Date(c.lastOrderAt).toLocaleDateString("vi-VN"))}</td>
-                          </tr>
-                        `
-                      )
-                      .join("")}
-                  </tbody>
-                </table>
-              </div>`
-        }
+        <div id="aud-usr-host"></div>
       </div>
 
       <div class="dx-adm-grid-2">
@@ -1121,11 +1291,98 @@ export async function renderAdminPage(container, ctx) {
       </div>
     `;
 
+    const paintUsers = () => {
+      const q = userSearch.trim().toLowerCase();
+      const filtered = users.filter((u) => {
+        if (userFilter === "bought" && !(u.orderCount > 0)) return false;
+        if (userFilter === "profile" && !(u.hasProfile && u.orderCount === 0)) return false;
+        if (userFilter === "blocked" && u.status !== "blocked") return false;
+        if (!q) return true;
+        return `${u.name} ${u.email} ${u.phone} ${u.address}`.toLowerCase().includes(q);
+      });
+
+      body.querySelector("#aud-usr-title").textContent = `NGƯỜI DÙNG (${filtered.length})`;
+      const host = body.querySelector("#aud-usr-host");
+      if (filtered.length === 0) {
+        host.innerHTML = `<p class="dx-card-text">Không có người dùng nào khớp bộ lọc.</p>`;
+        return;
+      }
+
+      host.innerHTML = `
+        <div class="dx-table-wrap">
+          <table class="dx-table">
+            <thead>
+              <tr>
+                <th>Người dùng</th>
+                <th>Liên hệ</th>
+                <th>Nguồn / Trạng thái</th>
+                <th>Đơn hàng</th>
+                <th>Tổng chi tiêu</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filtered
+                .map(
+                  (u) => `
+                    <tr>
+                      <td>
+                        <strong>${escapeHtml(u.name || "—")}</strong>
+                        ${u.adminNote ? `<div class="dx-mono-muted">${escapeHtml(u.adminNote)}</div>` : ""}
+                      </td>
+                      <td>
+                        <div class="dx-mono-muted">${escapeHtml(u.phone || "—")}</div>
+                        <div style="font-size:12px;">${escapeHtml(u.email || "—")}</div>
+                      </td>
+                      <td>
+                        <span class="dx-adm-diag-badge ${u.status === "blocked" ? "is-warn" : "is-ok"}">${
+                    u.status === "blocked" ? "Hạn chế" : u.hasProfile ? "Tài khoản" : "Khách lẻ"
+                  }</span>
+                      </td>
+                      <td>${u.orderCount}${u.cancelledCount ? ` (${u.cancelledCount} huỷ)` : ""}</td>
+                      <td><strong style="color:var(--dx-accent);">${escapeHtml(formatVnd(u.totalSpentVnd))}</strong></td>
+                      <td>
+                        <button type="button" class="dx-outline-btn" data-open-user="${escapeHtml(
+                          u.key
+                        )}" style="padding:6px 10px;font-size:11px;">CHI TIẾT / SỬA</button>
+                      </td>
+                    </tr>
+                  `
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+
+      host.querySelectorAll("[data-open-user]").forEach((btn) => {
+        btn.addEventListener("click", () => openUserDrawer(btn.dataset.openUser));
+      });
+    };
+
+    body.querySelector("#aud-usr-search").addEventListener("input", (e) => {
+      userSearch = e.target.value;
+      paintUsers();
+    });
+    body.querySelector("#aud-usr-filter").addEventListener("change", (e) => {
+      userFilter = e.target.value;
+      paintUsers();
+    });
+
     body.querySelector("#aud-export-cust")?.addEventListener("click", () => {
       downloadCsv(
-        `dx-customers-${new Date().toISOString().slice(0, 10)}.csv`,
-        ["Name", "Phone", "Email", "Address", "Orders", "TotalSpentVND", "LastOrderAt"],
-        customers.map((c) => [c.name, c.phone, c.email, c.address, c.orderCount, c.totalSpentVnd, c.lastOrderAt])
+        `dx-users-${new Date().toISOString().slice(0, 10)}.csv`,
+        ["Name", "Phone", "Email", "Address", "Status", "Orders", "TotalSpentVND", "LastOrderAt"],
+        users.map((u) => [
+          u.name,
+          u.phone,
+          u.email,
+          u.address,
+          u.status || "active",
+          u.orderCount,
+          u.totalSpentVnd,
+          u.lastOrderAt || u.updatedAt || "",
+        ])
       );
     });
 
@@ -1149,6 +1406,8 @@ export async function renderAdminPage(container, ctx) {
         }
       });
     });
+
+    paintUsers();
   }
 
   /* ---------- (05) SETTINGS & OPS ---------- */

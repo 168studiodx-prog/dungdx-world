@@ -1,0 +1,438 @@
+import { ARTIST_CONFIG } from "../../config/artist.js";
+import { assertSameOrigin, readJsonBody, sendJson } from "./api-utils.js";
+import { getEffectiveShopConfig } from "./order-service.js";
+import {
+  getAdminOverrides,
+  getReactions,
+  getStorageMode,
+  listOrders,
+  listUserProfiles,
+  listWaitlist,
+  removeWaitlistEntry,
+  saveAdminOverrides,
+  saveUserProfile,
+} from "./store.js";
+
+function buildPromoUsage(orders) {
+  const usage = {};
+  for (const o of orders) {
+    if (o.status === "cancelled" || !o.promoCode) continue;
+    const code = String(o.promoCode).toUpperCase();
+    usage[code] = (usage[code] || 0) + 1;
+  }
+  return usage;
+}
+
+export async function handleAdminCatalog(req, res) {
+  if (req.method === "GET") {
+    const [shopCfg, orders, overrides] = await Promise.all([
+      getEffectiveShopConfig(),
+      listOrders(),
+      getAdminOverrides(),
+    ]);
+    return sendJson(res, 200, {
+      ok: true,
+      items: shopCfg.items || [],
+      promoCodes: shopCfg.promoCodes || {},
+      promoUsage: buildPromoUsage(orders),
+      shipping: shopCfg.shipping,
+      payment: shopCfg.payment,
+      updatedAt: overrides.updatedAt,
+    });
+  }
+
+  if (req.method === "PATCH") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+
+    if (body.kind === "product") {
+      const productId = String(body.productId || "").trim();
+      if (!productId) {
+        return sendJson(res, 400, { ok: false, error: "Thiếu mã sản phẩm." });
+      }
+      await saveAdminOverrides((cur) => {
+        const products = { ...(cur.products || {}) };
+        const entry = { ...(products[productId] || {}) };
+        if (typeof body.inStock === "boolean") entry.inStock = body.inStock;
+        if (typeof body.comingSoon === "boolean") entry.comingSoon = body.comingSoon;
+        if (body.priceVnd !== undefined && body.priceVnd !== null && body.priceVnd !== "") {
+          const price = Math.round(Number(body.priceVnd));
+          if (Number.isFinite(price) && price >= 0) entry.priceVnd = price;
+        }
+        if (body.stock === "" || body.stock === null) {
+          delete entry.stock;
+        } else if (body.stock !== undefined) {
+          const stk = Math.max(0, Math.trunc(Number(body.stock) || 0));
+          entry.stock = stk;
+          if (stk <= 0) entry.inStock = false;
+        }
+        products[productId] = entry;
+        return { ...cur, products };
+      });
+    } else if (body.kind === "promo") {
+      const code = String(body.code || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "");
+      if (!code || code.length < 2) {
+        return sendJson(res, 400, { ok: false, error: "Mã giảm giá phải từ 2 ký tự (A-Z, 0-9)." });
+      }
+      await saveAdminOverrides((cur) => {
+        const promoCodes = { ...(cur.promoCodes || {}) };
+        if (body.deleted) {
+          promoCodes[code] = { deleted: true };
+        } else {
+          const type = ["percent", "fixed", "freeship"].includes(body.type)
+            ? body.type
+            : "percent";
+          const value = Math.max(0, Math.round(Number(body.value) || 0));
+          const minSubtotalVnd = Math.max(0, Math.round(Number(body.minSubtotalVnd) || 0));
+          const maxUses = Math.max(0, Math.trunc(Number(body.maxUses) || 0));
+          const expiresAt = String(body.expiresAt || "").trim().slice(0, 10);
+          const enabled = body.enabled !== false;
+          const labelVi =
+            String(body.label || "").trim() ||
+            (type === "freeship"
+              ? "Miễn phí vận chuyển"
+              : type === "fixed"
+              ? `Giảm ${value.toLocaleString("vi-VN")} ₫`
+              : `Giảm ${value}% đơn hàng`);
+          promoCodes[code] = {
+            code,
+            type,
+            value: type === "percent" ? Math.min(90, value) : value,
+            minSubtotalVnd,
+            maxUses,
+            expiresAt,
+            enabled,
+            label: { vi: labelVi, en: labelVi },
+          };
+        }
+        return { ...cur, promoCodes };
+      });
+    } else {
+      return sendJson(res, 400, { ok: false, error: "Loại cập nhật không hợp lệ." });
+    }
+
+    const [shopCfg, orders] = await Promise.all([getEffectiveShopConfig(), listOrders()]);
+    return sendJson(res, 200, {
+      ok: true,
+      items: shopCfg.items || [],
+      promoCodes: shopCfg.promoCodes || {},
+      promoUsage: buildPromoUsage(orders),
+    });
+  }
+
+  return sendJson(res, 405, { ok: false, error: "Method not allowed" });
+}
+
+function aggregateUsers(orders, profiles) {
+  const byKey = new Map();
+
+  for (const prof of profiles || []) {
+    const email = String(prof.email || "").trim().toLowerCase();
+    if (!email) continue;
+    byKey.set(email, {
+      key: email,
+      email,
+      name: prof.displayName || "",
+      phone: prof.phone || "",
+      address: prof.address || "",
+      province: prof.province || "",
+      hasProfile: true,
+      status: prof.status === "blocked" ? "blocked" : "active",
+      adminNote: prof.adminNote || "",
+      orderCount: 0,
+      cancelledCount: 0,
+      totalSpentVnd: 0,
+      lastOrderAt: "",
+      updatedAt: prof.updatedAt || "",
+      orders: [],
+    });
+  }
+
+  for (const o of orders || []) {
+    const email = String(o.userEmail || o.email || "").trim().toLowerCase();
+    const key = email || String(o.phoneNormalized || o.phone || "").trim();
+    if (!key) continue;
+
+    const prev = byKey.get(key) || {
+      key,
+      email: email || "",
+      name: o.customerName || "",
+      phone: o.phone || "",
+      address: o.address || "",
+      province: o.province || "",
+      hasProfile: false,
+      status: "active",
+      adminNote: "",
+      orderCount: 0,
+      cancelledCount: 0,
+      totalSpentVnd: 0,
+      lastOrderAt: "",
+      updatedAt: o.createdAt || "",
+      orders: [],
+    };
+
+    prev.orderCount += 1;
+    if (o.status === "cancelled") {
+      prev.cancelledCount += 1;
+    } else {
+      prev.totalSpentVnd += Number(o.totalVnd) || 0;
+    }
+    if (!prev.name && o.customerName) prev.name = o.customerName;
+    if (!prev.phone && o.phone) prev.phone = o.phone;
+    if (!prev.address && o.address) prev.address = o.address;
+    if (!prev.lastOrderAt || new Date(o.createdAt || 0) > new Date(prev.lastOrderAt || 0)) {
+      prev.lastOrderAt = o.createdAt;
+    }
+    prev.orders.push({
+      orderId: o.orderId,
+      createdAt: o.createdAt,
+      status: o.status,
+      paymentStatus: o.paymentStatus,
+      totalVnd: o.totalVnd,
+    });
+    byKey.set(key, prev);
+  }
+
+  return Array.from(byKey.values()).sort((a, b) => {
+    if (b.totalSpentVnd !== a.totalSpentVnd) return b.totalSpentVnd - a.totalSpentVnd;
+    return new Date(b.updatedAt || b.lastOrderAt || 0) - new Date(a.updatedAt || a.lastOrderAt || 0);
+  });
+}
+
+function summarizeReactions(rawReactions) {
+  const releaseMap = new Map();
+  for (const r of ARTIST_CONFIG.releases || []) {
+    releaseMap.set(r.id, r);
+  }
+  const rows = [];
+  for (const [contentId, counts] of Object.entries(rawReactions || {})) {
+    const total = Object.values(counts || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
+    if (total <= 0) continue;
+    const rel = releaseMap.get(contentId);
+    rows.push({
+      contentId,
+      title: rel?.title || contentId,
+      year: rel?.year || "",
+      counts,
+      total,
+    });
+  }
+  return rows.sort((a, b) => b.total - a.total);
+}
+
+export async function handleAdminAudience(req, res) {
+  if (req.method === "GET") {
+    const [waitlist, orders, reactions, profiles] = await Promise.all([
+      listWaitlist(),
+      listOrders(),
+      getReactions(),
+      listUserProfiles(),
+    ]);
+    const users = aggregateUsers(orders, profiles);
+    return sendJson(res, 200, {
+      ok: true,
+      waitlist,
+      users,
+      customers: users,
+      reactions: summarizeReactions(reactions),
+    });
+  }
+
+  if (req.method === "PATCH") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+    const email = String(body.email || "").trim().toLowerCase();
+    if (!email || !email.includes("@")) {
+      return sendJson(res, 400, { ok: false, error: "Cần email hợp lệ để lưu hồ sơ người dùng." });
+    }
+    await saveUserProfile(email, {
+      displayName: body.displayName ?? body.name,
+      phone: body.phone,
+      address: body.address,
+      status: body.status,
+      adminNote: body.adminNote,
+    });
+    const [orders, profiles] = await Promise.all([listOrders(), listUserProfiles()]);
+    const users = aggregateUsers(orders, profiles);
+    return sendJson(res, 200, { ok: true, users });
+  }
+
+  if (req.method === "DELETE") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+    const email = String(body.email || "").trim().toLowerCase();
+    const topic = String(body.topic || "general").trim();
+    if (!email) {
+      return sendJson(res, 400, { ok: false, error: "Thiếu email cần xoá." });
+    }
+    await removeWaitlistEntry(email, topic);
+    const waitlist = await listWaitlist();
+    return sendJson(res, 200, { ok: true, waitlist });
+  }
+
+  return sendJson(res, 405, { ok: false, error: "Method not allowed" });
+}
+
+function getDiagnostics() {
+  return {
+    storageMode: getStorageMode(),
+    kvConfigured: Boolean(
+      (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL) &&
+        (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN)
+    ),
+    googleOAuthConfigured: Boolean(
+      process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+    ),
+    telegramConfigured: Boolean(
+      process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID
+    ),
+    webhookConfigured: Boolean(process.env.ORDER_WEBHOOK_URL),
+    resendConfigured: Boolean(process.env.RESEND_API_KEY && process.env.ORDER_NOTIFY_EMAIL),
+    sessionSecretConfigured: Boolean(process.env.SESSION_SECRET),
+    adminTokenConfigured: Boolean(process.env.ADMIN_TOKEN),
+  };
+}
+
+export async function handleAdminSettings(req, res) {
+  if (req.method === "GET") {
+    const [overrides, shopCfg] = await Promise.all([
+      getAdminOverrides(),
+      getEffectiveShopConfig(),
+    ]);
+    const notifications = Array.isArray(overrides.notifications)
+      ? overrides.notifications
+      : ARTIST_CONFIG.notifications || [];
+
+    return sendJson(res, 200, {
+      ok: true,
+      notifications,
+      shipping: shopCfg.shipping,
+      payment: shopCfg.payment,
+      diagnostics: getDiagnostics(),
+    });
+  }
+
+  if (req.method === "PATCH") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+
+    const updated = await saveAdminOverrides((cur) => {
+      const next = { ...cur };
+      if (body.shipping && typeof body.shipping === "object") {
+        next.shipping = {
+          standardFeeVnd: Math.max(0, Math.round(Number(body.shipping.standardFeeVnd) || 0)),
+          freeThresholdVnd: Math.max(
+            0,
+            Math.round(Number(body.shipping.freeThresholdVnd) || 0)
+          ),
+        };
+      }
+      if (body.payment && typeof body.payment === "object") {
+        next.payment = {
+          bankId: String(body.payment.bankId || "").trim().slice(0, 32),
+          bankName: String(body.payment.bankName || "").trim().slice(0, 64),
+          accountNo: String(body.payment.accountNo || "").trim().slice(0, 40),
+          accountName: String(body.payment.accountName || "").trim().slice(0, 80),
+        };
+      }
+      if (Array.isArray(body.notifications)) {
+        next.notifications = body.notifications
+          .slice(0, 20)
+          .map((n, idx) => ({
+            id: String(n.id || `notif-${Date.now()}-${idx}`).trim().slice(0, 60),
+            date: String(n.date || new Date().toISOString().slice(0, 10)).slice(0, 20),
+            title: {
+              vi: String(n.title?.vi ?? n.title ?? "").trim().slice(0, 160),
+              en: String(n.title?.en ?? n.title ?? "").trim().slice(0, 160),
+            },
+            body: {
+              vi: String(n.body?.vi ?? n.body ?? "").trim().slice(0, 400),
+              en: String(n.body?.en ?? n.body ?? "").trim().slice(0, 400),
+            },
+            href: String(n.href || "/").trim().slice(0, 120),
+            active: n.active !== false,
+          }))
+          .filter((n) => n.title.vi || n.body.vi);
+      }
+      return next;
+    });
+
+    const shopCfg = await getEffectiveShopConfig();
+    return sendJson(res, 200, {
+      ok: true,
+      notifications: updated.notifications || ARTIST_CONFIG.notifications || [],
+      shipping: shopCfg.shipping,
+      payment: shopCfg.payment,
+    });
+  }
+
+  if (req.method === "POST") {
+    if (!assertSameOrigin(req)) {
+      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
+    }
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      return sendJson(res, 400, { ok: false, error: err.message });
+    }
+
+    if (body.action === "test_telegram") {
+      const botToken = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
+      const chatId = (process.env.TELEGRAM_CHAT_ID || "").trim();
+      if (!botToken || !chatId) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: "Chưa cấu hình TELEGRAM_BOT_TOKEN hoặc TELEGRAM_CHAT_ID.",
+        });
+      }
+      const resTg = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: `🔔 [168 STUDIO ADMIN] Kiểm tra kết nối thông báo đơn hàng thành công (${new Date().toLocaleString("vi-VN")}).`,
+        }),
+      });
+      if (!resTg.ok) {
+        return sendJson(res, 502, {
+          ok: false,
+          error: `Telegram trả về lỗi HTTP ${resTg.status}.`,
+        });
+      }
+      return sendJson(res, 200, { ok: true, message: "Đã gửi tin nhắn kiểm tra tới Telegram." });
+    }
+
+    return sendJson(res, 400, { ok: false, error: "Hành động không hợp lệ." });
+  }
+
+  return sendJson(res, 405, { ok: false, error: "Method not allowed" });
+}

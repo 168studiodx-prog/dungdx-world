@@ -371,14 +371,52 @@ export async function getUserProfile(email) {
   return all[key] || null;
 }
 
+export async function listUserProfiles() {
+  if (USE_KV) {
+    const [pairs, legacy] = await Promise.all([
+      kvHGetAllPairs(KEYS.profilesHash).catch(() => []),
+      kvGetJson(KEYS.profiles, {}).catch(() => ({})),
+    ]);
+    const byEmail = new Map();
+    if (legacy && typeof legacy === "object") {
+      for (const [email, prof] of Object.entries(legacy)) {
+        if (email && prof && typeof prof === "object") {
+          byEmail.set(email.toLowerCase(), { email: email.toLowerCase(), ...prof });
+        }
+      }
+    }
+    for (const [field, raw] of pairs) {
+      try {
+        const prof = typeof raw === "string" ? JSON.parse(raw) : raw;
+        const email = String(field || "").trim().toLowerCase();
+        if (email && prof && typeof prof === "object") {
+          byEmail.set(email, { email, ...prof });
+        }
+      } catch {}
+    }
+    return Array.from(byEmail.values());
+  }
+  const all = readLocalStore().profiles || {};
+  return Object.entries(all).map(([email, prof]) => ({
+    email: email.toLowerCase(),
+    ...(prof || {}),
+  }));
+}
+
 export async function saveUserProfile(email, profile) {
   const key = String(email || "").trim().toLowerCase();
   if (!key) return null;
+  const existing = await getUserProfile(key).catch(() => null);
   const entry = {
-    displayName: String(profile?.displayName || "").trim(),
-    phone: String(profile?.phone || "").trim(),
-    province: String(profile?.province || "").trim(),
-    address: String(profile?.address || "").trim(),
+    displayName: String(profile?.displayName ?? existing?.displayName ?? "").trim(),
+    phone: String(profile?.phone ?? existing?.phone ?? "").trim(),
+    province: String(profile?.province ?? existing?.province ?? "").trim(),
+    address: String(profile?.address ?? existing?.address ?? "").trim(),
+    status: profile?.status === "blocked" ? "blocked" : profile?.status === "active" ? "active" : existing?.status || "active",
+    adminNote:
+      typeof profile?.adminNote === "string"
+        ? profile.adminNote.trim().slice(0, 400)
+        : existing?.adminNote || "",
     updatedAt: new Date().toISOString(),
   };
 

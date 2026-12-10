@@ -1,4 +1,9 @@
 import { handleAdminAuthAction, isAdminAuthorized } from "../../server/lib/admin-auth.js";
+import {
+  handleAdminAudience,
+  handleAdminCatalog,
+  handleAdminSettings,
+} from "../../server/lib/admin-handlers.js";
 import { assertSameOrigin, readJsonBody, sendJson } from "../../server/lib/api-utils.js";
 import { listOrders, listWaitlist, updateOrder } from "../../server/lib/store.js";
 
@@ -81,7 +86,9 @@ function computeStats(orders) {
 }
 
 export default async function handler(req, res) {
-  if (req.method === "POST") {
+  const resource = String(req.query?.resource || "orders").trim().toLowerCase();
+
+  if (req.method === "POST" && resource === "orders") {
     let body;
     try {
       body = await readJsonBody(req);
@@ -97,6 +104,10 @@ export default async function handler(req, res) {
       error: "Mã truy cập Studio Admin không hợp lệ.",
     });
   }
+
+  if (resource === "catalog") return handleAdminCatalog(req, res);
+  if (resource === "audience") return handleAdminAudience(req, res);
+  if (resource === "settings") return handleAdminSettings(req, res);
 
   if (req.method === "GET") {
     const [orders, waitlist] = await Promise.all([listOrders(), listWaitlist()]);

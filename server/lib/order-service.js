@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { ARTIST_CONFIG } from "../../config/artist.js";
 import { isValidEmail } from "./api-utils.js";
 import { notifyNewOrder } from "./notify.js";
-import { getAdminOverrides, saveAdminOverrides, saveOrder } from "./store.js";
+import { getAdminOverrides, listOrders, saveAdminOverrides, saveOrder } from "./store.js";
 
 export function normalizePhone(phone) {
   let clean = String(phone || "").replace(/[\s().-]/g, "");
@@ -169,9 +169,15 @@ export function calculatePricing(
   let discountVnd = 0;
   let appliedPromo = null;
 
+  const isExpired = Boolean(
+    promoDef?.expiresAt &&
+      Date.now() > new Date(`${String(promoDef.expiresAt).slice(0, 10)}T23:59:59.999Z`).getTime()
+  );
+
   if (
     promoDef &&
     promoDef.enabled !== false &&
+    !isExpired &&
     items.length > 0 &&
     subtotalVnd >= (Number(promoDef.minSubtotalVnd) || 0)
   ) {
@@ -247,7 +253,19 @@ export async function createOrder({
   user = null,
 }) {
   const shopCfg = await getEffectiveShopConfig();
-  const pricing = calculatePricing(rawItems, shippingMethod, promoCode, shopCfg);
+  let effectivePromo = promoCode;
+  const normCode = String(promoCode || "").trim().toUpperCase();
+  const promoCfg = normCode ? shopCfg?.promoCodes?.[normCode] : null;
+  if (promoCfg && Number(promoCfg.maxUses) > 0) {
+    const existingOrders = await listOrders();
+    const usedCount = existingOrders.filter(
+      (o) => o.status !== "cancelled" && String(o.promoCode || "").toUpperCase() === normCode
+    ).length;
+    if (usedCount >= Number(promoCfg.maxUses)) {
+      effectivePromo = "";
+    }
+  }
+  const pricing = calculatePricing(rawItems, shippingMethod, effectivePromo, shopCfg);
   if (pricing.items.length === 0) {
     const err = new Error("Giỏ hàng của bạn đang trống.");
     err.statusCode = 400;
