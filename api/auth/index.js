@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import {
   assertSameOrigin,
   hasUnexpectedFields,
@@ -12,6 +13,8 @@ import {
   checkRateLimit,
   getClientIp,
   getUserProfile,
+  isSessionIdRevoked,
+  revokeSessionId,
   saveUserProfile,
 } from "../../server/lib/store.js";
 import { isValidVnPhone } from "../../server/lib/order-service.js";
@@ -28,7 +31,12 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     const cookies = parseCookies(req);
     const session = verifyToken(cookies[SESSION_COOKIE]);
-    if (!session) {
+    const sidRevoked =
+      session?.sid &&
+      (await isSessionIdRevoked(
+        crypto.createHash("sha256").update(String(session.sid)).digest("hex")
+      ));
+    if (!session || sidRevoked) {
       return sendJson(res, 200, {
         ok: true,
         authenticated: false,
@@ -74,6 +82,12 @@ export default async function handler(req, res) {
     }
 
     if (body.action === "logout") {
+      const cookies = parseCookies(req);
+      const current = verifyToken(cookies[SESSION_COOKIE]);
+      if (current?.sid) {
+        const sidHash = crypto.createHash("sha256").update(String(current.sid)).digest("hex");
+        await revokeSessionId(sidHash, Math.floor(SESSION_TTL_MS / 1000));
+      }
       const clearSession = serializeCookie(SESSION_COOKIE, "", {
         httpOnly: true,
         maxAge: 0,
@@ -93,7 +107,12 @@ export default async function handler(req, res) {
     if (body.action === "updateProfile") {
       const cookies = parseCookies(req);
       const current = verifyToken(cookies[SESSION_COOKIE]);
-      if (!current) {
+      const sidRevoked =
+        current?.sid &&
+        (await isSessionIdRevoked(
+          crypto.createHash("sha256").update(String(current.sid)).digest("hex")
+        ));
+      if (!current || sidRevoked) {
         return sendJson(res, 401, { ok: false, error: "Vui lòng đăng nhập lại." });
       }
       const existingProfile = await getUserProfile(current.email).catch(() => null);
@@ -135,6 +154,7 @@ export default async function handler(req, res) {
       });
 
       const updatedUser = {
+        sid: current.sid || crypto.randomBytes(16).toString("hex"),
         sub: current.sub || "",
         email: current.email,
         displayName,

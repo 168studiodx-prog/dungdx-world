@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import {
   assertSameOrigin,
   hasUnexpectedFields,
@@ -20,6 +21,7 @@ import {
   getClientIp,
   getOrderById,
   getUserProfile,
+  isSessionIdRevoked,
   listOrders,
   updateOrder,
 } from "../server/lib/store.js";
@@ -28,10 +30,15 @@ const CART_COOKIE = "dx_cart";
 const ORDERS_COOKIE = "dx_orders";
 const SESSION_COOKIE = "stm_session";
 
-function readSession(req) {
+async function readSession(req) {
   const cookies = parseCookies(req);
   const data = verifyToken(cookies[SESSION_COOKIE]);
-  return data && data.email ? data : null;
+  if (!data || !data.email) return null;
+  if (data.sid) {
+    const sidHash = crypto.createHash("sha256").update(String(data.sid)).digest("hex");
+    if (await isSessionIdRevoked(sidHash)) return null;
+  }
+  return data;
 }
 
 function orderBelongsToSession(order, session) {
@@ -74,7 +81,7 @@ function contactMatchesOrder(order, contact) {
 
 export default async function handler(req, res) {
   if (req.method === "GET") {
-    const session = readSession(req);
+    const session = await readSession(req);
     if (!session) {
       return sendJson(res, 200, { ok: true, authenticated: false, orders: [] });
     }
@@ -148,7 +155,7 @@ export default async function handler(req, res) {
         ? body.promoCode
         : cartState.promoCode;
 
-    const session = readSession(req);
+    const session = await readSession(req);
     if (!session) {
       return sendJson(res, 401, {
         ok: false,
@@ -261,7 +268,7 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { ok: false, error: "Unsupported action." });
     }
 
-    const session = readSession(req);
+    const session = await readSession(req);
     if (!session) {
       return sendJson(res, 401, {
         ok: false,

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import {
   assertSameOrigin,
   hasUnexpectedFields,
@@ -14,17 +15,22 @@ import {
   getProduct,
   resolveProductColor,
 } from "../server/lib/order-service.js";
-import { getOrderById } from "../server/lib/store.js";
+import { getOrderById, isSessionIdRevoked } from "../server/lib/store.js";
 
 const CART_COOKIE = "dx_cart";
 const ORDERS_COOKIE = "dx_orders";
 const SESSION_COOKIE = "stm_session";
 const MAX_CART_LINES = 30;
 
-function readSession(req) {
+async function readSession(req) {
   const cookies = parseCookies(req);
   const data = verifyToken(cookies[SESSION_COOKIE]);
-  return data && data.email ? data : null;
+  if (!data || !data.email) return null;
+  if (data.sid) {
+    const sidHash = crypto.createHash("sha256").update(String(data.sid)).digest("hex");
+    if (await isSessionIdRevoked(sidHash)) return null;
+  }
+  return data;
 }
 
 function orderBelongsToSession(order, session) {
@@ -58,7 +64,7 @@ function readOrdersCookie(req) {
 }
 
 async function syncOrdersFromStore(req) {
-  const session = readSession(req);
+  const session = await readSession(req);
   if (!session) return [];
   const cookieOrders = readOrdersCookie(req).filter((o) => orderBelongsToSession(o, session));
   const synced = [];

@@ -87,7 +87,9 @@ export default async function handler(req, res) {
     const saved = await getUserProfile(email).catch(() => null);
 
     const now = Date.now();
+    const sid = crypto.randomBytes(16).toString("hex");
     const user = {
+      sid,
       sub: profile.sub || "",
       email,
       displayName:
@@ -114,10 +116,8 @@ export default async function handler(req, res) {
       maxAge: Math.floor(SESSION_TTL_MS / 1000),
     });
 
-    const dest =
-      stored.returnTo && stored.returnTo.startsWith("/") && !stored.returnTo.startsWith("//")
-        ? stored.returnTo
-        : "/my";
+    const rawDest = typeof stored.returnTo === "string" ? stored.returnTo.trim() : "";
+    const dest = /^\/(?![\\/])/.test(rawDest) ? rawDest : "/my";
 
     return redirect(res, dest, [clearStateCookie, sessionCookie]);
   } catch {
