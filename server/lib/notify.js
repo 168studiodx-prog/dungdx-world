@@ -1,14 +1,96 @@
+import dns from "node:dns/promises";
+import net from "node:net";
 import { getAdminOverrides } from "./store.js";
 
 function formatMoney(amount) {
   return `${new Intl.NumberFormat("vi-VN").format(Number(amount) || 0)} ₫`;
 }
 
-async function postWithTimeout(url, options, timeoutMs = 6000) {
+export function isPrivateOrReservedIp(rawIp) {
+  const ip = String(rawIp || "").trim().toLowerCase().replace(/^\[|\]$/g, "");
+  const kind = net.isIP(ip);
+  if (!kind) return true;
+
+  if (kind === 4) {
+    const parts = ip.split(".").map(Number);
+    if (parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
+      return true;
+    }
+    const [a, b] = parts;
+    if (a === 0) return true; // 0.0.0.0/8
+    if (a === 10) return true; // 10.0.0.0/8
+    if (a === 127) return true; // 127.0.0.0/8
+    if (a === 169 && b === 254) return true; // 169.254.0.0/16
+    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+    if (a === 192 && b === 168) return true; // 192.168.0.0/16
+    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10
+    if (a >= 224) return true; // Multicast & reserved
+    return false;
+  }
+
+  // IPv6
+  if (ip === "::" || ip === "::1") return true;
+  if (ip.startsWith("::ffff:")) {
+    return isPrivateOrReservedIp(ip.slice(7));
+  }
+  const firstHextet = parseInt(ip.split(":")[0] || "0", 16);
+  if ((firstHextet & 0xfe00) === 0xfc00) return true; // fc00::/7 ULA
+  if ((firstHextet & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+  if ((firstHextet & 0xff00) === 0xff00) return true; // ff00::/8 multicast
+  return false;
+}
+
+export async function validateSafeWebhookUrl(raw) {
+  const val = String(raw || "").trim();
+  if (!val) return "";
+  try {
+    const u = new URL(val);
+    if (u.protocol !== "https:") return "";
+    if (u.username || u.password) return "";
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (
+      !host ||
+      host === "localhost" ||
+      host.endsWith(".localhost") ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      /^\d+$/.test(host) ||
+      /^0x[0-9a-f]+$/i.test(host)
+    ) {
+      return "";
+    }
+    if (net.isIP(host)) {
+      return isPrivateOrReservedIp(host) ? "" : u.toString();
+    }
+    const records = await dns.lookup(host, { all: true });
+    if (!Array.isArray(records) || records.length === 0) return "";
+    for (const rec of records) {
+      if (isPrivateOrReservedIp(rec.address)) return "";
+    }
+    return u.toString();
+  } catch {
+    return "";
+  }
+}
+
+export async function postWithTimeout(url, options, timeoutMs = 5000, validateExternal = false) {
+  if (validateExternal) {
+    const safeUrl = await validateSafeWebhookUrl(url);
+    if (!safeUrl) {
+      return { ok: false, status: 400, error: "unsafe_webhook_url" };
+    }
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { ...options, signal: controller.signal });
+    const res = await fetch(url, {
+      ...options,
+      redirect: "manual",
+      signal: controller.signal,
+    });
+    if (res.status >= 300 && res.status < 400) {
+      return { ok: false, status: res.status, error: "redirect_blocked" };
+    }
     return { ok: res.ok, status: res.status };
   } catch (err) {
     return { ok: false, status: 0, error: err?.message || "network_error" };
@@ -63,17 +145,22 @@ export async function sendZaloMessage(text, payload = null, cfgOverride = null) 
   const results = [];
 
   if (cfg.zaloWebhookUrl) {
-    const r = await postWithTimeout(cfg.zaloWebhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        channel: "zalo",
-        event: payload?.event || "order.created",
-        text,
-        content: text,
-        ...(payload || {}),
-      }),
-    });
+    const r = await postWithTimeout(
+      cfg.zaloWebhookUrl,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          channel: "zalo",
+          event: payload?.event || "order.created",
+          text,
+          content: text,
+          ...(payload || {}),
+        }),
+      },
+      5000,
+      true
+    );
     results.push({ via: "zalo_webhook", ...r });
   }
 
@@ -98,16 +185,21 @@ export async function sendZaloMessage(text, payload = null, cfgOverride = null) 
 export async function sendOrderWebhook(text, payload = null, cfgOverride = null) {
   const cfg = cfgOverride || (await getEffectiveNotifyConfig());
   if (!cfg.webhookUrl) return { ok: false, status: 0, error: "not_configured" };
-  return postWithTimeout(cfg.webhookUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      content: text,
-      text,
-      event: payload?.event || "order.created",
-      ...(payload || {}),
-    }),
-  });
+  return postWithTimeout(
+    cfg.webhookUrl,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        content: text,
+        text,
+        event: payload?.event || "order.created",
+        ...(payload || {}),
+      }),
+    },
+    5000,
+    true
+  );
 }
 
 export async function notifyNewOrder(order) {

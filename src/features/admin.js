@@ -1442,10 +1442,14 @@ export async function renderAdminPage(container, ctx) {
             </div>
           </div>
           <div class="dx-field">
-            <label for="nt-zalo-wh">Zalo Webhook / Bot Bridge URL (n8n, Make, Apps Script...)</label>
-            <input id="nt-zalo-wh" type="url" class="dx-input" value="${escapeHtml(
-              notify.zaloWebhookUrl || ""
-            )}" placeholder="https://hook.eu2.make.com/..." />
+            <label for="nt-zalo-wh">Zalo Webhook / Bot Bridge URL (n8n, Make, Apps Script...) ${
+              notify.hasZaloWebhookUrl ? "(Đã lưu)" : ""
+            }</label>
+            <input id="nt-zalo-wh" type="url" class="dx-input" placeholder="${
+              notify.hasZaloWebhookUrl
+                ? "•••••••• (để trống nếu giữ nguyên)"
+                : "https://hook.eu2.make.com/..."
+            }" autocomplete="off" />
           </div>
           <div class="dx-adm-grid-2">
             <div class="dx-field">
@@ -1464,10 +1468,14 @@ export async function renderAdminPage(container, ctx) {
             </div>
           </div>
           <div class="dx-field">
-            <label for="nt-webhook">Order Webhook URL (Discord / Slack / CRM)</label>
-            <input id="nt-webhook" type="url" class="dx-input" value="${escapeHtml(
-              notify.webhookUrl || ""
-            )}" placeholder="https://discord.com/api/webhooks/..." />
+            <label for="nt-webhook">Order Webhook URL (Discord / Slack / CRM) ${
+              notify.hasWebhookUrl ? "(Đã lưu)" : ""
+            }</label>
+            <input id="nt-webhook" type="url" class="dx-input" placeholder="${
+              notify.hasWebhookUrl
+                ? "•••••••• (để trống nếu giữ nguyên)"
+                : "https://discord.com/api/webhooks/..."
+            }" autocomplete="off" />
           </div>
           <button type="submit" class="dx-btn-red" style="width:100%;">LƯU KẾT NỐI NHẬN ĐƠN</button>
         </form>

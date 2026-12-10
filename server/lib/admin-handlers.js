@@ -1,6 +1,13 @@
 import { ARTIST_CONFIG } from "../../config/artist.js";
-import { assertSameOrigin, readJsonBody, sendJson } from "./api-utils.js";
-import { getEffectiveNotifyConfig, sendOrderWebhook, sendZaloMessage } from "./notify.js";
+import { assertAdminOrigin } from "./admin-auth.js";
+import { readJsonBody, sendJson } from "./api-utils.js";
+import {
+  getEffectiveNotifyConfig,
+  postWithTimeout,
+  sendOrderWebhook,
+  sendZaloMessage,
+  validateSafeWebhookUrl,
+} from "./notify.js";
 import { getEffectiveShopConfig } from "./order-service.js";
 import {
   getAdminOverrides,
@@ -43,7 +50,7 @@ export async function handleAdminCatalog(req, res) {
   }
 
   if (req.method === "PATCH") {
-    if (!assertSameOrigin(req)) {
+    if (!assertAdminOrigin(req)) {
       return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
     }
     let body;
@@ -247,7 +254,7 @@ export async function handleAdminAudience(req, res) {
   }
 
   if (req.method === "PATCH") {
-    if (!assertSameOrigin(req)) {
+    if (!assertAdminOrigin(req)) {
       return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
     }
     let body;
@@ -273,7 +280,7 @@ export async function handleAdminAudience(req, res) {
   }
 
   if (req.method === "DELETE") {
-    if (!assertSameOrigin(req)) {
+    if (!assertAdminOrigin(req)) {
       return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
     }
     let body;
@@ -300,15 +307,30 @@ function sanitizeWebhookUrl(raw) {
   if (!val) return "";
   try {
     const u = new URL(val);
-    if (u.protocol !== "https:" && u.protocol !== "http:") return "";
-    const host = u.hostname.toLowerCase();
+    if (u.protocol !== "https:") return "";
+    if (u.username || u.password) return "";
+    const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (!host) return "";
     if (
       host === "localhost" ||
-      host === "127.0.0.1" ||
+      host.endsWith(".localhost") ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
       host === "0.0.0.0" ||
+      host === "::" ||
+      host === "::1" ||
+      host.startsWith("fe80:") ||
+      host.startsWith("fc") ||
+      host.startsWith("fd") ||
+      host.startsWith("::ffff:") ||
+      host.startsWith("127.") ||
       host.startsWith("169.254.") ||
       host.startsWith("10.") ||
-      host.startsWith("192.168.")
+      host.startsWith("192.168.") ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+      /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) ||
+      /^\d+$/.test(host) ||
+      /^0x[0-9a-f]+$/i.test(host)
     ) {
       return "";
     }
@@ -344,8 +366,8 @@ async function getDiagnostics() {
 
 function publicNotifySummary(cfg) {
   return {
-    webhookUrl: cfg.webhookUrl || "",
-    zaloWebhookUrl: cfg.zaloWebhookUrl || "",
+    hasWebhookUrl: Boolean(cfg.webhookUrl),
+    hasZaloWebhookUrl: Boolean(cfg.zaloWebhookUrl),
     zaloUserId: cfg.zaloUserId || "",
     hasZaloToken: Boolean(cfg.zaloOaAccessToken),
   };
@@ -374,7 +396,7 @@ export async function handleAdminSettings(req, res) {
   }
 
   if (req.method === "PATCH") {
-    if (!assertSameOrigin(req)) {
+    if (!assertAdminOrigin(req)) {
       return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
     }
     let body;
@@ -384,18 +406,26 @@ export async function handleAdminSettings(req, res) {
       return sendJson(res, 400, { ok: false, error: err.message });
     }
 
+    let safeWebhookUrl = null;
+    let safeZaloWebhookUrl = null;
     if (body.notify && typeof body.notify === "object") {
-      if (body.notify.webhookUrl && !sanitizeWebhookUrl(body.notify.webhookUrl)) {
-        return sendJson(res, 400, {
-          ok: false,
-          error: "Order Webhook URL phải là URL https/http công khai hợp lệ.",
-        });
+      if (typeof body.notify.webhookUrl === "string" && body.notify.webhookUrl.trim()) {
+        safeWebhookUrl = await validateSafeWebhookUrl(body.notify.webhookUrl);
+        if (!safeWebhookUrl) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: "Order Webhook URL phải là URL https công khai hợp lệ.",
+          });
+        }
       }
-      if (body.notify.zaloWebhookUrl && !sanitizeWebhookUrl(body.notify.zaloWebhookUrl)) {
-        return sendJson(res, 400, {
-          ok: false,
-          error: "Zalo Webhook URL phải là URL https/http công khai hợp lệ.",
-        });
+      if (typeof body.notify.zaloWebhookUrl === "string" && body.notify.zaloWebhookUrl.trim()) {
+        safeZaloWebhookUrl = await validateSafeWebhookUrl(body.notify.zaloWebhookUrl);
+        if (!safeZaloWebhookUrl) {
+          return sendJson(res, 400, {
+            ok: false,
+            error: "Zalo Webhook URL phải là URL https công khai hợp lệ.",
+          });
+        }
       }
     }
 
@@ -422,12 +452,16 @@ export async function handleAdminSettings(req, res) {
         const prevNotify = cur.notify && typeof cur.notify === "object" ? cur.notify : {};
         const nextNotify = {
           webhookUrl:
-            body.notify.webhookUrl !== undefined
-              ? sanitizeWebhookUrl(body.notify.webhookUrl)
+            body.notify.clearWebhookUrl
+              ? ""
+              : safeWebhookUrl !== null
+              ? safeWebhookUrl
               : prevNotify.webhookUrl || "",
           zaloWebhookUrl:
-            body.notify.zaloWebhookUrl !== undefined
-              ? sanitizeWebhookUrl(body.notify.zaloWebhookUrl)
+            body.notify.clearZaloWebhookUrl
+              ? ""
+              : safeZaloWebhookUrl !== null
+              ? safeZaloWebhookUrl
               : prevNotify.zaloWebhookUrl || "",
           zaloUserId:
             body.notify.zaloUserId !== undefined
@@ -485,7 +519,7 @@ export async function handleAdminSettings(req, res) {
   }
 
   if (req.method === "POST") {
-    if (!assertSameOrigin(req)) {
+    if (!assertAdminOrigin(req)) {
       return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
     }
     let body;
@@ -504,7 +538,7 @@ export async function handleAdminSettings(req, res) {
           error: "Chưa cấu hình TELEGRAM_BOT_TOKEN hoặc TELEGRAM_CHAT_ID.",
         });
       }
-      const resTg = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      const resTg = await postWithTimeout(`https://api.telegram.com/bot${botToken}/sendMessage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
