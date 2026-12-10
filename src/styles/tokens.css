@@ -291,7 +291,7 @@ textarea:focus-visible,
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: transparent;
+  background: rgba(7, 7, 7, 0.22);
   color: var(--dx-text);
   border: 1px solid var(--dx-border-strong);
   border-radius: 9999px;
@@ -336,7 +336,7 @@ textarea:focus-visible,
 }
 
 .dx-pill-outline:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--dx-accent);
 }
 

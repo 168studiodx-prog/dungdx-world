@@ -1410,26 +1410,88 @@ export async function renderAdminPage(container, ctx) {
     paintUsers();
   }
 
-  /* ---------- (05) SETTINGS & OPS ---------- */
+  /* ---------- (06) SETTINGS & OPS ---------- */
   function renderSettingsTab(body) {
     const s = adminState.settingsData || {};
     const diag = s.diagnostics || {};
     const ship = s.shipping || {};
     const pay = s.payment || {};
+    const notify = s.notify || {};
     const notifs = Array.isArray(s.notifications) ? s.notifications : [];
+    let editingNotifIdx = -1;
 
     const diagItems = [
       ["Storage Mode", diag.storageMode || "local-json", true],
       ["Upstash / Vercel KV", diag.kvConfigured ? "Đã kết nối" : "Chưa cấu hình", diag.kvConfigured],
-      ["Session Secret", diag.sessionSecretConfigured ? "Đã cấu hình" : "Dùng mặc định dev", diag.sessionSecretConfigured],
-      ["Admin Token Env", diag.adminTokenConfigured ? "Đã cấu hình" : "Mặc định local", diag.adminTokenConfigured],
-      ["Google OAuth", diag.googleOAuthConfigured ? "Đã bật" : "Chưa bật", diag.googleOAuthConfigured],
+      ["Zalo Nhận Đơn", diag.zaloConfigured ? "Đã bật" : "Chưa bật", diag.zaloConfigured],
+      ["Order Webhook", diag.webhookConfigured ? "Đã bật" : "Chưa bật", diag.webhookConfigured],
       ["Telegram Bot", diag.telegramConfigured ? "Đã bật" : "Chưa bật", diag.telegramConfigured],
       ["Resend Email", diag.resendConfigured ? "Đã bật" : "Chưa bật", diag.resendConfigured],
-      ["Order Webhook", diag.webhookConfigured ? "Đã bật" : "Chưa bật", diag.webhookConfigured],
+      ["Google OAuth", diag.googleOAuthConfigured ? "Đã bật" : "Chưa bật", diag.googleOAuthConfigured],
+      ["Session Secret", diag.sessionSecretConfigured ? "Đã cấu hình" : "Dùng mặc định dev", diag.sessionSecretConfigured],
     ];
 
     body.innerHTML = `
+      <div class="dx-adm-grid-2" style="margin-bottom:20px;">
+        <form id="set-notify-form" class="dx-panel">
+          <div class="dx-adm-panel-head">
+            <span class="dx-index">KẾT NỐI ZALO & ORDER WEBHOOK</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" id="set-test-zalo" class="dx-outline-btn" style="padding:5px 10px;font-size:11px;">TEST ZALO</button>
+              <button type="button" id="set-test-wh" class="dx-outline-btn" style="padding:5px 10px;font-size:11px;">TEST WEBHOOK</button>
+            </div>
+          </div>
+          <div class="dx-field">
+            <label for="nt-zalo-wh">Zalo Webhook / Bot Bridge URL (n8n, Make, Apps Script...)</label>
+            <input id="nt-zalo-wh" type="url" class="dx-input" value="${escapeHtml(
+              notify.zaloWebhookUrl || ""
+            )}" placeholder="https://hook.eu2.make.com/..." />
+          </div>
+          <div class="dx-adm-grid-2">
+            <div class="dx-field">
+              <label for="nt-zalo-uid">Zalo OA User ID nhận đơn</label>
+              <input id="nt-zalo-uid" class="dx-input" value="${escapeHtml(
+                notify.zaloUserId || ""
+              )}" placeholder="VD: 123456789012345" />
+            </div>
+            <div class="dx-field">
+              <label for="nt-zalo-token">Zalo OA Access Token ${
+                notify.hasZaloToken ? "(Đã lưu)" : ""
+              }</label>
+              <input id="nt-zalo-token" type="password" class="dx-input" placeholder="${
+                notify.hasZaloToken ? "•••••••• (để trống nếu giữ nguyên)" : "Nhập token Zalo OA..."
+              }" autocomplete="off" />
+            </div>
+          </div>
+          <div class="dx-field">
+            <label for="nt-webhook">Order Webhook URL (Discord / Slack / CRM)</label>
+            <input id="nt-webhook" type="url" class="dx-input" value="${escapeHtml(
+              notify.webhookUrl || ""
+            )}" placeholder="https://discord.com/api/webhooks/..." />
+          </div>
+          <button type="submit" class="dx-btn-red" style="width:100%;">LƯU KẾT NỐI NHẬN ĐƠN</button>
+        </form>
+
+        <div class="dx-panel">
+          <div class="dx-adm-panel-head">
+            <span class="dx-index">CHẨN ĐOÁN TÍCH HỢP</span>
+            <button type="button" id="set-test-tg" class="dx-outline-btn" style="padding:6px 12px;font-size:11px;">TEST TELEGRAM</button>
+          </div>
+          <div class="dx-adm-diag-list">
+            ${diagItems
+              .map(
+                ([k, v, ok]) => `
+                  <div class="dx-adm-diag-row">
+                    <span>${escapeHtml(k)}</span>
+                    <span class="dx-adm-diag-badge ${ok ? "is-ok" : "is-warn"}">${escapeHtml(v)}</span>
+                  </div>
+                `
+              )
+              .join("")}
+          </div>
+        </div>
+      </div>
+
       <div class="dx-adm-grid-2" style="margin-bottom:20px;">
         <form id="set-shop-form" class="dx-panel">
           <div class="dx-index" style="margin-bottom:12px;">VẬN CHUYỂN & VIETQR</div>
@@ -1470,57 +1532,22 @@ export async function renderAdminPage(container, ctx) {
           <button type="submit" class="dx-btn-red" style="width:100%;">LƯU CẤU HÌNH SHOP</button>
         </form>
 
-        <div class="dx-panel">
-          <div class="dx-adm-panel-head">
-            <span class="dx-index">CHẨN ĐOÁN TÍCH HỢP</span>
-            <button type="button" id="set-test-tg" class="dx-outline-btn" style="padding:6px 12px;font-size:11px;">TEST TELEGRAM</button>
-          </div>
-          <div class="dx-adm-diag-list">
-            ${diagItems
-              .map(
-                ([k, v, ok]) => `
-                  <div class="dx-adm-diag-row">
-                    <span>${escapeHtml(k)}</span>
-                    <span class="dx-adm-diag-badge ${ok ? "is-ok" : "is-warn"}">${escapeHtml(v)}</span>
-                  </div>
-                `
-              )
-              .join("")}
-          </div>
-        </div>
-      </div>
-
-      <div class="dx-adm-grid-2">
-        <div class="dx-panel">
-          <div class="dx-index" style="margin-bottom:12px;">THÔNG BÁO NAVBAR (${notifs.length})</div>
-          ${
-            notifs.length === 0
-              ? `<p class="dx-card-text">Chưa có thông báo nào.</p>`
-              : `<div class="dx-adm-urgent-list">
-                  ${notifs
-                    .map(
-                      (n, idx) => `
-                        <div class="dx-adm-urgent-row">
-                          <div>
-                            <strong>${escapeHtml(loc(n.title, "vi"))}</strong>
-                            <div class="dx-mono-muted">${escapeHtml(n.date || "")} · ${escapeHtml(
-                        n.href || "/"
-                      )}</div>
-                            <div style="font-size:12px;color:var(--dx-text-muted);">${escapeHtml(
-                              loc(n.body, "vi")
-                            )}</div>
-                          </div>
-                          <button type="button" class="dx-outline-btn" data-del-notif="${idx}" style="padding:5px 10px;font-size:11px;">XOÁ</button>
-                        </div>
-                      `
-                    )
-                    .join("")}
-                </div>`
-          }
-        </div>
-
         <form id="set-notif-form" class="dx-panel">
-          <div class="dx-index" style="margin-bottom:12px;">THÊM THÔNG BÁO MỚI</div>
+          <div class="dx-index" style="margin-bottom:12px;" id="nf-form-title">THÊM / SỬA THÔNG BÁO NAVBAR</div>
+          <div class="dx-adm-grid-2">
+            <div class="dx-field">
+              <label for="nf-cat">Phân loại</label>
+              <select id="nf-cat" class="dx-select">
+                <option value="Thời trang">Thời trang</option>
+                <option value="Âm nhạc">Âm nhạc</option>
+                <option value="168 Studio">168 Studio</option>
+              </select>
+            </div>
+            <div class="dx-field">
+              <label for="nf-href">Đường dẫn khi bấm</label>
+              <input id="nf-href" class="dx-input" value="/shop/dx-scarf-01" />
+            </div>
+          </div>
           <div class="dx-field">
             <label for="nf-title">Tiêu đề</label>
             <input id="nf-title" class="dx-input" required placeholder="VD: Khăn lụa D.x đã mở bán" />
@@ -1529,14 +1556,89 @@ export async function renderAdminPage(container, ctx) {
             <label for="nf-body">Nội dung</label>
             <textarea id="nf-body" class="dx-input" rows="2" required placeholder="Mô tả ngắn hiển thị trong chuông thông báo..."></textarea>
           </div>
-          <div class="dx-field">
-            <label for="nf-href">Đường dẫn khi bấm</label>
-            <input id="nf-href" class="dx-input" value="/shop/dx-scarf-01" />
-          </div>
-          <button type="submit" class="dx-btn-red" style="width:100%;">ĐĂNG THÔNG BÁO</button>
+          <button type="submit" class="dx-btn-red" style="width:100%;">LƯU THÔNG BÁO</button>
         </form>
       </div>
+
+      <div class="dx-panel">
+        <div class="dx-index" style="margin-bottom:12px;">DANH SÁCH THÔNG BÁO NAVBAR (${notifs.length})</div>
+        ${
+          notifs.length === 0
+            ? `<p class="dx-card-text">Chưa có thông báo nào.</p>`
+            : `<div class="dx-adm-urgent-list">
+                ${notifs
+                  .map(
+                    (n, idx) => `
+                      <div class="dx-adm-urgent-row">
+                        <div>
+                          <strong>${escapeHtml(loc(n.title, "vi"))}</strong>
+                          <span class="dx-mono-muted"> · ${escapeHtml(
+                            loc(n.category, "vi") || "Studio"
+                          )} · ${escapeHtml(n.date || "")} · ${escapeHtml(n.href || "/")} ${
+                      n.active === false ? "(Đang ẩn)" : ""
+                    }</span>
+                          <div style="font-size:12px;color:var(--dx-text-muted);">${escapeHtml(
+                            loc(n.body, "vi")
+                          )}</div>
+                        </div>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                          <button type="button" class="dx-outline-btn" data-edit-notif="${idx}" style="padding:5px 10px;font-size:11px;">SỬA</button>
+                          <button type="button" class="dx-outline-btn" data-toggle-notif="${idx}" style="padding:5px 10px;font-size:11px;">${
+                      n.active === false ? "HIỆN" : "ẨN"
+                    }</button>
+                          <button type="button" class="dx-outline-btn" data-del-notif="${idx}" style="padding:5px 10px;font-size:11px;">XOÁ</button>
+                        </div>
+                      </div>
+                    `
+                  )
+                  .join("")}
+              </div>`
+        }
+      </div>
     `;
+
+    body.querySelector("#set-notify-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = e.currentTarget.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        const res = await api.adminUpdateSettings({
+          notify: {
+            zaloWebhookUrl: body.querySelector("#nt-zalo-wh").value.trim(),
+            zaloUserId: body.querySelector("#nt-zalo-uid").value.trim(),
+            zaloOaAccessToken: body.querySelector("#nt-zalo-token").value.trim(),
+            webhookUrl: body.querySelector("#nt-webhook").value.trim(),
+          },
+        });
+        adminState.settingsData = { ...adminState.settingsData, ...res };
+        renderSettingsTab(body);
+        showToast("Đã lưu cấu hình Zalo & Order Webhook.");
+      } catch (err) {
+        btn.disabled = false;
+        showToast(err.message || "Không thể lưu cấu hình Zalo/Webhook.", true);
+      }
+    });
+
+    const wireTestBtn = (selector, fn, defaultLabel) => {
+      body.querySelector(selector)?.addEventListener("click", async (e) => {
+        const btn = e.currentTarget;
+        btn.disabled = true;
+        btn.textContent = "ĐANG GỬI...";
+        try {
+          const res = await fn();
+          showToast(res.message || "Kiểm tra thành công.");
+        } catch (err) {
+          showToast(err.message || "Gửi kiểm tra thất bại.", true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = defaultLabel;
+        }
+      });
+    };
+
+    wireTestBtn("#set-test-tg", api.adminTestTelegram, "TEST TELEGRAM");
+    wireTestBtn("#set-test-zalo", api.adminTestZalo, "TEST ZALO");
+    wireTestBtn("#set-test-wh", api.adminTestWebhook, "TEST WEBHOOK");
 
     body.querySelector("#set-shop-form").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1564,19 +1666,36 @@ export async function renderAdminPage(container, ctx) {
       }
     });
 
-    body.querySelector("#set-test-tg").addEventListener("click", async (e) => {
-      const btn = e.currentTarget;
-      btn.disabled = true;
-      btn.textContent = "ĐANG GỬI...";
-      try {
-        const res = await api.adminTestTelegram();
-        showToast(res.message || "Đã gửi test Telegram.");
-      } catch (err) {
-        showToast(err.message || "Gửi Telegram thất bại.", true);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "TEST TELEGRAM";
-      }
+    body.querySelectorAll("[data-edit-notif]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.editNotif);
+        const item = notifs[idx];
+        if (!item) return;
+        editingNotifIdx = idx;
+        body.querySelector("#nf-form-title").textContent = "CHỈNH SỬA THÔNG BÁO";
+        body.querySelector("#nf-cat").value = loc(item.category, "vi") || "168 Studio";
+        body.querySelector("#nf-href").value = item.href || "/";
+        body.querySelector("#nf-title").value = loc(item.title, "vi") || "";
+        body.querySelector("#nf-body").value = loc(item.body, "vi") || "";
+        body.querySelector("#nf-title").focus();
+      });
+    });
+
+    body.querySelectorAll("[data-toggle-notif]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const idx = Number(btn.dataset.toggleNotif);
+        const nextList = notifs.map((n, i) =>
+          i === idx ? { ...n, active: n.active === false } : n
+        );
+        try {
+          const res = await api.adminUpdateSettings({ notifications: nextList });
+          adminState.settingsData.notifications = res.notifications;
+          renderSettingsTab(body);
+          showToast("Đã cập nhật trạng thái thông báo.");
+        } catch (err) {
+          showToast(err.message || "Không thể cập nhật thông báo.", true);
+        }
+      });
     });
 
     body.querySelectorAll("[data-del-notif]").forEach((btn) => {
@@ -1596,25 +1715,34 @@ export async function renderAdminPage(container, ctx) {
 
     body.querySelector("#set-notif-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const cat = body.querySelector("#nf-cat").value;
       const title = body.querySelector("#nf-title").value.trim();
       const text = body.querySelector("#nf-body").value.trim();
       const href = body.querySelector("#nf-href").value.trim() || "/";
-      const nextList = [
-        {
-          id: `notif-${Date.now()}`,
-          date: new Date().toISOString().slice(0, 10),
-          title: { vi: title, en: title },
-          body: { vi: text, en: text },
-          href,
-          active: true,
-        },
-        ...notifs,
-      ];
+      const entry = {
+        id:
+          editingNotifIdx >= 0 && notifs[editingNotifIdx]?.id
+            ? notifs[editingNotifIdx].id
+            : `notif-${Date.now()}`,
+        date:
+          editingNotifIdx >= 0 && notifs[editingNotifIdx]?.date
+            ? notifs[editingNotifIdx].date
+            : new Date().toISOString().slice(0, 10),
+        category: { vi: cat, en: cat },
+        title: { vi: title, en: title },
+        body: { vi: text, en: text },
+        href,
+        active: editingNotifIdx >= 0 ? notifs[editingNotifIdx]?.active !== false : true,
+      };
+      const nextList =
+        editingNotifIdx >= 0
+          ? notifs.map((n, i) => (i === editingNotifIdx ? entry : n))
+          : [entry, ...notifs];
       try {
         const res = await api.adminUpdateSettings({ notifications: nextList });
         adminState.settingsData.notifications = res.notifications;
         renderSettingsTab(body);
-        showToast("Đã đăng thông báo mới.");
+        showToast(editingNotifIdx >= 0 ? "Đã cập nhật thông báo." : "Đã đăng thông báo mới.");
       } catch (err) {
         showToast(err.message || "Không thể đăng thông báo.", true);
       }

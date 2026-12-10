@@ -818,7 +818,7 @@ export const ARTIST_CONFIG = {
           "/assets/images/product-khan-red-1.jpg",
           "/assets/images/product-khan-red-2.jpg",
         ],
-        sizes: ["90x90cm"],
+        sizes: ["70x70cm"],
         colors: [
           { id: "red", hex: "#FF1212", label: { vi: "Đỏ", en: "Red" } },
           { id: "pink", hex: "#FF6EA8", label: { vi: "Hồng", en: "Pink" } },
@@ -826,8 +826,8 @@ export const ARTIST_CONFIG = {
         badge: { en: "First Drop", vi: "Phiên bản đầu" },
         inStock: true,
         description: {
-          en: "168 Studio modal silk bandana · 90x90cm · Red / Pink.",
-          vi: "Khăn lụa modal 168 Studio · 90x90cm · 2 màu Đỏ / Hồng.",
+          en: "168 Studio modal silk bandana · 70x70cm · Red / Pink.",
+          vi: "Khăn lụa modal 168 Studio · 70x70cm · 2 màu Đỏ / Hồng.",
         },
         specs: [
           {
@@ -836,7 +836,7 @@ export const ARTIST_CONFIG = {
           },
           {
             label: { vi: "Kích thước", en: "Dimensions" },
-            value: { vi: "90x90cm", en: "90x90cm" },
+            value: { vi: "70x70cm", en: "70x70cm" },
           },
           {
             label: { vi: "Màu sắc", en: "Colors" },

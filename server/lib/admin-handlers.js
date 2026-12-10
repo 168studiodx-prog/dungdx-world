@@ -1,5 +1,6 @@
 import { ARTIST_CONFIG } from "../../config/artist.js";
 import { assertSameOrigin, readJsonBody, sendJson } from "./api-utils.js";
+import { getEffectiveNotifyConfig, sendOrderWebhook, sendZaloMessage } from "./notify.js";
 import { getEffectiveShopConfig } from "./order-service.js";
 import {
   getAdminOverrides,
@@ -294,7 +295,31 @@ export async function handleAdminAudience(req, res) {
   return sendJson(res, 405, { ok: false, error: "Method not allowed" });
 }
 
-function getDiagnostics() {
+function sanitizeWebhookUrl(raw) {
+  const val = String(raw || "").trim();
+  if (!val) return "";
+  try {
+    const u = new URL(val);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return "";
+    const host = u.hostname.toLowerCase();
+    if (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "0.0.0.0" ||
+      host.startsWith("169.254.") ||
+      host.startsWith("10.") ||
+      host.startsWith("192.168.")
+    ) {
+      return "";
+    }
+    return u.toString();
+  } catch {
+    return "";
+  }
+}
+
+async function getDiagnostics() {
+  const notifyCfg = await getEffectiveNotifyConfig();
   return {
     storageMode: getStorageMode(),
     kvConfigured: Boolean(
@@ -307,18 +332,32 @@ function getDiagnostics() {
     telegramConfigured: Boolean(
       process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID
     ),
-    webhookConfigured: Boolean(process.env.ORDER_WEBHOOK_URL),
+    zaloConfigured: Boolean(
+      notifyCfg.zaloWebhookUrl || (notifyCfg.zaloOaAccessToken && notifyCfg.zaloUserId)
+    ),
+    webhookConfigured: Boolean(notifyCfg.webhookUrl),
     resendConfigured: Boolean(process.env.RESEND_API_KEY && process.env.ORDER_NOTIFY_EMAIL),
     sessionSecretConfigured: Boolean(process.env.SESSION_SECRET),
     adminTokenConfigured: Boolean(process.env.ADMIN_TOKEN),
   };
 }
 
+function publicNotifySummary(cfg) {
+  return {
+    webhookUrl: cfg.webhookUrl || "",
+    zaloWebhookUrl: cfg.zaloWebhookUrl || "",
+    zaloUserId: cfg.zaloUserId || "",
+    hasZaloToken: Boolean(cfg.zaloOaAccessToken),
+  };
+}
+
 export async function handleAdminSettings(req, res) {
   if (req.method === "GET") {
-    const [overrides, shopCfg] = await Promise.all([
+    const [overrides, shopCfg, notifyCfg, diagnostics] = await Promise.all([
       getAdminOverrides(),
       getEffectiveShopConfig(),
+      getEffectiveNotifyConfig(),
+      getDiagnostics(),
     ]);
     const notifications = Array.isArray(overrides.notifications)
       ? overrides.notifications
@@ -329,7 +368,8 @@ export async function handleAdminSettings(req, res) {
       notifications,
       shipping: shopCfg.shipping,
       payment: shopCfg.payment,
-      diagnostics: getDiagnostics(),
+      notify: publicNotifySummary(notifyCfg),
+      diagnostics,
     });
   }
 
@@ -342,6 +382,21 @@ export async function handleAdminSettings(req, res) {
       body = await readJsonBody(req);
     } catch (err) {
       return sendJson(res, 400, { ok: false, error: err.message });
+    }
+
+    if (body.notify && typeof body.notify === "object") {
+      if (body.notify.webhookUrl && !sanitizeWebhookUrl(body.notify.webhookUrl)) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: "Order Webhook URL phải là URL https/http công khai hợp lệ.",
+        });
+      }
+      if (body.notify.zaloWebhookUrl && !sanitizeWebhookUrl(body.notify.zaloWebhookUrl)) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: "Zalo Webhook URL phải là URL https/http công khai hợp lệ.",
+        });
+      }
     }
 
     const updated = await saveAdminOverrides((cur) => {
@@ -363,12 +418,41 @@ export async function handleAdminSettings(req, res) {
           accountName: String(body.payment.accountName || "").trim().slice(0, 80),
         };
       }
+      if (body.notify && typeof body.notify === "object") {
+        const prevNotify = cur.notify && typeof cur.notify === "object" ? cur.notify : {};
+        const nextNotify = {
+          webhookUrl:
+            body.notify.webhookUrl !== undefined
+              ? sanitizeWebhookUrl(body.notify.webhookUrl)
+              : prevNotify.webhookUrl || "",
+          zaloWebhookUrl:
+            body.notify.zaloWebhookUrl !== undefined
+              ? sanitizeWebhookUrl(body.notify.zaloWebhookUrl)
+              : prevNotify.zaloWebhookUrl || "",
+          zaloUserId:
+            body.notify.zaloUserId !== undefined
+              ? String(body.notify.zaloUserId || "").trim().slice(0, 80)
+              : prevNotify.zaloUserId || "",
+          zaloOaAccessToken: prevNotify.zaloOaAccessToken || "",
+        };
+        if (typeof body.notify.zaloOaAccessToken === "string" && body.notify.zaloOaAccessToken.trim()) {
+          nextNotify.zaloOaAccessToken = body.notify.zaloOaAccessToken.trim().slice(0, 512);
+        }
+        if (body.notify.clearZaloToken) {
+          nextNotify.zaloOaAccessToken = "";
+        }
+        next.notify = nextNotify;
+      }
       if (Array.isArray(body.notifications)) {
         next.notifications = body.notifications
           .slice(0, 20)
           .map((n, idx) => ({
             id: String(n.id || `notif-${Date.now()}-${idx}`).trim().slice(0, 60),
             date: String(n.date || new Date().toISOString().slice(0, 10)).slice(0, 20),
+            category: {
+              vi: String(n.category?.vi ?? n.category ?? "Studio").trim().slice(0, 40),
+              en: String(n.category?.en ?? n.category ?? "Studio").trim().slice(0, 40),
+            },
             title: {
               vi: String(n.title?.vi ?? n.title ?? "").trim().slice(0, 160),
               en: String(n.title?.en ?? n.title ?? "").trim().slice(0, 160),
@@ -385,12 +469,18 @@ export async function handleAdminSettings(req, res) {
       return next;
     });
 
-    const shopCfg = await getEffectiveShopConfig();
+    const [shopCfg, notifyCfg, diagnostics] = await Promise.all([
+      getEffectiveShopConfig(),
+      getEffectiveNotifyConfig(),
+      getDiagnostics(),
+    ]);
     return sendJson(res, 200, {
       ok: true,
       notifications: updated.notifications || ARTIST_CONFIG.notifications || [],
       shipping: shopCfg.shipping,
       payment: shopCfg.payment,
+      notify: publicNotifySummary(notifyCfg),
+      diagnostics,
     });
   }
 
@@ -429,6 +519,43 @@ export async function handleAdminSettings(req, res) {
         });
       }
       return sendJson(res, 200, { ok: true, message: "Đã gửi tin nhắn kiểm tra tới Telegram." });
+    }
+
+    if (body.action === "test_zalo") {
+      const text = `🔔 [168 STUDIO ADMIN] Kiểm tra kết nối Zalo nhận đơn thành công (${new Date().toLocaleString("vi-VN")}).`;
+      const results = await sendZaloMessage(text, { event: "admin.test" });
+      if (results.length === 0) {
+        return sendJson(res, 400, {
+          ok: false,
+          error: "Chưa cấu hình Zalo Webhook hoặc Zalo OA Token + User ID.",
+        });
+      }
+      const ok = results.some((r) => r.ok);
+      if (!ok) {
+        return sendJson(res, 502, {
+          ok: false,
+          error: `Gửi Zalo thất bại (HTTP ${results.map((r) => r.status).join(", ")}).`,
+        });
+      }
+      return sendJson(res, 200, { ok: true, message: "Đã gửi tin nhắn kiểm tra tới Zalo." });
+    }
+
+    if (body.action === "test_webhook") {
+      const text = `🔔 [168 STUDIO ADMIN] Kiểm tra Order Webhook thành công (${new Date().toLocaleString("vi-VN")}).`;
+      const r = await sendOrderWebhook(text, { event: "admin.test" });
+      if (r.error === "not_configured") {
+        return sendJson(res, 400, {
+          ok: false,
+          error: "Chưa cấu hình Order Webhook URL.",
+        });
+      }
+      if (!r.ok) {
+        return sendJson(res, 502, {
+          ok: false,
+          error: `Order Webhook trả về lỗi HTTP ${r.status}.`,
+        });
+      }
+      return sendJson(res, 200, { ok: true, message: "Đã gửi dữ liệu kiểm tra tới Order Webhook." });
     }
 
     return sendJson(res, 400, { ok: false, error: "Hành động không hợp lệ." });

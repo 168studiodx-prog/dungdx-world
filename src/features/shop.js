@@ -289,7 +289,7 @@ export function renderProductDetail(container, productId, ctx) {
   }
 
   const images = Array.isArray(item.images) && item.images.length ? item.images : [item.image];
-  const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["90x90cm"];
+  const sizes = Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ["70x70cm"];
   const colors = Array.isArray(item.colors) ? item.colors : [];
   let selectedSize = sizes[0];
   let selectedColor = colors[0] || null;

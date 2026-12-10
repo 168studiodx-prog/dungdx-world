@@ -469,6 +469,7 @@ function normalizeOverrides(raw) {
     promoCodes: obj.promoCodes && typeof obj.promoCodes === "object" ? obj.promoCodes : {},
     shipping: obj.shipping && typeof obj.shipping === "object" ? obj.shipping : null,
     payment: obj.payment && typeof obj.payment === "object" ? obj.payment : null,
+    notify: obj.notify && typeof obj.notify === "object" ? obj.notify : null,
     notifications: Array.isArray(obj.notifications) ? obj.notifications : null,
     updatedAt: obj.updatedAt || null,
   };

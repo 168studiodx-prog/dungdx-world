@@ -206,29 +206,33 @@ function toggleNotifPopover() {
   pop.innerHTML = `
     <div class="dx-popover-head">
       <strong class="dx-mono" style="color:var(--dx-accent);">${
-        state.lang === "vi" ? "THÔNG BÁO" : "NOTIFICATIONS"
+        state.lang === "vi" ? "(THÔNG BÁO)" : "(NOTIFICATIONS)"
       }</strong>
-      <button type="button" class="dx-modal-close" style="width:26px;height:26px;font-size:14px;" id="dx-notif-close">×</button>
+      <button type="button" class="dx-icon-btn" style="width:28px;height:28px;font-size:15px;" id="dx-notif-close" aria-label="Đóng">×</button>
     </div>
-    <div style="display:flex;flex-direction:column;gap:10px;">
-      ${notifs
-        .map(
-          (n) => `
-        <div class="dx-panel" style="padding:12px;">
-          <div style="font-weight:600;color:#fff;font-size:13px;margin-bottom:4px;">${escapeHtml(
-            loc(n.title, state.lang)
-          )}</div>
-          <p class="dx-card-text" style="font-size:12px;margin-bottom:4px;">${escapeHtml(
-            loc(n.body, state.lang)
-          )}</p>
-          <span class="dx-mono-muted" style="font-size:10px;">${escapeHtml(
-            loc(n.category, state.lang)
-          )} · ${escapeHtml(n.date)}</span>
-        </div>`
-        )
-        .join("")}
+    <div class="dx-notif-list">
+      ${
+        notifs.length === 0
+          ? `<p class="dx-card-text" style="padding:12px 4px;">${
+              state.lang === "vi" ? "Chưa có thông báo mới." : "No new notifications."
+            }</p>`
+          : notifs
+              .map(
+                (n) => `
+                  <button type="button" class="dx-notif-row" data-notif-href="${escapeHtml(n.href || "/")}">
+                    <div class="dx-notif-row-meta">
+                      <span>${escapeHtml(loc(n.category, state.lang) || "168 STUDIO")}</span>
+                      <span style="color:var(--dx-text-muted);">${escapeHtml(n.date || "")}</span>
+                    </div>
+                    <div class="dx-notif-row-title">${escapeHtml(loc(n.title, state.lang))}</div>
+                    <p class="dx-notif-row-body">${escapeHtml(loc(n.body, state.lang))}</p>
+                  </button>
+                `
+              )
+              .join("")
+      }
     </div>
-    <button type="button" id="dx-notif-mark" class="dx-outline-btn" style="width:100%;margin-top:12px;">
+    <button type="button" id="dx-notif-mark" class="dx-notif-mark-btn">
       ${
         state.notifsRead
           ? state.lang === "vi"
@@ -241,6 +245,13 @@ function toggleNotifPopover() {
     </button>
   `;
   pop.querySelector("#dx-notif-close").addEventListener("click", closeNotifPopover);
+  pop.querySelectorAll("[data-notif-href]").forEach((row) => {
+    row.addEventListener("click", () => {
+      const href = row.dataset.notifHref || "/";
+      closeNotifPopover();
+      navigate(href);
+    });
+  });
   pop.querySelector("#dx-notif-mark").addEventListener("click", () => {
     state.notifsRead = true;
     writeJsonStorage(NOTIF_READ_KEY, true);

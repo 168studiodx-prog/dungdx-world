@@ -163,4 +163,14 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ action: "test_telegram" }),
     }),
+  adminTestZalo: () =>
+    requestJson("/api/admin/orders?resource=settings", {
+      method: "POST",
+      body: JSON.stringify({ action: "test_zalo" }),
+    }),
+  adminTestWebhook: () =>
+    requestJson("/api/admin/orders?resource=settings", {
+      method: "POST",
+      body: JSON.stringify({ action: "test_webhook" }),
+    }),
 };
