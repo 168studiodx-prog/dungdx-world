@@ -1,4 +1,4 @@
-import { api, escapeHtml, formatVnd, loc } from "../lib/api.js";
+import { api, escapeHtml, formatVnd, loc, sanitizeUrl } from "../lib/api.js";
 import { paymentStatusLabel, statusLabel } from "./shop.js";
 
 const ORDER_STATUSES = ["pending", "confirmed", "paid", "shipping", "completed", "cancelled"];
@@ -648,7 +648,7 @@ export async function renderAdminPage(container, ctx) {
               .map(
                 (i) => `
                   <div class="dx-adm-item-row">
-                    <img src="${escapeHtml(i.image || "")}" alt="" class="dx-adm-item-img" />
+                    <img src="${escapeHtml(sanitizeUrl(i.image || "", ""))}" alt="" class="dx-adm-item-img" />
                     <div style="flex:1;">
                       <strong>${escapeHtml(loc(i.name, "vi"))}</strong>
                       <div class="dx-mono-muted">${escapeHtml(
@@ -808,7 +808,7 @@ export async function renderAdminPage(container, ctx) {
             .map(
               (p) => `
                 <form class="dx-adm-prod-row" data-prod-form="${escapeHtml(p.id)}">
-                  <img src="${escapeHtml(p.image || "")}" alt="" class="dx-adm-item-img" />
+                  <img src="${escapeHtml(sanitizeUrl(p.image || "", ""))}" alt="" class="dx-adm-item-img" />
                   <div style="flex:1;min-width:180px;">
                     <strong>${escapeHtml(loc(p.name, "vi"))}</strong>
                     <div class="dx-mono-muted">${escapeHtml(p.sku || p.id)} · ${escapeHtml(

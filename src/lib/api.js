@@ -7,6 +7,19 @@ export function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+export function sanitizeUrl(raw, fallback = "#") {
+  const val = String(raw ?? "").trim();
+  if (!val) return fallback;
+  if (/^\/(?![\\/])/.test(val)) return val;
+  try {
+    const u = new URL(val);
+    if (u.protocol === "https:" || u.protocol === "http:") {
+      return u.toString();
+    }
+  } catch {}
+  return fallback;
+}
+
 let zoomLocked = false;
 
 export function lockViewportZoom() {

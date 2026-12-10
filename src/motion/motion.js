@@ -6,7 +6,7 @@
  * - 2D Draggable Spatial Canvas with Inertia + Keyboard Arrows
  */
 
-import { escapeHtml } from "../lib/api.js";
+import { escapeHtml, sanitizeUrl } from "../lib/api.js";
 
 export function initScrollReveals(root = document) {
   const targets = Array.from(root.querySelectorAll("[data-reveal]"));
@@ -460,7 +460,7 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
       const rowIdx = Math.floor(idx / colCount);
       const ratio = LW_ASPECT_CYCLE[(colIdx * 2 + rowIdx) % LW_ASPECT_CYCLE.length];
       const flipAxis = (colIdx + rowIdx) % 3 === 1 ? "y" : "x";
-      const safeSrc = escapeHtml(item.src || "");
+      const safeSrc = escapeHtml(sanitizeUrl(item.src || "", ""));
       const alt = escapeHtml(item.title || "Dũng D.x");
 
       const card = document.createElement("button");

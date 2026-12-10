@@ -1,4 +1,4 @@
-import { api, escapeHtml, formatVnd, loc } from "../lib/api.js";
+import { api, escapeHtml, formatVnd, loc, sanitizeUrl } from "../lib/api.js";
 
 const STATUS_LABELS = {
   pending: { vi: "Chờ xác nhận", en: "Pending" },
@@ -80,7 +80,7 @@ export function renderVietQrSection(order, vietQr, lang, onUpdated) {
   wrap.className = "dx-vietqr-box";
   wrap.innerHTML = `
     <div>
-      <img class="dx-vietqr-img" src="${escapeHtml(vietQr.qrUrl)}" alt="VietQR ${escapeHtml(order.orderId)}" />
+      <img class="dx-vietqr-img" src="${escapeHtml(sanitizeUrl(vietQr.qrUrl, ""))}" alt="VietQR ${escapeHtml(order.orderId)}" />
     </div>
     <div>
       <div class="dx-index" style="margin-bottom:6px;">${

@@ -1,6 +1,6 @@
 import "./styles/tokens.css";
 import "./styles/main.css";
-import { api, escapeHtml, loc, lockViewportZoom } from "./lib/api.js";
+import { api, escapeHtml, loc, lockViewportZoom, sanitizeUrl } from "./lib/api.js";
 import { mountHeroShader } from "./motion/hero-shader.js";
 import {
   initHeroParallax,
@@ -219,7 +219,7 @@ function toggleNotifPopover() {
           : notifs
               .map(
                 (n) => `
-                  <button type="button" class="dx-notif-row" data-notif-href="${escapeHtml(n.href || "/")}">
+                  <button type="button" class="dx-notif-row" data-notif-href="${escapeHtml(sanitizeUrl(n.href || "/", "/"))}">
                     <div class="dx-notif-row-meta">
                       <span>${escapeHtml(loc(n.category, state.lang) || "168 STUDIO")}</span>
                       <span style="color:var(--dx-text-muted);">${escapeHtml(n.date || "")}</span>
@@ -247,7 +247,7 @@ function toggleNotifPopover() {
   pop.querySelector("#dx-notif-close").addEventListener("click", closeNotifPopover);
   pop.querySelectorAll("[data-notif-href]").forEach((row) => {
     row.addEventListener("click", () => {
-      const href = row.dataset.notifHref || "/";
+      const href = sanitizeUrl(row.dataset.notifHref || "/", "/");
       closeNotifPopover();
       navigate(href);
     });
@@ -387,7 +387,7 @@ function renderPlatformListenLinks(links) {
     .map(
       (d) =>
         `<a href="${escapeHtml(
-          links[d.key]
+          sanitizeUrl(links[d.key])
         )}" target="_blank" rel="noopener noreferrer" class="dx-listen-pill"><svg class="dx-social-svg" aria-hidden="true"><use href="${
           d.icon
         }"></use></svg><span>${d.label}</span></a>`
@@ -902,7 +902,7 @@ async function renderSubpage(route) {
           <div class="dx-account-identity">
             ${
               state.user.avatar
-                ? `<img src="${escapeHtml(state.user.avatar)}" alt="" class="dx-account-avatar" />`
+                ? `<img src="${escapeHtml(sanitizeUrl(state.user.avatar, ""))}" alt="" class="dx-account-avatar" />`
                 : ""
             }
             <div>
