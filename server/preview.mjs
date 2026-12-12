@@ -85,6 +85,13 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (pathname === "/terms/cookies") {
+    res.statusCode = 301;
+    res.setHeader("Location", "/terms/cookie");
+    res.end();
+    return;
+  }
+
   let targetRel = pathname;
   if (SPA_ROUTES.has(pathname) || pathname.startsWith("/shop/")) {
     targetRel = "/index.html";

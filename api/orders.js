@@ -153,14 +153,18 @@ export default async function handler(req, res) {
 
     const cartState = readCart(req);
     const useCart = body.useCart !== false;
-    const rawItems =
-      Array.isArray(body.items) && body.items.length > 0
+    // Buy-now (useCart=false) is isolated: never fall back to cart items/promo.
+    const rawItems = useCart
+      ? cartState.items
+      : Array.isArray(body.items)
         ? body.items
-        : cartState.items;
+        : [];
     const promoCode =
       typeof body.promoCode === "string" && body.promoCode.trim()
         ? body.promoCode
-        : cartState.promoCode;
+        : useCart
+          ? cartState.promoCode
+          : "";
 
     const session = await readSession(req);
     if (!session) {

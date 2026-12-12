@@ -32,6 +32,9 @@
       ]
     }
   ],
+  "redirects": [
+    { "source": "/terms/cookies", "destination": "/terms/cookie", "permanent": true }
+  ],
   "rewrites": [
     { "source": "/contents", "destination": "/" },
     { "source": "/gallery", "destination": "/" },

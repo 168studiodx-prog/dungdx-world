@@ -492,7 +492,32 @@ export function renderProductDetail(container, productId, ctx) {
   }
 
   layout.querySelector("#dx-pdp-add")?.addEventListener("click", () => handleAdd(false));
-  layout.querySelector("#dx-pdp-buy-now")?.addEventListener("click", () => handleAdd(true));
+  layout.querySelector("#dx-pdp-buy-now")?.addEventListener("click", () => {
+    const unitPrice = Number(item.priceVnd || 0);
+    const buyNowCart = {
+      items: [
+        {
+          productId: item.id,
+          name: item.name,
+          priceVnd: unitPrice,
+          image: selectedColor?.images?.[0] || item.images?.[0] || "",
+          size: selectedSize,
+          color: selectedColor?.id || "",
+          colorLabel: selectedColor?.label || null,
+          quantity,
+          lineTotalVnd: unitPrice * quantity,
+        },
+      ],
+      subtotalVnd: unitPrice * quantity,
+      totalQuantity: quantity,
+      appliedPromo: null,
+    };
+    ctx.state.buyNow = buyNowCart;
+    try {
+      sessionStorage.setItem("dx_buy_now_v1", JSON.stringify(buyNowCart));
+    } catch {}
+    ctx.navigate("/checkout");
+  });
 }
 
 export function renderCartDrawerContents(bodyEl, footEl, ctx) {
@@ -648,13 +673,20 @@ export function renderCartDrawerContents(bodyEl, footEl, ctx) {
   });
 
   footEl.querySelector("#dx-cart-checkout-btn").addEventListener("click", () => {
+    ctx.state.buyNow = null;
+    try {
+      sessionStorage.removeItem("dx_buy_now_v1");
+    } catch {}
     ctx.closeCartDrawer();
     ctx.navigate("/checkout");
   });
 }
 
 export function renderCheckoutPage(container, ctx) {
-  const cart = ctx.state.cart || { items: [], subtotalVnd: 0 };
+  const isBuyNow = Boolean(
+    ctx.state.buyNow && Array.isArray(ctx.state.buyNow.items) && ctx.state.buyNow.items.length > 0
+  );
+  const cart = isBuyNow ? ctx.state.buyNow : ctx.state.cart || { items: [], subtotalVnd: 0 };
   if (!cart.items || cart.items.length === 0) {
     container.innerHTML = `
       <div class="dx-page-header">
@@ -738,7 +770,7 @@ export function renderCheckoutPage(container, ctx) {
     aside.innerHTML = `
       <div class="dx-index" style="margin-bottom:14px;">${
         isVi ? "TÓM TẮT ĐƠN HÀNG" : "ORDER SUMMARY"
-      }</div>
+      }${isBuyNow ? ` · ${isVi ? "MUA NGAY" : "BUY NOW"}` : ""}</div>
       <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px;">
         ${cart.items
           .map(
@@ -980,14 +1012,27 @@ export function renderCheckoutPage(container, ctx) {
     } catch {}
 
     try {
-      const res = await api.createOrder({
-        useCart: true,
+      const orderPayload = {
+        useCart: !isBuyNow,
         customer,
         shippingMethod,
         paymentMethod,
         promoCode,
-      });
+      };
+      if (isBuyNow) {
+        orderPayload.items = cart.items.map((i) => ({
+          productId: i.productId,
+          size: i.size,
+          color: i.color || "",
+          quantity: i.quantity,
+        }));
+      }
+      const res = await api.createOrder(orderPayload);
 
+      ctx.state.buyNow = null;
+      try {
+        sessionStorage.removeItem("dx_buy_now_v1");
+      } catch {}
       ctx.state.cart = res.cart || { items: [], subtotalVnd: 0, totalQuantity: 0 };
       ctx.state.orders = res.orders || [res.order];
       ctx.updateCartBadge();

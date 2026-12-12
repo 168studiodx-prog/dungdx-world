@@ -39,6 +39,19 @@ export function initScrollReveals(root = document) {
       obs.observe(el);
     }
   }
+
+  window.requestAnimationFrame(() => {
+    const vh = window.innerHeight || 800;
+    for (const el of targets) {
+      if (el.classList.contains("is-revealed")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      if (r.top < vh * 1.02 && r.bottom > 0) {
+        el.classList.add("is-revealed");
+        obs.unobserve(el);
+      }
+    }
+  });
 }
 
 export function initHeroParallax() {
@@ -331,7 +344,8 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
     cardNodes.forEach((card) => {
       if (card.classList.contains("is-inview")) return;
       const r = card.getBoundingClientRect();
-      if (r.top < vh * 0.96 && r.bottom > 0) {
+      if (r.width === 0 && r.height === 0) return;
+      if (r.top < vh * 1.05 && r.bottom > -40) {
         card.classList.add("is-inview");
         cardObs?.unobserve(card);
       }
@@ -521,6 +535,11 @@ export function initLanyardWorkGallery(rootEl, items, options = {}) {
       window.requestAnimationFrame(() => {
         if (!destroyed) revealVisibleCardsImmediate();
       });
+      timers.add(
+        window.setTimeout(() => {
+          if (!destroyed) revealVisibleCardsImmediate();
+        }, 80)
+      );
     }
 
     if (!reducedMotion) {

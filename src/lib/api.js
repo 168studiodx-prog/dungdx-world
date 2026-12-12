@@ -119,8 +119,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ action: "confirm_transfer", orderId, contact }),
     }),
-  getTerms: (slug) =>
-    requestJson(`/api/terms?slug=${encodeURIComponent(slug)}`, { method: "GET" }),
+  getTerms: (slug, lang = "vi") =>
+    requestJson(
+      `/api/terms?slug=${encodeURIComponent(slug)}&lang=${encodeURIComponent(lang === "en" ? "en" : "vi")}`,
+      { method: "GET" }
+    ),
   adminLogout: () =>
     requestJson("/api/admin/orders", {
       method: "POST",

@@ -21,6 +21,7 @@ const LANG_KEY = "dx_lang_v1";
 const CONSENT_KEY = "dx_cookie_consent_v1";
 const NOTIF_READ_KEY = "dx_notif_read_v1";
 const NOTIF_SEEN_ID_KEY = "dx_notif_seen_id_v1";
+const BUY_NOW_KEY = "dx_buy_now_v1";
 
 const state = {
   lang: "vi",
@@ -29,6 +30,7 @@ const state = {
   user: null,
   googleConfigured: false,
   cart: { items: [], subtotalVnd: 0, totalQuantity: 0 },
+  buyNow: null,
   orders: [],
   userNotifications: [],
   notifsRead: false,
@@ -1023,6 +1025,12 @@ function navigate(route, push = true) {
 
   const target = normalizeRoute(route);
   state.route = target;
+  if (target !== "/checkout") {
+    state.buyNow = null;
+    try {
+      sessionStorage.removeItem(BUY_NOW_KEY);
+    } catch {}
+  }
   if (push && window.location.pathname !== target) {
     window.history.pushState({ route: target }, "", target);
   }
@@ -1063,8 +1071,8 @@ function navigate(route, push = true) {
       void subView.offsetWidth;
       subView.classList.add("dx-page-enter");
     }
-    renderSubpage(target).then(() => initScrollReveals(subView));
     window.scrollTo({ top: 0, behavior: "auto" });
+    renderSubpage(target).then(() => initScrollReveals(subView));
   }
 }
 
@@ -1103,7 +1111,7 @@ function wireGlobalEvents() {
           state.lang === "vi" ? "Đang tải..." : "Loading..."
         }</p>`;
         try {
-          const res = await api.getTerms(slug);
+          const res = await api.getTerms(slug, state.lang);
           document.getElementById("dx-modal-title").textContent = res.document.title;
           body.innerHTML = res.document.sections
             .map(
@@ -1113,7 +1121,12 @@ function wireGlobalEvents() {
                 )}</strong><p class="dx-card-text">${escapeHtml(s.body)}</p></div>`
             )
             .join("");
-        } catch {}
+        } catch (err) {
+          body.innerHTML = `<p class="dx-card-text">${escapeHtml(
+            err?.message ||
+              (state.lang === "vi" ? "Không tìm thấy tài liệu pháp lý." : "Legal document not found.")
+          )}</p>`;
+        }
       });
     });
   });
@@ -1284,10 +1297,45 @@ function initFooterWordmarkFX() {
 
 document.addEventListener("DOMContentLoaded", async () => {
   lockViewportZoom();
+  if ("scrollRestoration" in window.history) {
+    window.history.scrollRestoration = "manual";
+  }
+
   const savedLang = readJsonStorage(LANG_KEY, "vi");
   state.lang = savedLang === "en" ? "en" : "vi";
   state.notifsRead = Boolean(readJsonStorage(NOTIF_READ_KEY, false));
   syncLangUI();
+
+  const initialRoute = normalizeRoute(window.location.pathname);
+  if (initialRoute === "/checkout") {
+    try {
+      const rawBuyNow = sessionStorage.getItem(BUY_NOW_KEY);
+      if (rawBuyNow) state.buyNow = JSON.parse(rawBuyNow);
+    } catch {
+      state.buyNow = null;
+    }
+  } else {
+    try {
+      sessionStorage.removeItem(BUY_NOW_KEY);
+    } catch {}
+  }
+  const homeView = document.getElementById("dx-home-view");
+  const subView = document.getElementById("dx-subpage-view");
+  if (initialRoute === "/") {
+    if (homeView) homeView.hidden = false;
+    if (subView) subView.hidden = true;
+  } else {
+    if (homeView) homeView.hidden = true;
+    if (subView) {
+      subView.hidden = false;
+      subView.innerHTML = `<div class="dx-panel" style="max-width:420px;margin:64px auto;text-align:center;"><span class="dx-mono-muted">${
+        state.lang === "vi" ? "ĐANG TẢI..." : "LOADING..."
+      }</span></div>`;
+    }
+    window.scrollTo({ top: 0, behavior: "auto" });
+    updateNavActive(initialRoute);
+    syncHeaderScroll();
+  }
 
   updateNotifDot();
   wireGlobalEvents();

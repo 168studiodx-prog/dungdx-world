@@ -16,6 +16,12 @@ function dxFullstackDevPlugin() {
           await handleApiRequest(req, res, __dirname, { bustCache: true });
           return;
         }
+        if (pathname === "/terms/cookies") {
+          res.statusCode = 301;
+          res.setHeader("Location", "/terms/cookie");
+          res.end();
+          return;
+        }
         if (pathname.startsWith("/terms/")) {
           req.url = "/terms.html";
         } else if (pathname === "/admin" || pathname === "/admin/") {
