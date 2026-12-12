@@ -20,55 +20,6 @@ export function sanitizeUrl(raw, fallback = "#") {
   return fallback;
 }
 
-let zoomLocked = false;
-
-export function lockViewportZoom() {
-  if (zoomLocked || typeof document === "undefined") return;
-  zoomLocked = true;
-
-  const prevent = (e) => e.preventDefault();
-  document.addEventListener("gesturestart", prevent, { passive: false });
-  document.addEventListener("gesturechange", prevent, { passive: false });
-  document.addEventListener("gestureend", prevent, { passive: false });
-
-  const preventMultiTouch = (e) => {
-    if (e.touches && e.touches.length > 1) e.preventDefault();
-  };
-  document.addEventListener("touchstart", preventMultiTouch, { passive: false });
-  document.addEventListener("touchmove", preventMultiTouch, { passive: false });
-
-  let lastTouchEnd = 0;
-  document.addEventListener(
-    "touchend",
-    (e) => {
-      const target = e.target;
-      if (target && target.closest && target.closest("a, button, input, select, textarea, label")) {
-        return;
-      }
-      const now = Date.now();
-      if (now - lastTouchEnd <= 320) {
-        e.preventDefault();
-      }
-      lastTouchEnd = now;
-    },
-    { passive: false }
-  );
-
-  window.addEventListener(
-    "wheel",
-    (e) => {
-      if (e.ctrlKey || e.metaKey) e.preventDefault();
-    },
-    { passive: false }
-  );
-
-  window.addEventListener("keydown", (e) => {
-    if ((e.ctrlKey || e.metaKey) && ["+", "=", "-", "_", "0"].includes(e.key)) {
-      e.preventDefault();
-    }
-  });
-}
-
 export function formatVnd(amount) {
   return `${new Intl.NumberFormat("vi-VN").format(Number(amount) || 0)} ₫`;
 }
@@ -146,11 +97,6 @@ export const api = {
     requestJson("/api/admin/orders?resource=audience", {
       method: "PATCH",
       body: JSON.stringify(payload),
-    }),
-  adminDeleteWaitlist: (email, topic) =>
-    requestJson("/api/admin/orders?resource=audience", {
-      method: "DELETE",
-      body: JSON.stringify({ email, topic }),
     }),
   adminGetSettings: () => requestJson("/api/admin/orders?resource=settings", { method: "GET" }),
   adminUpdateSettings: (payload) =>

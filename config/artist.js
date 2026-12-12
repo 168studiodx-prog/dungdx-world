@@ -144,7 +144,7 @@ export const ARTIST_CONFIG = {
       },
       {
             "id": "work-12",
-            "src": "/assets/gallery/dx-12.jpg",
+            "src": "/assets/gallery/dx-12-v2.jpg",
             "folder": "Ảnh D.x",
             "collection": "dx",
             "width": 900,
@@ -270,7 +270,7 @@ export const ARTIST_CONFIG = {
       },
       {
             "id": "work-26",
-            "src": "/assets/gallery/dx-26.jpg",
+            "src": "/assets/gallery/dx-26-v2.jpg",
             "folder": "Ảnh D.x",
             "collection": "dx",
             "width": 863,
@@ -315,7 +315,7 @@ export const ARTIST_CONFIG = {
       },
       {
             "id": "work-31",
-            "src": "/assets/gallery/dx-31.jpg",
+            "src": "/assets/gallery/dx-31-v2.jpg",
             "folder": "Ảnh D.x",
             "collection": "dx",
             "width": 900,
@@ -790,11 +790,13 @@ export const ARTIST_CONFIG = {
       FREESHIP: { type: "freeship", value: 0, label: { vi: "Miễn phí giao hàng tiêu chuẩn", en: "Free standard shipping" } },
     },
     payment: {
-      bankId: process.env.BANK_ID || "MB",
-      bankName: process.env.BANK_NAME || "MB Bank",
-      accountNo: process.env.BANK_ACCOUNT_NO || "0168168168",
-      accountName: process.env.BANK_ACCOUNT_NAME || "168 STUDIO DUNG DX",
-      bankConfigured: Boolean(process.env.BANK_ACCOUNT_NO),
+      // M8: bank details come from env (BANK_*) or admin settings only.
+      // No hardcoded fallback account in source.
+      bankId: process.env.BANK_ID || "",
+      bankName: process.env.BANK_NAME || "",
+      accountNo: process.env.BANK_ACCOUNT_NO || "",
+      accountName: process.env.BANK_ACCOUNT_NAME || "",
+      bankConfigured: Boolean(process.env.BANK_ID && process.env.BANK_ACCOUNT_NO),
     },
     categories: [
       { id: "all", label: { en: "All", vi: "Tất cả" } },

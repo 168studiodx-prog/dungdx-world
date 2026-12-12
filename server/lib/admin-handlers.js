@@ -10,11 +10,12 @@ import {
 } from "./notify.js";
 import { getEffectiveShopConfig } from "./order-service.js";
 import {
+  appendAdminAudit,
   getAdminOverrides,
   getStorageMode,
+  listAdminAudit,
   listOrders,
   listUserProfiles,
-  resetStore,
   saveAdminOverrides,
   saveUserProfile,
 } from "./store.js";
@@ -124,6 +125,11 @@ export async function handleAdminCatalog(req, res) {
       return sendJson(res, 400, { ok: false, error: "Loại cập nhật không hợp lệ." });
     }
 
+    await appendAdminAudit({
+      actor: req.adminEmail,
+      action: `catalog.${body.kind}`,
+      detail: String(body.productId || body.code || "").slice(0, 80),
+    });
     const [shopCfg, orders] = await Promise.all([getEffectiveShopConfig(), listOrders()]);
     return sendJson(res, 200, {
       ok: true,
@@ -216,27 +222,6 @@ function aggregateUsers(orders, profiles) {
   });
 }
 
-function summarizeReactions(rawReactions) {
-  const releaseMap = new Map();
-  for (const r of ARTIST_CONFIG.releases || []) {
-    releaseMap.set(r.id, r);
-  }
-  const rows = [];
-  for (const [contentId, counts] of Object.entries(rawReactions || {})) {
-    const total = Object.values(counts || {}).reduce((sum, n) => sum + (Number(n) || 0), 0);
-    if (total <= 0) continue;
-    const rel = releaseMap.get(contentId);
-    rows.push({
-      contentId,
-      title: rel?.title || contentId,
-      year: rel?.year || "",
-      counts,
-      total,
-    });
-  }
-  return rows.sort((a, b) => b.total - a.total);
-}
-
 export async function handleAdminAudience(req, res) {
   if (req.method === "GET") {
     const [orders, profiles] = await Promise.all([
@@ -246,10 +231,8 @@ export async function handleAdminAudience(req, res) {
     const users = aggregateUsers(orders, profiles);
     return sendJson(res, 200, {
       ok: true,
-      waitlist: [],
       users,
       customers: users,
-      reactions: [],
     });
   }
 
@@ -267,6 +250,12 @@ export async function handleAdminAudience(req, res) {
     if (!email || !email.includes("@")) {
       return sendJson(res, 400, { ok: false, error: "Cần email hợp lệ để lưu hồ sơ người dùng." });
     }
+    if (body.role === "admin" && req.adminEmail !== DEFAULT_ADMIN_EMAIL) {
+      return sendJson(res, 403, {
+        ok: false,
+        error: "Chỉ quản trị viên chính mới cấp được quyền admin.",
+      });
+    }
     await saveUserProfile(email, {
       displayName: body.displayName ?? body.name,
       phone: body.phone,
@@ -275,29 +264,20 @@ export async function handleAdminAudience(req, res) {
       status: body.status,
       adminNote: body.adminNote,
     });
+    await appendAdminAudit({
+      actor: req.adminEmail,
+      action: "audience.update",
+      detail: `${email} role=${body.role || "-"} status=${body.status || "-"}`,
+    });
     const [orders, profiles] = await Promise.all([listOrders(), listUserProfiles()]);
     const users = aggregateUsers(orders, profiles);
     return sendJson(res, 200, { ok: true, users });
   }
 
   if (req.method === "DELETE") {
-    if (!assertAdminOrigin(req)) {
-      return sendJson(res, 403, { ok: false, error: "Forbidden origin." });
-    }
-    let body;
-    try {
-      body = await readJsonBody(req);
-    } catch (err) {
-      return sendJson(res, 400, { ok: false, error: err.message });
-    }
-    const email = String(body.email || "").trim().toLowerCase();
-    const topic = String(body.topic || "general").trim();
-    if (!email) {
-      return sendJson(res, 400, { ok: false, error: "Thiếu email cần xoá." });
-    }
-    await removeWaitlistEntry(email, topic);
-    const waitlist = await listWaitlist();
-    return sendJson(res, 200, { ok: true, waitlist });
+    // M7: waitlist feature was removed; this handler used to 500 on
+    // missing imports. Answer cleanly instead.
+    return sendJson(res, 410, { ok: false, error: "Tính năng waitlist đã ngừng." });
   }
 
   return sendJson(res, 405, { ok: false, error: "Method not allowed" });
@@ -393,6 +373,7 @@ export async function handleAdminSettings(req, res) {
       payment: shopCfg.payment,
       notify: publicNotifySummary(notifyCfg),
       diagnostics,
+      auditLog: await listAdminAudit(50),
     });
   }
 
@@ -504,6 +485,11 @@ export async function handleAdminSettings(req, res) {
       return next;
     });
 
+    await appendAdminAudit({
+      actor: req.adminEmail,
+      action: "settings.update",
+      detail: Object.keys(body || {}).join(",").slice(0, 120),
+    });
     const [shopCfg, notifyCfg, diagnostics] = await Promise.all([
       getEffectiveShopConfig(),
       getEffectiveNotifyConfig(),
@@ -594,11 +580,17 @@ export async function handleAdminSettings(req, res) {
     }
 
     if (body.action === "reset_store") {
-      if (body.confirm !== "RESET_ALL_DATA") {
-        return sendJson(res, 400, { ok: false, error: "Thiếu xác nhận reset dữ liệu." });
-      }
-      const result = await resetStore();
-      return sendJson(res, 200, { ok: true, ...result });
+      // M6: wiping the whole store from the admin API is disabled. Data
+      // resets are an operator task on the KV console, with a backup first.
+      await appendAdminAudit({
+        actor: req.adminEmail,
+        action: "settings.reset_store.blocked",
+        detail: "",
+      });
+      return sendJson(res, 410, {
+        ok: false,
+        error: "Tính năng xoá toàn bộ dữ liệu đã bị vô hiệu hoá vì lý do an toàn.",
+      });
     }
 
     return sendJson(res, 400, { ok: false, error: "Hành động không hợp lệ." });

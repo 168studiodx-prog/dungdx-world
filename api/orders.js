@@ -16,16 +16,20 @@ import {
   getDisplayOrderCode,
   getEffectiveShopConfig,
   normalizePhone,
+  toPublicOrder,
 } from "../server/lib/order-service.js";
 import {
   addUserNotification,
   checkRateLimit,
+  claimIdempotencyKey,
+  completeIdempotencyKey,
   getClientIp,
   getOrderById,
   getUserProfile,
   isSessionIdRevoked,
-  listOrders,
+  listOrdersByEmail,
   listUserNotifications,
+  releaseIdempotencyKey,
   saveUserProfile,
   updateOrder,
 } from "../server/lib/store.js";
@@ -90,7 +94,7 @@ export default async function handler(req, res) {
       return sendJson(res, 200, { ok: true, authenticated: false, orders: [] });
     }
 
-    const storedOrders = await listOrders();
+    const storedOrders = await listOrdersByEmail(session.email);
     const byId = new Map();
     for (const order of storedOrders) {
       if (orderBelongsToSession(order, session)) {
@@ -110,7 +114,7 @@ export default async function handler(req, res) {
     const orders = Array.from(byId.values())
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .map((order) => ({
-        ...order,
+        ...toPublicOrder(order),
         vietQr: order.paymentMethod === "bank_transfer" ? buildVietQrInfo(order, shopCfg) : null,
       }));
 
@@ -146,6 +150,7 @@ export default async function handler(req, res) {
         "note",
         "shippingMethod",
         "paymentMethod",
+        "idempotencyKey",
       ])
     ) {
       return sendJson(res, 400, { ok: false, error: "Unexpected fields in request." });
@@ -159,22 +164,21 @@ export default async function handler(req, res) {
       : Array.isArray(body.items)
         ? body.items
         : [];
+    // An explicitly sent promoCode (even empty = cleared at checkout) wins
+    // over the cart cookie; only fall back when the field is absent.
     const promoCode =
-      typeof body.promoCode === "string" && body.promoCode.trim()
+      typeof body.promoCode === "string"
         ? body.promoCode
         : useCart
           ? cartState.promoCode
           : "";
 
+    // M10: guest checkout — session is optional. Guests identify by the
+    // email/phone on the order; the orderId itself is unguessable.
     const session = await readSession(req);
-    if (!session) {
-      return sendJson(res, 401, {
-        ok: false,
-        error: "Vui lòng đăng nhập tài khoản để đặt hàng.",
-      });
-    }
-
-    const savedProfile = await getUserProfile(session.email).catch(() => null);
+    const savedProfile = session
+      ? await getUserProfile(session.email).catch(() => null)
+      : null;
     if (savedProfile?.status === "blocked") {
       return sendJson(res, 403, {
         ok: false,
@@ -184,13 +188,46 @@ export default async function handler(req, res) {
     const rawCustomer = body.customer || {
       name: body.customerName,
       phone: body.phone,
+      email: body.email,
       address: body.address,
       note: body.note,
     };
-    const lockedEmail = String(session.email || "").trim().toLowerCase();
+    const lockedEmail = session
+      ? String(session.email || "").trim().toLowerCase()
+      : String(rawCustomer?.email || "").trim().toLowerCase();
     const effectivePhone = String(
-      rawCustomer?.phone || savedProfile?.phone || session.phone || ""
+      rawCustomer?.phone || savedProfile?.phone || session?.phone || ""
     ).trim();
+
+    // M3: idempotency — a retry with the same key returns the same order.
+    const idempotencyKey =
+      typeof body.idempotencyKey === "string" ? body.idempotencyKey.trim().slice(0, 128) : "";
+    if (idempotencyKey) {
+      const claim = await claimIdempotencyKey(idempotencyKey);
+      if (!claim.claimed && claim.pending) {
+        return sendJson(res, 409, {
+          ok: false,
+          error: "Đơn hàng đang được xử lý, vui lòng đợi trong giây lát.",
+        });
+      }
+      if (!claim.claimed && claim.orderId) {
+        const existing = await getOrderById(claim.orderId).catch(() => null);
+        if (existing) {
+          const shopCfgDup = await getEffectiveShopConfig();
+          return sendJson(res, 200, {
+            ok: true,
+            duplicate: true,
+            order: toPublicOrder(existing),
+            vietQr:
+              existing.paymentMethod === "bank_transfer"
+                ? buildVietQrInfo(existing, shopCfgDup)
+                : null,
+            cart: calculatePricing(cartState.items, "standard", cartState.promoCode, shopCfgDup),
+            orders: [toPublicOrder(existing)],
+          });
+        }
+      }
+    }
 
     try {
       const { order, vietQr } = await createOrder({
@@ -199,17 +236,21 @@ export default async function handler(req, res) {
           name: rawCustomer.name,
           email: lockedEmail,
           phone: effectivePhone,
-          province: "",
+          province: String(rawCustomer.province || "").trim(),
           address: rawCustomer.address,
           note: rawCustomer.note,
         },
         shippingMethod: body.shippingMethod || "standard",
         paymentMethod: body.paymentMethod || "cod",
         promoCode,
-        user: { email: session.email, sub: session.sub },
+        user: session ? { email: session.email, sub: session.sub } : null,
       });
 
-      if (!savedProfile?.phone && effectivePhone) {
+      if (idempotencyKey) {
+        await completeIdempotencyKey(idempotencyKey, order.orderId);
+      }
+
+      if (session && !savedProfile?.phone && effectivePhone) {
         await saveUserProfile(lockedEmail, {
           displayName: rawCustomer.name || savedProfile?.displayName || session.displayName,
           phone: effectivePhone,
@@ -217,10 +258,11 @@ export default async function handler(req, res) {
         }).catch(() => {});
       }
 
+      const publicOrder = toPublicOrder(order);
       const prevOrders = readOrdersCookie(req).filter(
         (o) => o.orderId !== order.orderId
       );
-      const nextOrders = [order, ...prevOrders].slice(0, 10);
+      const nextOrders = [publicOrder, ...prevOrders].slice(0, 10);
       const ordersCookie = serializeCookie(
         ORDERS_COOKIE,
         signToken({ orders: nextOrders }),
@@ -245,7 +287,7 @@ export default async function handler(req, res) {
         201,
         {
           ok: true,
-          order,
+          order: publicOrder,
           vietQr,
           cart: nextCart,
           orders: nextOrders,
@@ -253,6 +295,7 @@ export default async function handler(req, res) {
         { "Set-Cookie": cookiesToSet }
       );
     } catch (err) {
+      if (idempotencyKey) await releaseIdempotencyKey(idempotencyKey);
       return sendJson(res, err.statusCode || 400, { ok: false, error: err.message });
     }
   }
@@ -284,13 +327,9 @@ export default async function handler(req, res) {
     }
 
     const session = await readSession(req);
-    if (!session) {
-      return sendJson(res, 401, {
-        ok: false,
-        error: "Vui lòng đăng nhập để xác nhận đơn hàng.",
-      });
-    }
-    const savedProfile = await getUserProfile(session.email).catch(() => null);
+    const savedProfile = session
+      ? await getUserProfile(session.email).catch(() => null)
+      : null;
     if (savedProfile?.status === "blocked") {
       return sendJson(res, 403, {
         ok: false,
@@ -300,7 +339,12 @@ export default async function handler(req, res) {
 
     const orderId = String(body.orderId || "").trim().toUpperCase();
     const existing = await getOrderById(orderId);
-    if (!existing || !orderBelongsToSession(existing, session)) {
+    // Logged-in owners, or guests proving the order email/phone (M10).
+    const ownsOrder =
+      existing &&
+      ((session && orderBelongsToSession(existing, session)) ||
+        contactMatchesOrder(existing, body.contact));
+    if (!existing || !ownsOrder) {
       return sendJson(res, 404, {
         ok: false,
         error: "Không tìm thấy đơn hàng hợp lệ.",
@@ -320,7 +364,7 @@ export default async function handler(req, res) {
       });
     }
     if (existing.paymentStatus === "paid" || existing.paymentStatus === "awaiting_verification") {
-      return sendJson(res, 200, { ok: true, order: existing });
+      return sendJson(res, 200, { ok: true, order: toPublicOrder(existing) });
     }
 
     const nowIso = new Date().toISOString();
@@ -346,7 +390,7 @@ export default async function handler(req, res) {
     });
 
     const displayCode = getDisplayOrderCode(orderId);
-    await addUserNotification(updated?.userEmail || updated?.email || session.email, {
+    await addUserNotification(updated?.userEmail || updated?.email || session?.email, {
       id: `ord-ck-${orderId}-${Date.now()}`,
       date: nowIso.slice(0, 10),
       createdAt: nowIso,
@@ -367,7 +411,7 @@ export default async function handler(req, res) {
       updated && updated.paymentMethod === "bank_transfer"
         ? buildVietQrInfo(updated, shopCfg2)
         : null;
-    return sendJson(res, 200, { ok: true, order: updated, vietQr });
+    return sendJson(res, 200, { ok: true, order: toPublicOrder(updated), vietQr });
   }
 
   return sendJson(res, 405, { ok: false, error: "Method not allowed" });

@@ -372,7 +372,6 @@ export async function renderAdminPage(container, ctx) {
   function renderOverviewTab(body) {
     const stats = adminState.ordersData?.stats || {};
     const orders = adminState.ordersData?.orders || [];
-    const waitlist = adminState.ordersData?.waitlist || [];
     const series = Array.isArray(stats.dailySeries) ? stats.dailySeries : [];
     const maxRev = Math.max(1, ...series.map((d) => d.revenueVnd || 0));
 
@@ -399,8 +398,8 @@ export async function renderAdminPage(container, ctx) {
           <div class="dx-mono-muted">CHỜ XỬ LÝ / ĐỐI SOÁT CK</div>
         </div>
         <div class="dx-stat-cell">
-          <div class="dx-stat-val">${stats.completedCount || 0} · ${waitlist.length}</div>
-          <div class="dx-mono-muted">HOÀN TẤT · WAITLIST</div>
+          <div class="dx-stat-val">${stats.completedCount || 0}</div>
+          <div class="dx-mono-muted">HOÀN TẤT</div>
         </div>
       </div>
 
@@ -1184,7 +1183,7 @@ export async function renderAdminPage(container, ctx) {
     });
   }
 
-  /* ---------- (05) USERS, WAITLIST & REACTIONS ---------- */
+  /* ---------- (05) USERS ---------- */
   function openUserDrawer(userKey) {
     const users = adminState.audienceData?.users || [];
     const user = users.find((u) => u.key === userKey || u.email === userKey);
@@ -1337,9 +1336,7 @@ export async function renderAdminPage(container, ctx) {
   }
 
   function renderAudienceTab(body) {
-    const waitlist = adminState.audienceData?.waitlist || [];
     const users = adminState.audienceData?.users || adminState.audienceData?.customers || [];
-    const reactions = adminState.audienceData?.reactions || [];
     let userSearch = "";
     let userFilter = "all";
 
@@ -1363,64 +1360,6 @@ export async function renderAdminPage(container, ctx) {
         <div id="aud-usr-host"></div>
       </div>
 
-      <div class="dx-adm-grid-2">
-        <div class="dx-panel">
-          <div class="dx-adm-panel-head">
-            <span class="dx-index">WAITLIST (${waitlist.length})</span>
-            <button type="button" id="aud-export-wl" class="dx-outline-btn" style="padding:6px 12px;font-size:11px;">XUẤT CSV EMAIL</button>
-          </div>
-          ${
-            waitlist.length === 0
-              ? `<p class="dx-card-text">Chưa có email đăng ký Waitlist.</p>`
-              : `<div class="dx-adm-urgent-list">
-                  ${waitlist
-                    .map(
-                      (w) => `
-                        <div class="dx-adm-urgent-row">
-                          <div>
-                            <strong>${escapeHtml(w.email)}</strong>
-                            <div class="dx-mono-muted">${escapeHtml(w.topic || "general")} · ${escapeHtml(
-                        new Date(w.subscribedAt).toLocaleDateString("vi-VN")
-                      )}</div>
-                          </div>
-                          <button type="button" class="dx-outline-btn" data-del-wl-email="${escapeHtml(
-                            w.email
-                          )}" data-del-wl-topic="${escapeHtml(
-                        w.topic || "general"
-                      )}" style="padding:5px 10px;font-size:11px;">XOÁ</button>
-                        </div>
-                      `
-                    )
-                    .join("")}
-                </div>`
-          }
-        </div>
-
-        <div class="dx-panel">
-          <div class="dx-index" style="margin-bottom:12px;">REACTIONS ÂM NHẠC (${reactions.length})</div>
-          ${
-            reactions.length === 0
-              ? `<p class="dx-card-text">Chưa có lượt tương tác nào được ghi nhận.</p>`
-              : `<div class="dx-adm-urgent-list">
-                  ${reactions
-                    .map(
-                      (r) => `
-                        <div class="dx-adm-urgent-row">
-                          <div>
-                            <strong>${escapeHtml(loc(r.title, "vi"))}</strong>
-                            <div class="dx-mono-muted">${Object.entries(r.counts || {})
-                              .map(([k, v]) => `${k}: ${v}`)
-                              .join(" · ")}</div>
-                          </div>
-                          <strong style="color:var(--dx-accent);">${r.total}</strong>
-                        </div>
-                      `
-                    )
-                    .join("")}
-                </div>`
-          }
-        </div>
-      </div>
     `;
 
     const paintUsers = () => {
@@ -1522,27 +1461,6 @@ export async function renderAdminPage(container, ctx) {
           u.lastOrderAt || u.updatedAt || "",
         ])
       );
-    });
-
-    body.querySelector("#aud-export-wl")?.addEventListener("click", () => {
-      downloadCsv(
-        `dx-waitlist-${new Date().toISOString().slice(0, 10)}.csv`,
-        ["Email", "Topic", "SubscribedAt"],
-        waitlist.map((w) => [w.email, w.topic || "general", w.subscribedAt])
-      );
-    });
-
-    body.querySelectorAll("[data-del-wl-email]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        try {
-          const res = await api.adminDeleteWaitlist(btn.dataset.delWlEmail, btn.dataset.delWlTopic);
-          adminState.audienceData.waitlist = res.waitlist || [];
-          renderAudienceTab(body);
-          showToast("Đã xoá email khỏi Waitlist.");
-        } catch (err) {
-          showToast(err.message || "Không thể xoá email.", true);
-        }
-      });
     });
 
     paintUsers();

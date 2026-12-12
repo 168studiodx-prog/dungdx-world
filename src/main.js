@@ -1,6 +1,7 @@
+import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/main.css";
-import { api, escapeHtml, loc, lockViewportZoom, sanitizeUrl } from "./lib/api.js";
+import { api, escapeHtml, loc, sanitizeUrl } from "./lib/api.js";
 import { mountHeroShader } from "./motion/hero-shader.js";
 import {
   initHeroParallax,
@@ -391,7 +392,11 @@ function hydrateHome() {
   const videoEl = document.getElementById("dx-hero-video");
   const reducedMotion =
     window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (videoEl && data.artist?.heroVideoUrl && !reducedMotion) {
+  // M13: the 4.3MB hero video is poster-only on save-data / slow networks.
+  const conn = navigator.connection || {};
+  const slowNetwork =
+    conn.saveData === true || ["slow-2g", "2g", "3g"].includes(conn.effectiveType || "");
+  if (videoEl && data.artist?.heroVideoUrl && !reducedMotion && !slowNetwork) {
     if (videoEl.getAttribute("src") !== data.artist.heroVideoUrl) {
       videoEl.src = data.artist.heroVideoUrl;
       videoEl.addEventListener("canplay", () => {
@@ -1296,7 +1301,6 @@ function initFooterWordmarkFX() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  lockViewportZoom();
   if ("scrollRestoration" in window.history) {
     window.history.scrollRestoration = "manual";
   }

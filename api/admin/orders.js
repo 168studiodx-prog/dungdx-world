@@ -9,8 +9,24 @@ import {
   handleAdminSettings,
 } from "../../server/lib/admin-handlers.js";
 import { readJsonBody, sendJson } from "../../server/lib/api-utils.js";
-import { getDisplayOrderCode } from "../../server/lib/order-service.js";
-import { addUserNotification, checkRateLimit, getClientIp, listOrders, updateOrder } from "../../server/lib/store.js";
+import {
+  getDisplayOrderCode,
+  getEffectiveShopConfig,
+  getProduct,
+} from "../../server/lib/order-service.js";
+import {
+  addUserNotification,
+  appendAdminAudit,
+  checkRateLimit,
+  claimIdempotencyKey,
+  completeIdempotencyKey,
+  getClientIp,
+  listOrders,
+  deleteIdempotencyKey,
+  reserveStock,
+  restoreStock,
+  updateOrder,
+} from "../../server/lib/store.js";
 
 const VALID_STATUSES = new Set([
   "pending",
@@ -122,6 +138,8 @@ export default async function handler(req, res) {
     });
   }
 
+  req.adminEmail = String(authCtx.session?.email || "").trim().toLowerCase();
+
   const rl = await checkRateLimit(`admin_api:${getClientIp(req)}`, 120, 60);
   if (!rl.allowed) {
     return sendJson(res, 429, { ok: false, error: "Too many requests." });
@@ -136,7 +154,6 @@ export default async function handler(req, res) {
     return sendJson(res, 200, {
       ok: true,
       orders,
-      waitlist: [],
       stats: computeStats(orders),
     });
   }
@@ -168,8 +185,12 @@ export default async function handler(req, res) {
     }
 
     const nowIso = new Date().toISOString();
+    let prevStatusSeen = "";
+    let prevStockRestored = false;
     const updated = await updateOrder(orderId, (order) => {
       const prevStatus = order.status;
+      prevStatusSeen = prevStatus;
+      prevStockRestored = Boolean(order.stockRestored);
       const prevPayment = order.paymentStatus;
       if (nextStatus) order.status = nextStatus;
       if (nextPayment) order.paymentStatus = nextPayment;
@@ -191,7 +212,8 @@ export default async function handler(req, res) {
         order.statusHistory.push({
           status: order.status,
           at: nowIso,
-          note: order.adminNote || parts.join(" · "),
+          // H3: adminNote is internal — never copy it into customer-visible history.
+          note: parts.join(" · "),
         });
       }
       return order;
@@ -200,6 +222,47 @@ export default async function handler(req, res) {
     if (!updated) {
       return sendJson(res, 404, { ok: false, error: "Không tìm thấy đơn hàng." });
     }
+
+    // H2: cancelling restores stock exactly once (claim-guarded, so a
+    // repeated/concurrent cancel cannot double-restore). Un-cancelling
+    // re-reserves best-effort.
+    const stockItems = (updated.items || []).map((it) => ({
+      productId: it.productId,
+      quantity: it.quantity,
+    }));
+    if (prevStatusSeen !== "cancelled" && updated.status === "cancelled" && !prevStockRestored) {
+      const claim = await claimIdempotencyKey(`stock-restore:${orderId}`);
+      if (claim.claimed) {
+        await restoreStock(stockItems).catch(() => {});
+        await updateOrder(orderId, (o) => {
+          o.stockRestored = true;
+          return o;
+        }).catch(() => {});
+        await completeIdempotencyKey(`stock-restore:${orderId}`, orderId);
+      }
+    } else if (prevStatusSeen === "cancelled" && updated.status !== "cancelled" && prevStockRestored) {
+      const shopCfg = await getEffectiveShopConfig().catch(() => null);
+      const reserveItems = stockItems
+        .map((it) => ({
+          ...it,
+          baseStock: shopCfg ? getProduct(it.productId, shopCfg)?.stock : undefined,
+        }))
+        .filter((it) => typeof it.baseStock === "number");
+      const ok = reserveItems.length === 0 || (await reserveStock(reserveItems).catch(() => false));
+      if (ok) {
+        await updateOrder(orderId, (o) => {
+          o.stockRestored = false;
+          return o;
+        }).catch(() => {});
+        await deleteIdempotencyKey(`stock-restore:${orderId}`).catch(() => {});
+      }
+    }
+
+    await appendAdminAudit({
+      actor: req.adminEmail,
+      action: "order.update",
+      detail: `${orderId} status=${updated.status} payment=${updated.paymentStatus}`,
+    });
 
     const latestHist = updated.statusHistory?.[updated.statusHistory.length - 1];
     const targetEmail = updated.userEmail || updated.email;

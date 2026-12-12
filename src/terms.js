@@ -1,8 +1,8 @@
+import "./styles/fonts.css";
 import "./styles/tokens.css";
 import "./styles/main.css";
-import { api, lockViewportZoom } from "./lib/api.js";
+import { api } from "./lib/api.js";
 
-lockViewportZoom();
 
 function resolveUiLang(params) {
   const queryLang = params.get("lang");

@@ -80,6 +80,10 @@ export default async function handler(req, res) {
     if (!userRes.ok || !profile.email) {
       return redirect(res, "/my?oauth_error=userinfo_failed", clearStateCookie);
     }
+    // M5: admin identity is email-based, so the email must be verified.
+    if (profile.email_verified !== true) {
+      return redirect(res, "/my?oauth_error=email_not_verified", clearStateCookie);
+    }
 
     const existingSession = verifyToken(cookies[SESSION_COOKIE]);
     const email = String(profile.email).toLowerCase();

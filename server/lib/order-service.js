@@ -6,7 +6,8 @@ import {
   addUserNotification,
   getAdminOverrides,
   listOrders,
-  saveAdminOverrides,
+  reserveStock,
+  restoreStock,
   saveOrder,
 } from "./store.js";
 
@@ -66,13 +67,14 @@ export async function getEffectiveShopConfig() {
     ...(overrides.shipping || {}),
   };
 
-  const payment = {
-    ...(baseShop.payment || {}),
-    ...(overrides.payment || {}),
-  };
-  if (overrides.payment && (overrides.payment.bankId || overrides.payment.accountNo)) {
-    payment.bankConfigured = true;
-  }
+  // M8: once admin saves payment settings they replace config wholesale, so
+  // clearing the bank fields means "not configured" instead of silently
+  // falling back to a hardcoded account.
+  const payment =
+    overrides.payment && typeof overrides.payment === "object"
+      ? { ...overrides.payment }
+      : { ...(baseShop.payment || {}) };
+  payment.bankConfigured = Boolean(payment.bankId && payment.accountNo);
 
   return {
     ...baseShop,
@@ -91,9 +93,12 @@ export async function getEffectiveSiteData() {
   const notifications = Array.isArray(overrides.notifications)
     ? overrides.notifications.filter((n) => n && n.active !== false)
     : ARTIST_CONFIG.notifications || [];
+  // H1: promo codes are secrets — never ship them to anonymous clients.
+  // Checkout validates codes server-side via /api/cart quote.
+  const { promoCodes: _promoCodes, ...publicShop } = shop;
   return {
     ...ARTIST_CONFIG,
-    shop,
+    shop: publicShop,
     notifications,
   };
 }
@@ -124,20 +129,46 @@ export function calculatePricing(
   shopCfg = ARTIST_CONFIG.shop
 ) {
   const items = [];
+  const warnings = [];
   let subtotalVnd = 0;
   let totalQuantity = 0;
   const remainingStock = new Map();
 
   for (const entry of Array.isArray(rawItems) ? rawItems.slice(0, 30) : []) {
     const product = getProduct(entry.productId, shopCfg);
-    if (!product || product.inStock === false || product.comingSoon === true) continue;
-    let qty = Math.max(1, Math.min(20, Math.trunc(Number(entry.quantity) || 1)));
+    const requestedQty = Math.max(1, Math.min(20, Math.trunc(Number(entry.quantity) || 1)));
+    if (!product || product.inStock === false || product.comingSoon === true) {
+      warnings.push({
+        productId: String(entry.productId || ""),
+        type: product?.comingSoon === true ? "coming_soon" : "unavailable",
+        requested: requestedQty,
+        applied: 0,
+      });
+      continue;
+    }
+    let qty = requestedQty;
     if (typeof product.stock === "number" && Number.isFinite(product.stock)) {
       const avail = remainingStock.has(product.id)
         ? remainingStock.get(product.id)
         : Math.max(0, Math.trunc(product.stock));
-      if (avail <= 0) continue;
+      if (avail <= 0) {
+        warnings.push({
+          productId: product.id,
+          type: "out_of_stock",
+          requested: requestedQty,
+          applied: 0,
+        });
+        continue;
+      }
       qty = Math.min(qty, avail);
+      if (qty < requestedQty) {
+        warnings.push({
+          productId: product.id,
+          type: "quantity_clamped",
+          requested: requestedQty,
+          applied: qty,
+        });
+      }
       remainingStock.set(product.id, avail - qty);
     }
     const size = product.sizes.includes(entry.size) ? entry.size : product.sizes[0];
@@ -206,8 +237,21 @@ export function calculatePricing(
 
   const totalVnd = Math.max(0, subtotalVnd - discountVnd + shippingFeeVnd);
 
+  let promoStatus = null;
+  if (code) {
+    let reason = "applied";
+    if (!promoDef) reason = "not_found";
+    else if (promoDef.enabled === false) reason = "disabled";
+    else if (isExpired) reason = "expired";
+    else if (items.length === 0) reason = "empty_cart";
+    else if (subtotalVnd < (Number(promoDef.minSubtotalVnd) || 0)) reason = "min_subtotal";
+    else if (!appliedPromo) reason = "not_applicable";
+    promoStatus = { code, applied: Boolean(appliedPromo), reason };
+  }
+
   return {
     items,
+    warnings,
     totalQuantity,
     subtotalVnd,
     discountVnd,
@@ -215,7 +259,99 @@ export function calculatePricing(
     shippingFeeVnd,
     totalVnd,
     appliedPromo,
+    promoStatus,
     currency: "VND",
+  };
+}
+
+const PROMO_ERRORS = {
+  not_found: "Mã ưu đãi không hợp lệ.",
+  disabled: "Mã ưu đãi đã bị tắt.",
+  expired: "Mã ưu đãi đã hết hạn.",
+  min_subtotal: "Đơn hàng chưa đạt giá trị tối thiểu để dùng mã này.",
+  max_uses: "Mã ưu đãi đã hết lượt sử dụng.",
+  empty_cart: "Giỏ hàng đang trống nên chưa áp dụng được mã.",
+  not_applicable: "Mã ưu đãi không áp dụng được cho đơn này.",
+};
+
+// M2: full server-side promo validation, including maxUses.
+export async function validatePromoCode(shopCfg, rawCode, subtotalVnd, itemCount) {
+  const code = String(rawCode || "").trim().toUpperCase();
+  if (!code) return { ok: true, code: "", error: "" };
+  const def = shopCfg?.promoCodes?.[code];
+  let reason = "";
+  if (!def) reason = "not_found";
+  else if (def.enabled === false) reason = "disabled";
+  else if (
+    def.expiresAt &&
+    Date.now() > new Date(`${String(def.expiresAt).slice(0, 10)}T23:59:59.999Z`).getTime()
+  )
+    reason = "expired";
+  else if (itemCount === 0) reason = "empty_cart";
+  else if (subtotalVnd < (Number(def.minSubtotalVnd) || 0)) reason = "min_subtotal";
+  else if (Number(def.maxUses) > 0) {
+    const existingOrders = await listOrders();
+    const usedCount = existingOrders.filter(
+      (o) => o.status !== "cancelled" && String(o.promoCode || "").toUpperCase() === code
+    ).length;
+    if (usedCount >= Number(def.maxUses)) reason = "max_uses";
+  }
+  return reason
+    ? { ok: false, code, error: PROMO_ERRORS[reason] || PROMO_ERRORS.not_applicable, reason }
+    : { ok: true, code, error: "" };
+}
+
+// Server-authoritative quote for checkout (M2): totals + promo error + warnings.
+export async function quotePricing(rawItems, promoCode = "") {
+  const shopCfg = await getEffectiveShopConfig();
+  const pricing = calculatePricing(rawItems, "standard", promoCode, shopCfg);
+  const validation = await validatePromoCode(
+    shopCfg,
+    promoCode,
+    pricing.subtotalVnd,
+    pricing.items.length
+  );
+  return {
+    pricing,
+    promoError: validation.ok ? "" : validation.error,
+    shopCfg,
+  };
+}
+
+// H3: whitelist of order fields safe to return to the customer.
+export function toPublicOrder(order) {
+  if (!order || typeof order !== "object") return order;
+  const adminNote = String(order.adminNote || "");
+  return {
+    orderId: order.orderId,
+    createdAt: order.createdAt,
+    updatedAt: order.updatedAt,
+    status: order.status,
+    paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus,
+    customerName: order.customerName,
+    email: order.email,
+    phone: order.phone,
+    province: order.province || "",
+    address: order.address,
+    note: order.note || "",
+    items: order.items || [],
+    subtotalVnd: order.subtotalVnd,
+    discountVnd: order.discountVnd,
+    promoCode: order.promoCode || "",
+    shippingMethod: order.shippingMethod,
+    shippingFeeVnd: order.shippingFeeVnd,
+    totalVnd: order.totalVnd,
+    currency: order.currency || "VND",
+    trackingCode: order.trackingCode || "",
+    statusHistory: (Array.isArray(order.statusHistory) ? order.statusHistory : []).map(
+      (h) => ({
+        status: h.status,
+        at: h.at,
+        // Legacy entries sometimes copied adminNote into the history note.
+        note: adminNote && h.note === adminNote ? "" : h.note || "",
+      })
+    ),
   };
 }
 
@@ -223,7 +359,7 @@ export function getShortOrderCode(orderId) {
   const clean = String(orderId || "")
     .replace(/[^A-Z0-9]/gi, "")
     .toUpperCase();
-  const tail = clean.slice(-4) || "0000";
+  const tail = clean.slice(-8) || "00000000";
   return `DX${tail}`;
 }
 
@@ -236,18 +372,22 @@ export function getDisplayOrderCode(orderId) {
 
 export function buildVietQrInfo(order, shopCfg = ARTIST_CONFIG.shop) {
   const pay = shopCfg?.payment || {};
-  const bankId = pay.bankId || "MB";
-  const accountNo = pay.accountNo || "0168168168";
-  const accountName = pay.accountName || "168 STUDIO DUNG DX";
-  const bankName = pay.bankName || "MB Bank";
+  // M8: no hardcoded fallback account — unconfigured means no QR, loudly.
+  const bankId = String(pay.bankId || "").trim();
+  const accountNo = String(pay.accountNo || "").trim();
+  const accountName = String(pay.accountName || "").trim();
+  const bankName = String(pay.bankName || "").trim();
+  const bankConfigured = Boolean(bankId && accountNo);
   const transferMemo = getShortOrderCode(order.orderId);
   const amount = Math.max(0, Number(order.totalVnd) || 0);
 
-  const qrUrl = `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(
-    accountNo
-  )}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(
-    transferMemo
-  )}&accountName=${encodeURIComponent(accountName)}`;
+  const qrUrl = bankConfigured
+    ? `https://img.vietqr.io/image/${encodeURIComponent(bankId)}-${encodeURIComponent(
+        accountNo
+      )}-compact2.png?amount=${amount}&addInfo=${encodeURIComponent(
+        transferMemo
+      )}&accountName=${encodeURIComponent(accountName)}`
+    : "";
 
   return {
     bankId,
@@ -257,7 +397,7 @@ export function buildVietQrInfo(order, shopCfg = ARTIST_CONFIG.shop) {
     transferMemo,
     amountVnd: amount,
     qrUrl,
-    bankConfigured: Boolean(pay.bankConfigured),
+    bankConfigured,
   };
 }
 
@@ -279,21 +419,26 @@ export async function createOrder({
   user = null,
 }) {
   const shopCfg = await getEffectiveShopConfig();
-  let effectivePromo = promoCode;
-  const normCode = String(promoCode || "").trim().toUpperCase();
-  const promoCfg = normCode ? shopCfg?.promoCodes?.[normCode] : null;
-  if (promoCfg && Number(promoCfg.maxUses) > 0) {
-    const existingOrders = await listOrders();
-    const usedCount = existingOrders.filter(
-      (o) => o.status !== "cancelled" && String(o.promoCode || "").toUpperCase() === normCode
-    ).length;
-    if (usedCount >= Number(promoCfg.maxUses)) {
-      effectivePromo = "";
-    }
-  }
-  const pricing = calculatePricing(rawItems, shippingMethod, effectivePromo, shopCfg);
+  const pricing = calculatePricing(rawItems, shippingMethod, promoCode, shopCfg);
   if (pricing.items.length === 0) {
-    const err = new Error("Giỏ hàng của bạn đang trống.");
+    const hasRequested = Array.isArray(rawItems) && rawItems.length > 0;
+    const err = new Error(
+      hasRequested
+        ? "Sản phẩm trong giỏ đã hết hàng hoặc ngừng bán. Vui lòng kiểm tra lại giỏ hàng."
+        : "Giỏ hàng của bạn đang trống."
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+  // M2: an invalid/exhausted promo is an explicit error, never a silent drop.
+  const promoValidation = await validatePromoCode(
+    shopCfg,
+    promoCode,
+    pricing.subtotalVnd,
+    pricing.items.length
+  );
+  if (!promoValidation.ok) {
+    const err = new Error(promoValidation.error);
     err.statusCode = 400;
     throw err;
   }
@@ -364,7 +509,34 @@ export async function createOrder({
     ],
   };
 
-  await saveOrder(order);
+  const trackedItems = pricing.items
+    .filter((it) => {
+      const p = getProduct(it.productId, shopCfg);
+      return typeof p?.stock === "number" && Number.isFinite(p.stock);
+    })
+    .map((it) => ({
+      productId: it.productId,
+      quantity: it.quantity,
+      baseStock: getProduct(it.productId, shopCfg)?.stock,
+    }));
+  if (trackedItems.length > 0) {
+    const reserved = await reserveStock(trackedItems);
+    if (!reserved) {
+      const err = new Error(
+        "Tồn kho vừa thay đổi và không còn đủ số lượng. Vui lòng kiểm tra lại giỏ hàng."
+      );
+      err.statusCode = 409;
+      throw err;
+    }
+    order.stockReserved = true;
+  }
+
+  try {
+    await saveOrder(order);
+  } catch (err) {
+    if (trackedItems.length > 0) await restoreStock(trackedItems).catch(() => {});
+    throw err;
+  }
 
   const displayCode = getDisplayOrderCode(orderId);
   await addUserNotification(user?.email || email, {
@@ -386,31 +558,13 @@ export async function createOrder({
     href: "/orders",
   }).catch(() => {});
 
-  // Decrement stock if tracked in adminOverrides
-  const trackedItems = pricing.items.filter((it) => {
-    const p = getProduct(it.productId, shopCfg);
-    return typeof p?.stock === "number" && Number.isFinite(p.stock);
-  });
-  if (trackedItems.length > 0) {
-    await saveAdminOverrides((cur) => {
-      const products = { ...(cur.products || {}) };
-      for (const it of trackedItems) {
-        const curProd = products[it.productId] || {};
-        const pCfg = getProduct(it.productId, shopCfg);
-        const curStock = typeof curProd.stock === "number" ? curProd.stock : pCfg?.stock ?? 0;
-        const nextStock = Math.max(0, curStock - it.quantity);
-        products[it.productId] = {
-          ...curProd,
-          stock: nextStock,
-          inStock: nextStock > 0 ? curProd.inStock !== false : false,
-        };
-      }
-      return { ...cur, products };
-    }).catch(() => {});
-  }
-
   const vietQr = normalizedPayment === "bank_transfer" ? buildVietQrInfo(order, shopCfg) : null;
-  await notifyNewOrder(order);
+  // M3: notify must not block the order response for up to 5s. Give it a
+  // short window; the order is already saved either way.
+  await Promise.race([
+    notifyNewOrder(order).catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, 1200)),
+  ]);
 
   return { order, vietQr };
 }

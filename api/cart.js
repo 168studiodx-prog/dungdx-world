@@ -13,7 +13,10 @@ import {
   calculatePricing,
   getEffectiveShopConfig,
   getProduct,
+  quotePricing,
   resolveProductColor,
+  toPublicOrder,
+  validatePromoCode,
 } from "../server/lib/order-service.js";
 import { checkRateLimit, getClientIp, getOrderById, isSessionIdRevoked } from "../server/lib/store.js";
 
@@ -78,7 +81,8 @@ async function syncOrdersFromStore(req) {
       }
     })
   );
-  return results.filter(Boolean);
+  // H3: never return internal fields (adminNote etc.) to customers.
+  return results.filter(Boolean).map((o) => toPublicOrder(o));
 }
 
 export default async function handler(req, res) {
@@ -106,13 +110,22 @@ export default async function handler(req, res) {
     } catch {
       return sendJson(res, 400, { ok: false, error: "Invalid request body." });
     }
-    if (hasUnexpectedFields(body, ["action", "productId", "size", "color", "quantity", "promoCode"])) {
+    if (hasUnexpectedFields(body, ["action", "productId", "size", "color", "quantity", "promoCode", "items"])) {
       return sendJson(res, 400, { ok: false, error: "Unexpected fields in request." });
     }
 
     const action = body.action || "add";
     let items = readCart(req);
     let promoCode = readPromo(req);
+
+    // M2: server-authoritative checkout quote. No cookie mutation, so
+    // buy-now can quote its own items without touching the saved cart.
+    if (action === "quote") {
+      const quoteItems = Array.isArray(body.items) ? body.items : items;
+      const quotePromo = typeof body.promoCode === "string" ? body.promoCode : promoCode;
+      const { pricing, promoError } = await quotePricing(quoteItems, quotePromo);
+      return sendJson(res, 200, { ok: true, cart: pricing, promoError });
+    }
 
     if (action === "add") {
       const product = getProduct(body.productId, shopCfg);
@@ -181,15 +194,19 @@ export default async function handler(req, res) {
       promoCode = "";
     } else if (action === "applyPromo") {
       const candidate = String(body.promoCode || "").trim().toUpperCase();
-      const promoDef = candidate ? shopCfg?.promoCodes?.[candidate] : null;
       if (!candidate) {
         promoCode = "";
-      } else if (!promoDef || promoDef.enabled === false) {
-        return sendJson(res, 400, {
-          ok: false,
-          error: "Mã ưu đãi không hợp lệ hoặc đã hết hạn.",
-        });
       } else {
+        const basePricing = calculatePricing(items, "standard", "", shopCfg);
+        const validation = await validatePromoCode(
+          shopCfg,
+          candidate,
+          basePricing.subtotalVnd,
+          basePricing.items.length
+        );
+        if (!validation.ok) {
+          return sendJson(res, 400, { ok: false, error: validation.error });
+        }
         promoCode = candidate;
       }
     } else {

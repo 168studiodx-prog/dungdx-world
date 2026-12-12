@@ -76,6 +76,15 @@ function buildOrderStatusTimeline(order, lang) {
 
 export function renderVietQrSection(order, vietQr, lang, onUpdated) {
   if (!vietQr || order.paymentMethod !== "bank_transfer") return "";
+  if (!vietQr.bankConfigured) {
+    const warn = document.createElement("div");
+    warn.className = "dx-status-msg is-error";
+    warn.textContent =
+      lang === "vi"
+        ? "Thông tin chuyển khoản VietQR chưa được cấu hình. Vui lòng liên hệ 168 Studio để được hướng dẫn thanh toán, hoặc chọn COD."
+        : "VietQR bank details are not configured yet. Please contact 168 Studio for payment instructions, or choose COD.";
+    return warn;
+  }
   const wrap = document.createElement("div");
   wrap.className = "dx-vietqr-box";
   wrap.innerHTML = `
@@ -300,7 +309,10 @@ export function renderProductDetail(container, productId, ctx) {
   let selectedSize = sizes[0];
   let selectedColor = colors[0] || null;
   let quantity = 1;
-  const soldOut = item.inStock === false;
+  const comingSoon = item.comingSoon === true;
+  const soldOut = item.inStock === false || comingSoon;
+  const stockCount =
+    typeof item.stock === "number" && Number.isFinite(item.stock) ? item.stock : null;
 
   const topBar = document.createElement("div");
   topBar.style.cssText =
@@ -358,6 +370,35 @@ export function renderProductDetail(container, productId, ctx) {
 
         <h2 class="dx-page-title dx-keep-case dx-pdp-title">${escapeHtml(loc(item.name, ctx.lang))}</h2>
         <div class="dx-pdp-price">${escapeHtml(formatVnd(item.priceVnd))}</div>
+        ${
+          item.badge
+            ? `<span class="dx-badge-tag is-red" style="margin-top:8px;">${escapeHtml(loc(item.badge, ctx.lang))}</span>`
+            : ""
+        }
+        ${
+          item.description
+            ? `<p class="dx-card-text" style="margin-top:10px;">${escapeHtml(loc(item.description, ctx.lang))}</p>`
+            : ""
+        }
+        <div class="dx-mono-muted" style="margin-top:8px;">
+          ${
+            comingSoon
+              ? isVi
+                ? "Sắp ra mắt — chưa mở bán"
+                : "Coming soon — not on sale yet"
+              : soldOut
+              ? isVi
+                ? "Hết hàng"
+                : "Sold out"
+              : stockCount !== null && stockCount <= 10
+              ? isVi
+                ? `Còn hàng · chỉ còn ${stockCount} sản phẩm`
+                : `In stock · only ${stockCount} left`
+              : isVi
+              ? "Còn hàng"
+              : "In stock"
+          }
+        </div>
       </div>
 
       <div class="dx-pdp-controls">
@@ -402,12 +443,25 @@ export function renderProductDetail(container, productId, ctx) {
 
       <div class="dx-pdp-actions">
         <button type="button" class="dx-btn-red" id="dx-pdp-buy-now" ${soldOut ? "disabled" : ""}>
-          ${isVi ? "MUA NGAY →" : "BUY NOW →"}
+          ${
+            comingSoon
+              ? isVi
+                ? "SẮP RA MẮT"
+                : "COMING SOON"
+              : soldOut
+              ? isVi
+                ? "HẾT HÀNG"
+                : "SOLD OUT"
+              : isVi
+              ? "MUA NGAY →"
+              : "BUY NOW →"
+          }
         </button>
         <button type="button" class="dx-outline-btn" id="dx-pdp-add" ${soldOut ? "disabled" : ""}>
           ${isVi ? "THÊM VÀO GIỎ" : "ADD TO CART"}
         </button>
       </div>
+      <div id="dx-pdp-feedback"></div>
 
       ${
         Array.isArray(item.specs) && item.specs.length > 0
@@ -430,6 +484,34 @@ export function renderProductDetail(container, productId, ctx) {
             </div>`
           : ""
       }
+
+      <div class="dx-pdp-specs">
+        <div class="dx-index" style="margin-bottom:8px;">${
+          isVi ? "GIAO HÀNG · THANH TOÁN · ĐỔI TRẢ" : "SHIPPING · PAYMENT · RETURNS"
+        }</div>
+        <div class="dx-card-text" style="display:flex;flex-direction:column;gap:6px;">
+          ${
+            item.shippingPolicy
+              ? `<div>${escapeHtml(loc(item.shippingPolicy, ctx.lang))}</div>`
+              : ""
+          }
+          <div>${
+            isVi
+              ? "Thanh toán: chuyển khoản VietQR hoặc COD (thanh toán khi nhận hàng)."
+              : "Payment: VietQR bank transfer or COD (cash on delivery)."
+          }</div>
+          <div>${
+            isVi
+              ? "Đổi trả: liên hệ 168 Studio qua email 168studiodx@gmail.com kèm mã đơn hàng để được hỗ trợ."
+              : "Returns: contact 168 Studio at 168studiodx@gmail.com with your order code."
+          }</div>
+          ${
+            Array.isArray(item.care) && item.care.length > 0
+              ? `<div>${item.care.map((c) => escapeHtml(loc(c, ctx.lang))).join(" ")}</div>`
+              : ""
+          }
+        </div>
+      </div>
     </div>
   `;
   container.appendChild(layout);
@@ -472,18 +554,29 @@ export function renderProductDetail(container, productId, ctx) {
     qtyEl.textContent = String(quantity);
   });
   layout.querySelector("#dx-pdp-plus").addEventListener("click", () => {
-    quantity = Math.min(10, quantity + 1);
+    const cap = stockCount !== null ? Math.max(1, Math.min(10, stockCount)) : 10;
+    quantity = Math.min(cap, quantity + 1);
     qtyEl.textContent = String(quantity);
   });
 
   async function handleAdd(goCheckout) {
-    await ctx.cartAction({
-      action: "add",
-      productId: item.id,
-      size: selectedSize,
-      color: selectedColor?.id || "",
-      quantity,
-    });
+    const fb = layout.querySelector("#dx-pdp-feedback");
+    try {
+      await ctx.cartAction({
+        action: "add",
+        productId: item.id,
+        size: selectedSize,
+        color: selectedColor?.id || "",
+        quantity,
+      });
+    } catch (err) {
+      if (fb) {
+        fb.className = "dx-status-msg is-error";
+        fb.textContent =
+          err.message || (isVi ? "Không thể thêm vào giỏ." : "Could not add to cart.");
+      }
+      return;
+    }
     if (goCheckout) {
       ctx.navigate("/checkout");
     } else {
@@ -687,20 +780,21 @@ export function renderCheckoutPage(container, ctx) {
     ctx.state.buyNow && Array.isArray(ctx.state.buyNow.items) && ctx.state.buyNow.items.length > 0
   );
   const cart = isBuyNow ? ctx.state.buyNow : ctx.state.cart || { items: [], subtotalVnd: 0 };
+  const isVi = ctx.lang === "vi";
   if (!cart.items || cart.items.length === 0) {
     container.innerHTML = `
       <div class="dx-page-header">
         <div>
           <div class="dx-section-kicker"><span class="dx-index">(CHECKOUT)</span></div>
-          <h2 class="dx-page-title">${ctx.lang === "vi" ? "THANH TOÁN" : "CHECKOUT"}</h2>
+          <h2 class="dx-page-title">${isVi ? "THANH TOÁN" : "CHECKOUT"}</h2>
         </div>
       </div>
       <div class="dx-panel" style="max-width:520px;">
         <p class="dx-card-text" style="margin-bottom:16px;">${
-          ctx.lang === "vi" ? "Giỏ hàng của bạn đang trống." : "Your cart is empty."
+          isVi ? "Giỏ hàng của bạn đang trống." : "Your cart is empty."
         }</p>
         <a href="/shop" class="dx-btn-red" data-route="/shop">${
-          ctx.lang === "vi" ? "QUAY LẠI THỜI TRANG" : "BACK TO FASHION"
+          isVi ? "QUAY LẠI THỜI TRANG" : "BACK TO FASHION"
         }</a>
       </div>
     `;
@@ -713,28 +807,27 @@ export function renderCheckoutPage(container, ctx) {
 
   const shippingMethod = "standard";
   let paymentMethod = "bank_transfer";
-  let promoCode = cart.appliedPromo?.code || "";
+  const user = ctx.state.user || null;
 
-  const shipCfg = ctx.siteData?.shop?.shipping || {
-    standardFeeVnd: 30000,
-    freeThresholdVnd: 1000000,
+  // M2: totals always come from the server quote, never local promo math
+  // (promo definitions are no longer shipped to the client, H1).
+  const itemsPayload = cart.items.map((i) => ({
+    productId: i.productId,
+    size: i.size,
+    color: i.color || "",
+    quantity: i.quantity,
+  }));
+  let quote = {
+    items: cart.items,
+    subtotalVnd: cart.subtotalVnd || 0,
+    discountVnd: cart.discountVnd || 0,
+    shippingFeeVnd: cart.shippingFeeVnd ?? null,
+    totalVnd: cart.totalVnd ?? null,
+    appliedPromo: cart.appliedPromo || null,
+    warnings: cart.warnings || [],
   };
-  const promoDefs = ctx.siteData?.shop?.promoCodes || {};
-
-  function computeLocalSummary() {
-    const subtotal = cart.subtotalVnd || 0;
-    let shipFee = Number(shipCfg.standardFeeVnd) || 0;
-    if (shipCfg.freeThresholdVnd > 0 && subtotal >= shipCfg.freeThresholdVnd) shipFee = 0;
-
-    let discount = 0;
-    const def = promoDefs[promoCode.toUpperCase()];
-    if (def) {
-      if (def.type === "percent") discount = Math.round((subtotal * def.value) / 100);
-      else if (def.type === "freeship") shipFee = 0;
-    }
-    const total = Math.max(0, subtotal - discount + shipFee);
-    return { subtotal, shipFee, discount, total };
-  }
+  let promoError = "";
+  let promoCode = cart.appliedPromo?.code || "";
 
   const savedProfile = (() => {
     try {
@@ -744,7 +837,6 @@ export function renderCheckoutPage(container, ctx) {
     }
   })();
 
-  const isVi = ctx.lang === "vi";
   const hdr = document.createElement("div");
   hdr.className = "dx-page-header";
   hdr.innerHTML = `
@@ -764,122 +856,157 @@ export function renderCheckoutPage(container, ctx) {
   });
   container.appendChild(hdr);
 
-  function createSummaryAside() {
-    const aside = document.createElement("aside");
-    aside.className = "dx-panel dx-co-summary";
-    aside.innerHTML = `
-      <div class="dx-index" style="margin-bottom:14px;">${
-        isVi ? "TÓM TẮT ĐƠN HÀNG" : "ORDER SUMMARY"
-      }${isBuyNow ? ` · ${isVi ? "MUA NGAY" : "BUY NOW"}` : ""}</div>
-      <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px;">
-        ${cart.items
-          .map(
-            (i) => `
-          <div class="dx-co-summary-item">
-            <img class="dx-co-summary-thumb" src="${escapeHtml(i.image)}" alt="${escapeHtml(
-              loc(i.name, ctx.lang)
-            )}" />
-            <div style="flex:1;min-width:0;">
-              <strong style="color:#fff;display:block;">${escapeHtml(loc(i.name, ctx.lang))}</strong>
-              <div class="dx-mono-muted">${escapeHtml(formatItemVariant(i, ctx.lang))} × ${
-              i.quantity
-            }</div>
-            </div>
-            <span class="dx-mono">${escapeHtml(formatVnd(i.lineTotalVnd))}</span>
-          </div>`
-          )
-          .join("")}
-      </div>
-
-      <div style="display:flex;gap:8px;margin-bottom:14px;">
-        <input id="dx-co-promo" class="dx-input" style="padding:8px 10px;font-size:12px;" placeholder="${
-          isVi ? "Nhập mã ưu đãi..." : "Enter promo code..."
-        }" value="${escapeHtml(promoCode)}" />
-        <button type="button" id="dx-co-promo-apply" class="dx-outline-btn">${
-          isVi ? "Áp dụng" : "Apply"
-        }</button>
-      </div>
-
-      <div id="dx-co-totals" style="display:flex;flex-direction:column;gap:8px;font-size:14px;"></div>
-    `;
-
-    const totalsEl = aside.querySelector("#dx-co-totals");
-    function renderTotals() {
-      const s = computeLocalSummary();
-      totalsEl.innerHTML = `
-        <div style="display:flex;justify-content:space-between;"><span>${
-          isVi ? "Tạm tính" : "Subtotal"
-        }</span><span>${escapeHtml(formatVnd(s.subtotal))}</span></div>
-        ${
-          s.discount > 0
-            ? `<div style="display:flex;justify-content:space-between;color:var(--dx-accent);"><span>${
-                isVi ? "Giảm giá" : "Discount"
-              } (${escapeHtml(promoCode.toUpperCase())})</span><span>-${escapeHtml(
-                formatVnd(s.discount)
-              )}</span></div>`
-            : ""
-        }
-        <div style="display:flex;justify-content:space-between;"><span>${
-          isVi ? "Phí vận chuyển" : "Shipping"
-        }</span><span>${
-        s.shipFee === 0 ? (isVi ? "Miễn phí" : "Free") : escapeHtml(formatVnd(s.shipFee))
-      }</span></div>
-        <div style="display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid var(--dx-border-strong);font-size:18px;font-weight:700;color:#fff;">
-          <span>${isVi ? "Tổng thanh toán" : "Total"}</span>
-          <span style="color:var(--dx-accent);">${escapeHtml(formatVnd(s.total))}</span>
-        </div>
-      `;
-    }
-    renderTotals();
-
-    aside.querySelector("#dx-co-promo-apply")?.addEventListener("click", () => {
-      promoCode = aside.querySelector("#dx-co-promo").value.trim().toUpperCase();
-      renderTotals();
-    });
-
-    return { aside, renderTotals };
-  }
-
   const grid = document.createElement("div");
   grid.className = "dx-checkout-grid";
-  const { aside: summaryAside, renderTotals } = createSummaryAside();
 
-  if (!ctx.state.user) {
-    const authCard = document.createElement("div");
-    authCard.className = "dx-panel";
-    authCard.innerHTML = `
-      <div class="dx-index" style="margin-bottom:8px;">${
-        isVi ? "1. TÀI KHOẢN ĐẶT HÀNG" : "1. ACCOUNT REQUIRED"
-      }</div>
-      <h3 class="dx-card-heading" style="margin-bottom:8px;">${
-        isVi ? "Đăng nhập để đặt hàng" : "Sign in to place your order"
-      }</h3>
-      <p class="dx-card-text" style="margin-bottom:16px;">${
-        isVi
-          ? "Số điện thoại và email xác nhận được lấy trực tiếp từ thông tin tài khoản của bạn."
-          : "Your phone number and confirmation email are pulled directly from your account profile."
-      }</p>
-      ${
-        ctx.state.googleConfigured
-          ? `<a href="/api/auth/google?returnTo=/checkout" class="dx-btn-red" style="width:100%;">${
-              isVi ? "Tiếp tục với Google" : "Continue with Google"
-            }</a>`
-          : `<div class="dx-status-msg">${
-              isVi ? "Google OAuth chưa cấu hình." : "Google OAuth is not configured."
-            }</div>`
-      }
-    `;
-    grid.appendChild(authCard);
-    grid.appendChild(summaryAside);
-    container.appendChild(grid);
-    return;
+  // ----- Order summary aside with server quote -----
+  const aside = document.createElement("aside");
+  aside.className = "dx-panel dx-co-summary";
+  aside.innerHTML = `
+    <div class="dx-index" style="margin-bottom:14px;">${
+      isVi ? "TÓM TẮT ĐƠN HÀNG" : "ORDER SUMMARY"
+    }${isBuyNow ? ` · ${isVi ? "MUA NGAY" : "BUY NOW"}` : ""}</div>
+    <div style="display:flex;flex-direction:column;gap:12px;margin-bottom:16px;">
+      ${cart.items
+        .map(
+          (i) => `
+        <div class="dx-co-summary-item">
+          <img class="dx-co-summary-thumb" src="${escapeHtml(i.image)}" alt="${escapeHtml(
+            loc(i.name, ctx.lang)
+          )}" />
+          <div style="flex:1;min-width:0;">
+            <strong style="color:#fff;display:block;">${escapeHtml(loc(i.name, ctx.lang))}</strong>
+            <div class="dx-mono-muted">${escapeHtml(formatItemVariant(i, ctx.lang))} × ${
+            i.quantity
+          }</div>
+          </div>
+          <span class="dx-mono">${escapeHtml(formatVnd(i.lineTotalVnd))}</span>
+        </div>`
+        )
+        .join("")}
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:6px;">
+      <input id="dx-co-promo" class="dx-input" style="padding:8px 10px;font-size:12px;" placeholder="${
+        isVi ? "Nhập mã ưu đãi..." : "Enter promo code..."
+      }" value="${escapeHtml(promoCode)}" />
+      <button type="button" id="dx-co-promo-apply" class="dx-outline-btn">${
+        isVi ? "Áp dụng" : "Apply"
+      }</button>
+    </div>
+    <div id="dx-co-promo-msg" class="dx-mono-muted" style="margin-bottom:10px;"></div>
+
+    <div id="dx-co-totals" style="display:flex;flex-direction:column;gap:8px;font-size:14px;"></div>
+  `;
+
+  const totalsEl = aside.querySelector("#dx-co-totals");
+  const promoMsgEl = aside.querySelector("#dx-co-promo-msg");
+  const promoInput = aside.querySelector("#dx-co-promo");
+
+  function warningText(w) {
+    if (w.type === "quantity_clamped") {
+      return isVi
+        ? `Số lượng đã điều chỉnh theo tồn kho: ${w.requested} → ${w.applied}.`
+        : `Quantity adjusted to available stock: ${w.requested} → ${w.applied}.`;
+    }
+    if (w.type === "coming_soon") {
+      return isVi ? "Một sản phẩm sắp ra mắt đã bị loại khỏi đơn." : "A coming-soon item was removed.";
+    }
+    return isVi
+      ? "Một sản phẩm đã hết hàng và bị loại khỏi đơn."
+      : "An out-of-stock item was removed from the order.";
   }
 
-  const lockedPhone = String(ctx.state.user.phone || "").trim();
-  const lockedEmail = String(ctx.state.user.email || "").trim();
-  const prefillName = String(ctx.state.user.displayName || savedProfile.name || "").trim();
-  const rawAddr = String(ctx.state.user.address || savedProfile.address || "").trim();
-  const rawProv = String(ctx.state.user.province || savedProfile.province || "").trim();
+  function renderTotals() {
+    const shipFee = quote.shippingFeeVnd;
+    const total = quote.totalVnd;
+    totalsEl.innerHTML = `
+      <div style="display:flex;justify-content:space-between;"><span>${
+        isVi ? "Tạm tính" : "Subtotal"
+      }</span><span>${escapeHtml(formatVnd(quote.subtotalVnd))}</span></div>
+      ${
+        quote.discountVnd > 0
+          ? `<div style="display:flex;justify-content:space-between;color:var(--dx-accent);"><span>${
+              isVi ? "Giảm giá" : "Discount"
+            } (${escapeHtml(quote.appliedPromo?.code || promoCode)})</span><span>-${escapeHtml(
+              formatVnd(quote.discountVnd)
+            )}</span></div>`
+          : ""
+      }
+      <div style="display:flex;justify-content:space-between;"><span>${
+        isVi ? "Phí vận chuyển" : "Shipping"
+      }</span><span>${
+        shipFee === null
+          ? "…"
+          : shipFee === 0
+          ? isVi
+            ? "Miễn phí"
+            : "Free"
+          : escapeHtml(formatVnd(shipFee))
+      }</span></div>
+      <div style="display:flex;justify-content:space-between;padding-top:10px;border-top:1px solid var(--dx-border-strong);font-size:18px;font-weight:700;color:#fff;">
+        <span>${isVi ? "Tổng thanh toán" : "Total"}</span>
+        <span style="color:var(--dx-accent);">${
+          total === null ? "…" : escapeHtml(formatVnd(total))
+        }</span>
+      </div>
+      ${(quote.warnings || [])
+        .map(
+          (w) =>
+            `<div class="dx-status-msg is-error" style="font-size:12px;">${escapeHtml(
+              warningText(w)
+            )}</div>`
+        )
+        .join("")}
+    `;
+    if (promoError) {
+      promoMsgEl.style.color = "var(--dx-accent)";
+      promoMsgEl.textContent = promoError;
+    } else if (quote.appliedPromo) {
+      promoMsgEl.style.color = "";
+      promoMsgEl.textContent = `${isVi ? "Đã áp dụng:" : "Applied:"} ${
+        quote.appliedPromo.code
+      }${quote.appliedPromo.label ? ` — ${loc(quote.appliedPromo.label, ctx.lang)}` : ""}`;
+    } else {
+      promoMsgEl.textContent = "";
+    }
+  }
+  renderTotals();
+
+  async function refreshQuote(code) {
+    const res = await api.postCart({
+      action: "quote",
+      items: itemsPayload,
+      promoCode: code || "",
+    });
+    quote = res.cart;
+    promoError = res.promoError || "";
+    promoCode = quote.appliedPromo?.code || "";
+    renderTotals();
+    return res;
+  }
+
+  aside.querySelector("#dx-co-promo-apply")?.addEventListener("click", async () => {
+    const typed = promoInput.value.trim().toUpperCase();
+    promoMsgEl.style.color = "";
+    promoMsgEl.textContent = isVi ? "Đang kiểm tra mã..." : "Checking code...";
+    try {
+      await refreshQuote(typed);
+    } catch (err) {
+      promoError = err.message || (isVi ? "Không kiểm tra được mã." : "Could not check code.");
+      renderTotals();
+    }
+  });
+
+  // Authoritative totals on load (covers buy-now, stock changes, promo rules).
+  refreshQuote(promoCode).catch(() => {});
+
+  // ----- Checkout form (logged-in or guest, M10) -----
+  const lockedEmail = user ? String(user.email || "").trim() : "";
+  const lockedPhone = user ? String(user.phone || "").trim() : "";
+  const prefillName = String(user?.displayName || savedProfile.name || "").trim();
+  const rawAddr = String(user?.address || savedProfile.address || "").trim();
+  const rawProv = String(user?.province || savedProfile.province || "").trim();
   const prefillAddress =
     rawAddr && rawProv && !rawAddr.toLowerCase().includes(rawProv.toLowerCase())
       ? `${rawAddr}, ${rawProv}`
@@ -891,20 +1018,46 @@ export function renderCheckoutPage(container, ctx) {
   form.id = "dx-checkout-form";
   form.className = "dx-panel";
   form.innerHTML = `
-    <div class="dx-co-account-box">
-      <div class="dx-co-account-head">
-        <span class="dx-index">${isVi ? "1. THÔNG TIN TÀI KHOẢN" : "1. ACCOUNT CONTACT"}</span>
-        <a href="/my" class="dx-co-account-link" data-route="/my">${
-          isVi ? "Đổi ở Tài khoản →" : "Edit in Account →"
-        }</a>
-      </div>
-      <div class="dx-co-locked-grid">
-        <div class="dx-co-locked-field" style="grid-column:1 / -1;">
-          <div class="dx-co-locked-label">${lockSvg}<span>EMAIL</span></div>
-          <div class="dx-co-locked-val">${escapeHtml(lockedEmail)}</div>
-        </div>
-      </div>
-    </div>
+    ${
+      user
+        ? `<div class="dx-co-account-box">
+            <div class="dx-co-account-head">
+              <span class="dx-index">${isVi ? "1. THÔNG TIN TÀI KHOẢN" : "1. ACCOUNT CONTACT"}</span>
+              <a href="/my" class="dx-co-account-link" data-route="/my">${
+                isVi ? "Đổi ở Tài khoản →" : "Edit in Account →"
+              }</a>
+            </div>
+            <div class="dx-co-locked-grid">
+              <div class="dx-co-locked-field" style="grid-column:1 / -1;">
+                <div class="dx-co-locked-label">${lockSvg}<span>EMAIL</span></div>
+                <div class="dx-co-locked-val">${escapeHtml(lockedEmail)}</div>
+              </div>
+            </div>
+          </div>`
+        : `<div class="dx-co-account-box">
+            <div class="dx-co-account-head">
+              <span class="dx-index">${isVi ? "1. THÔNG TIN LIÊN HỆ" : "1. CONTACT"}</span>
+              ${
+                ctx.state.googleConfigured
+                  ? `<a href="/api/auth/google?returnTo=/checkout" class="dx-co-account-link">${
+                      isVi ? "Đăng nhập Google →" : "Sign in with Google →"
+                    }</a>`
+                  : ""
+              }
+            </div>
+            <p class="dx-card-text" style="margin-bottom:12px;">${
+              isVi
+                ? "Đặt hàng không cần tài khoản — chỉ cần email và số điện thoại để Studio liên hệ xác nhận đơn."
+                : "No account needed — just an email and phone number so the studio can confirm your order."
+            }</p>
+            <div class="dx-field">
+              <label for="co-email">Email *</label>
+              <input id="co-email" class="dx-input" type="email" required maxlength="120" placeholder="ban@example.com" value="${escapeHtml(
+                savedProfile.email || ""
+              )}" />
+            </div>
+          </div>`
+    }
 
     <div class="dx-co-section-divider"></div>
 
@@ -975,7 +1128,7 @@ export function renderCheckoutPage(container, ctx) {
   });
 
   grid.appendChild(form);
-  grid.appendChild(summaryAside);
+  grid.appendChild(aside);
   container.appendChild(grid);
 
   form.querySelectorAll('input[name="paymentMethod"]').forEach((r) => {
@@ -987,48 +1140,76 @@ export function renderCheckoutPage(container, ctx) {
     });
   });
 
+  // M3: one idempotency key per checkout attempt; retries reuse it.
+  function getIdempotencyKey() {
+    try {
+      let key = sessionStorage.getItem("dx_idem_v1");
+      if (!key) {
+        key =
+          window.crypto?.randomUUID?.() ||
+          `idem-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+        sessionStorage.setItem("dx_idem_v1", key);
+      }
+      return key;
+    } catch {
+      return `idem-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+  }
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = form.querySelector("#dx-co-submit");
     const statusEl = form.querySelector("#dx-co-status");
-
-    const phoneVal = form.querySelector("#co-phone").value.trim();
-
     btn.disabled = true;
     statusEl.className = "dx-status-msg";
     statusEl.textContent = isVi ? "Đang tạo đơn hàng..." : "Creating order...";
 
-    const customer = {
-      name: form.querySelector("#co-name").value.trim(),
-      phone: phoneVal,
-      email: lockedEmail,
-      province: "",
-      address: form.querySelector("#co-address").value.trim(),
-      note: form.querySelector("#co-note").value.trim(),
-    };
-
     try {
-      localStorage.setItem("dx_checkout_profile_v1", JSON.stringify(customer));
-    } catch {}
+      // M2: a typed-but-not-applied (or cleared) promo is validated against
+      // the server before ordering; invalid codes block with a clear error.
+      const typed = promoInput.value.trim().toUpperCase();
+      if (typed !== (quote.appliedPromo?.code || "")) {
+        await refreshQuote(typed);
+      }
+      if (promoError) {
+        throw new Error(promoError);
+      }
+      if (!quote.items || quote.items.length === 0) {
+        throw new Error(
+          isVi
+            ? "Sản phẩm trong giỏ đã hết hàng hoặc ngừng bán. Vui lòng kiểm tra lại giỏ hàng."
+            : "Items in your cart are out of stock. Please review your cart."
+        );
+      }
 
-    try {
+      const customer = {
+        name: form.querySelector("#co-name").value.trim(),
+        phone: form.querySelector("#co-phone").value.trim(),
+        email: user ? lockedEmail : form.querySelector("#co-email").value.trim(),
+        province: "",
+        address: form.querySelector("#co-address").value.trim(),
+        note: form.querySelector("#co-note").value.trim(),
+      };
+      try {
+        localStorage.setItem("dx_checkout_profile_v1", JSON.stringify(customer));
+      } catch {}
+
       const orderPayload = {
         useCart: !isBuyNow,
         customer,
         shippingMethod,
         paymentMethod,
-        promoCode,
+        promoCode: quote.appliedPromo?.code || "",
+        idempotencyKey: getIdempotencyKey(),
       };
       if (isBuyNow) {
-        orderPayload.items = cart.items.map((i) => ({
-          productId: i.productId,
-          size: i.size,
-          color: i.color || "",
-          quantity: i.quantity,
-        }));
+        orderPayload.items = itemsPayload;
       }
       const res = await api.createOrder(orderPayload);
 
+      try {
+        sessionStorage.removeItem("dx_idem_v1");
+      } catch {}
       ctx.state.buyNow = null;
       try {
         sessionStorage.removeItem("dx_buy_now_v1");

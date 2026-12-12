@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -26,6 +27,8 @@ const KEYS = {
   adminOverrides: "dx_world:admin_overrides",
   revokedSessions: "dx_world:revoked_sids",
   userNotificationsHash: "dx_world:user_notifs_h",
+  ordersByEmailHash: "dx_world:orders_by_email_h",
+  adminAudit: "dx_world:admin_audit",
 };
 
 const localRateBuckets = new Map();
@@ -153,6 +156,8 @@ function emptyStore() {
     profiles: {},
     adminOverrides: {},
     userNotifications: {},
+    idempotency: {},
+    adminAudit: [],
   };
 }
 
@@ -185,6 +190,11 @@ function readLocalStore() {
         parsed.userNotifications && typeof parsed.userNotifications === "object"
           ? parsed.userNotifications
           : {},
+      idempotency:
+        parsed.idempotency && typeof parsed.idempotency === "object"
+          ? parsed.idempotency
+          : {},
+      adminAudit: Array.isArray(parsed.adminAudit) ? parsed.adminAudit : [],
     };
   } catch {
     return emptyStore();
@@ -314,6 +324,17 @@ export async function saveOrder(order) {
   const id = String(order?.orderId || "").trim().toUpperCase();
   if (USE_KV && id) {
     await kvHSetJson(KEYS.ordersHash, id, order);
+    const emailKey = String(order.userEmail || order.email || "").trim().toLowerCase();
+    if (emailKey) {
+      try {
+        const cur = await kvHGetJson(KEYS.ordersByEmailHash, emailKey, []);
+        const ids = Array.isArray(cur) ? cur : [];
+        if (!ids.includes(id)) {
+          ids.unshift(id);
+          await kvHSetJson(KEYS.ordersByEmailHash, emailKey, ids.slice(0, 200));
+        }
+      } catch {}
+    }
     return order;
   }
   return withLocalLock((store) => {
@@ -660,4 +681,323 @@ export async function resetStore() {
     store.userNotifications = {};
     return { mode: getStorageMode(), cleared: 1 };
   });
+}
+
+/* ---------- M13: orders indexed by customer email ---------- */
+export async function listOrdersByEmail(email) {
+  const key = String(email || "").trim().toLowerCase();
+  if (!key) return [];
+  if (!USE_KV) {
+    return readLocalStore().orders.filter(
+      (o) =>
+        String(o.userEmail || "").trim().toLowerCase() === key ||
+        String(o.email || "").trim().toLowerCase() === key
+    );
+  }
+  const ids = await kvHGetJson(KEYS.ordersByEmailHash, key, null).catch(() => null);
+  if (Array.isArray(ids) && ids.length > 0) {
+    const raws = await kvCommand(["HMGET", KEYS.ordersHash, ...ids]).catch(() => []);
+    const out = [];
+    for (const raw of Array.isArray(raws) ? raws : []) {
+      try {
+        const o = typeof raw === "string" ? JSON.parse(raw) : raw;
+        if (o?.orderId) out.push(o);
+      } catch {}
+    }
+    return out.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+  // Legacy orders placed before the index existed: one full scan, then backfill.
+  const all = await listOrders();
+  const mine = all.filter(
+    (o) =>
+      String(o.userEmail || "").trim().toLowerCase() === key ||
+      String(o.email || "").trim().toLowerCase() === key
+  );
+  if (mine.length > 0) {
+    kvHSetJson(
+      KEYS.ordersByEmailHash,
+      key,
+      mine.map((o) => String(o.orderId).toUpperCase()).slice(0, 200)
+    ).catch(() => {});
+  }
+  return mine;
+}
+
+/* ---------- M3: idempotency keys for order creation ---------- */
+
+function idemRedisKey(key) {
+  const digest = crypto.createHash("sha256").update(String(key)).digest("hex");
+  return `dx_world:idem:${digest}`;
+}
+
+export async function claimIdempotencyKey(key) {
+  const clean = String(key || "").trim().slice(0, 128);
+  if (!clean) return { claimed: true };
+  if (USE_KV) {
+    const redisKey = idemRedisKey(clean);
+    const res = await kvCommand([
+      "SET",
+      redisKey,
+      `pending:${Date.now()}`,
+      "NX",
+      "EX",
+      86400,
+    ]).catch(() => null);
+    if (res === "OK") return { claimed: true };
+    const existing = await kvCommand(["GET", redisKey]).catch(() => null);
+    if (typeof existing === "string" && existing.startsWith("pending:")) {
+      // A stale pending claim (>2 min) is treated as abandoned.
+      const startedAt = Number(existing.slice("pending:".length)) || 0;
+      if (Date.now() - startedAt > 120000) {
+        await kvCommand(["DEL", redisKey]).catch(() => {});
+        return claimIdempotencyKey(clean);
+      }
+      return { claimed: false, pending: true };
+    }
+    return { claimed: false, orderId: typeof existing === "string" ? existing : "" };
+  }
+  return withLocalLock((store) => {
+    if (!store.idempotency || typeof store.idempotency !== "object") store.idempotency = {};
+    const cur = store.idempotency[clean];
+    if (cur && Date.now() - (cur.at || 0) < 86400000) {
+      if (cur.state === "pending" && Date.now() - (cur.at || 0) > 120000) {
+        store.idempotency[clean] = { state: "pending", at: Date.now() };
+        return { claimed: true };
+      }
+      return cur.state === "pending"
+        ? { claimed: false, pending: true }
+        : { claimed: false, orderId: cur.orderId || "" };
+    }
+    store.idempotency[clean] = { state: "pending", at: Date.now() };
+    return { claimed: true };
+  });
+}
+
+export async function completeIdempotencyKey(key, orderId) {
+  const clean = String(key || "").trim().slice(0, 128);
+  if (!clean) return;
+  if (USE_KV) {
+    await kvCommand(["SET", idemRedisKey(clean), String(orderId), "EX", 86400]).catch(
+      () => {}
+    );
+    return;
+  }
+  await withLocalLock((store) => {
+    if (!store.idempotency || typeof store.idempotency !== "object") store.idempotency = {};
+    store.idempotency[clean] = { state: "done", orderId: String(orderId), at: Date.now() };
+  }).catch(() => {});
+}
+
+export async function releaseIdempotencyKey(key) {
+  const clean = String(key || "").trim().slice(0, 128);
+  if (!clean) return;
+  if (USE_KV) {
+    const redisKey = idemRedisKey(clean);
+    const existing = await kvCommand(["GET", redisKey]).catch(() => null);
+    if (typeof existing === "string" && existing.startsWith("pending:")) {
+      await kvCommand(["DEL", redisKey]).catch(() => {});
+    }
+    return;
+  }
+  await withLocalLock((store) => {
+    if (store.idempotency?.[clean]?.state === "pending") {
+      delete store.idempotency[clean];
+    }
+  }).catch(() => {});
+}
+
+/* ---------- H2/M4: atomic stock reserve / restore ---------- */
+// items: [{ productId, quantity, baseStock }] — baseStock is the config stock
+// used only when no admin override stock exists yet.
+const RESERVE_STOCK_LUA = `
+local raw = redis.call('GET', KEYS[1])
+local ov = {}
+if raw then ov = cjson.decode(raw) end
+if type(ov) ~= 'table' then ov = {} end
+if type(ov.products) ~= 'table' then ov.products = {} end
+local n = tonumber(ARGV[1])
+for i = 1, n do
+  local id = ARGV[1 + (i - 1) * 3 + 1]
+  local qty = tonumber(ARGV[1 + (i - 1) * 3 + 2])
+  local base = tonumber(ARGV[1 + (i - 1) * 3 + 3])
+  local p = ov.products[id]
+  local avail = base
+  if type(p) == 'table' and p.stock ~= nil then avail = tonumber(p.stock) end
+  if avail < qty then return 0 end
+end
+for i = 1, n do
+  local id = ARGV[1 + (i - 1) * 3 + 1]
+  local qty = tonumber(ARGV[1 + (i - 1) * 3 + 2])
+  local base = tonumber(ARGV[1 + (i - 1) * 3 + 3])
+  local p = ov.products[id]
+  if type(p) ~= 'table' then p = {} end
+  local avail = base
+  if p.stock ~= nil then avail = tonumber(p.stock) end
+  p.stock = avail - qty
+  if p.stock <= 0 then p.inStock = false end
+  ov.products[id] = p
+end
+ov.updatedAt = ARGV[2 + n * 3]
+redis.call('SET', KEYS[1], cjson.encode(ov))
+return 1
+`;
+
+const RESTORE_STOCK_LUA = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return 0 end
+local ov = cjson.decode(raw)
+if type(ov) ~= 'table' or type(ov.products) ~= 'table' then return 0 end
+local n = tonumber(ARGV[1])
+local changed = 0
+for i = 1, n do
+  local id = ARGV[1 + (i - 1) * 2 + 1]
+  local qty = tonumber(ARGV[1 + (i - 1) * 2 + 2])
+  local p = ov.products[id]
+  if type(p) == 'table' and p.stock ~= nil then
+    local prev = tonumber(p.stock)
+    p.stock = prev + qty
+    if prev <= 0 and p.stock > 0 then p.inStock = true end
+    ov.products[id] = p
+    changed = 1
+  end
+end
+if changed == 1 then
+  ov.updatedAt = ARGV[2 + n * 2]
+  redis.call('SET', KEYS[1], cjson.encode(ov))
+end
+return changed
+`;
+
+function aggregateStockItems(items) {
+  const byId = new Map();
+  for (const it of Array.isArray(items) ? items : []) {
+    const id = String(it.productId || "");
+    const qty = Math.trunc(Number(it.quantity) || 0);
+    if (!id || qty <= 0) continue;
+    const cur = byId.get(id) || { productId: id, quantity: 0, baseStock: it.baseStock };
+    cur.quantity += qty;
+    byId.set(id, cur);
+  }
+  return Array.from(byId.values());
+}
+
+export async function reserveStock(items) {
+  const agg = aggregateStockItems(items);
+  if (agg.length === 0) return true;
+  const nowIso = new Date().toISOString();
+  if (USE_KV) {
+    const argv = [String(agg.length)];
+    for (const it of agg) {
+      argv.push(it.productId, String(it.quantity), String(Math.max(0, Math.trunc(Number(it.baseStock) || 0))));
+    }
+    argv.push(nowIso);
+    const res = await kvCommand(["EVAL", RESERVE_STOCK_LUA, 1, KEYS.adminOverrides, ...argv]);
+    return Number(res) === 1;
+  }
+  return withLocalLock((store) => {
+    const ov = normalizeOverrides(store.adminOverrides);
+    const products = { ...ov.products };
+    for (const it of agg) {
+      const p = products[it.productId] || {};
+      const avail =
+        typeof p.stock === "number" ? p.stock : Math.max(0, Math.trunc(Number(it.baseStock) || 0));
+      if (avail < it.quantity) return false;
+    }
+    for (const it of agg) {
+      const p = { ...(products[it.productId] || {}) };
+      const avail =
+        typeof p.stock === "number" ? p.stock : Math.max(0, Math.trunc(Number(it.baseStock) || 0));
+      p.stock = avail - it.quantity;
+      if (p.stock <= 0) p.inStock = false;
+      products[it.productId] = p;
+    }
+    store.adminOverrides = { ...ov, products, updatedAt: nowIso };
+    return true;
+  });
+}
+
+export async function restoreStock(items) {
+  const agg = aggregateStockItems(items);
+  if (agg.length === 0) return false;
+  const nowIso = new Date().toISOString();
+  if (USE_KV) {
+    const argv = [String(agg.length)];
+    for (const it of agg) argv.push(it.productId, String(it.quantity));
+    argv.push(nowIso);
+    const res = await kvCommand(["EVAL", RESTORE_STOCK_LUA, 1, KEYS.adminOverrides, ...argv]).catch(
+      () => 0
+    );
+    return Number(res) === 1;
+  }
+  return withLocalLock((store) => {
+    const ov = normalizeOverrides(store.adminOverrides);
+    const products = { ...ov.products };
+    let changed = false;
+    for (const it of agg) {
+      const p = products[it.productId];
+      if (!p || typeof p.stock !== "number") continue;
+      const prev = p.stock;
+      const next = { ...p, stock: prev + it.quantity };
+      if (prev <= 0 && next.stock > 0) next.inStock = true;
+      products[it.productId] = next;
+      changed = true;
+    }
+    if (changed) store.adminOverrides = { ...ov, products, updatedAt: nowIso };
+    return changed;
+  });
+}
+
+/* ---------- M6: admin audit log ---------- */
+export async function appendAdminAudit(entry) {
+  const record = {
+    at: new Date().toISOString(),
+    actor: String(entry?.actor || "").slice(0, 120),
+    action: String(entry?.action || "").slice(0, 80),
+    detail: String(entry?.detail || "").slice(0, 400),
+  };
+  try {
+    if (USE_KV) {
+      await kvCommand(["LPUSH", KEYS.adminAudit, JSON.stringify(record)]);
+      await kvCommand(["LTRIM", KEYS.adminAudit, 0, 199]);
+      return;
+    }
+    await withLocalLock((store) => {
+      if (!Array.isArray(store.adminAudit)) store.adminAudit = [];
+      store.adminAudit = [record, ...store.adminAudit].slice(0, 200);
+    });
+  } catch {}
+}
+
+export async function listAdminAudit(limit = 50) {
+  try {
+    if (USE_KV) {
+      const rows = await kvCommand(["LRANGE", KEYS.adminAudit, 0, Math.max(0, limit - 1)]);
+      return (Array.isArray(rows) ? rows : [])
+        .map((r) => {
+          try {
+            return typeof r === "string" ? JSON.parse(r) : r;
+          } catch {
+            return null;
+          }
+        })
+        .filter(Boolean);
+    }
+    return readLocalStore().adminAudit.slice(0, limit);
+  } catch {
+    return [];
+  }
+}
+
+export async function deleteIdempotencyKey(key) {
+  const clean = String(key || "").trim().slice(0, 128);
+  if (!clean) return;
+  if (USE_KV) {
+    await kvCommand(["DEL", idemRedisKey(clean)]).catch(() => {});
+    return;
+  }
+  await withLocalLock((store) => {
+    if (store.idempotency) delete store.idempotency[clean];
+  }).catch(() => {});
 }
